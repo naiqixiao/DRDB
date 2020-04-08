@@ -96,7 +96,7 @@ export default {
 
       console.log(newExperimenters);
       try {
-        await experimenter.post(newExperimenters);
+        await experimenter.postExperimenters(newExperimenters);
 
         this.$emit("updatedExperimenters", this.editedExperimenter);
         this.dialogExperimenter = false;
