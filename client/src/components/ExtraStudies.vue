@@ -1,7 +1,8 @@
 <template>
   <v-row>
-    <v-col cols="12" md="1"></v-col>
-    <h3>{{ child.Name }}</h3>
+    <v-col cols="12" md="1">
+      <h3>{{ child.Name }}</h3>
+    </v-col>
     <v-col cols="12" md="2">
       <v-select
         v-if="index == 0 && currentStudy"
