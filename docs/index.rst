@@ -7,8 +7,12 @@ Welcome to Developmental Research Management System's documentation!
 ====================================================================
 
 .. toctree::
-   :maxdepth: 2
-   :caption: Contents:
+   :maxdepth: 3
+   :titlesonly:
+
+   Database
+   Backend
+   Frontend
 
 
 
