@@ -311,17 +311,21 @@ again into a new installation.
 
 ### 1. Download DRDB
 
-1. Open the [DRDB repository on GitHub](https://github.com/naiqixiao/DRDB).
-2. Click the green **Code** button, then **Download ZIP**.
+1. Open the [latest stable DRDB release on GitHub](https://github.com/naiqixiao/DRDB/releases/latest).
+2. Under **Assets**, click **Source code (zip)**.
 3. Extract the ZIP: on Windows, right-click it and choose **Extract All**; on
    Mac, double-click it.
-4. Move the extracted folder (usually `DRDB-main`) somewhere easy to find,
-   such as your **Documents** folder. Open it and check that you can see
+4. Move the extracted folder somewhere easy to find, such as your
+   **Documents** folder. Open it and check that you can see
    `README.md`, `docker-compose.yml`, `client`, and `server`. This is the
    **DRDB folder** used in the following steps. Do not work inside the ZIP.
 
-If you already use Git, you can instead run `git clone https://github.com/naiqixiao/DRDB.git`
-and use the resulting `DRDB` folder. Git is optional for the ZIP method.
+If you use Git, clone the tag shown on the release page. Replace `<release-tag>`
+with that tag (for example, `v3.2.4`) and use the resulting `DRDB` folder.
+
+```bash
+git clone --branch "<release-tag>" --single-branch https://github.com/naiqixiao/DRDB.git
+```
 
 ### 2. Install Docker Desktop
 
