@@ -731,11 +731,7 @@
                 <SectionHeader title="Testing Room" icon="mdi-door-open" class="mt-0" />
                 <v-card
                   variant="outlined"
-                  class="pa-4"
-                  :class="{
-                    'bg-error-lighten-5': !currentStudy.FK_TestingRoom,
-                    'bg-grey-lighten-4': currentStudy.FK_TestingRoom,
-                  }"
+                  class="pa-4 bg-grey-lighten-4"
                   style="border-color: #e2e8f0 !important"
                 >
                   <div
@@ -747,22 +743,19 @@
                     variant="outlined"
                     density="compact"
                     :items="currentTestingRooms"
-                    v-model="selectedRoomId"
+                    :model-value="currentStudy.FK_TestingRoom ?? null"
+                    :loading="savingTestingRoom"
+                    :disabled="savingTestingRoom"
+                    clearable
                     item-value="id"
-                    :item-title="(item) => `${item.name} (${item.location})`"
+                    :item-title="testingRoomLabel"
                     @update:model-value="optionChangedTestingRoom"
                     hide-details
                     placeholder="Select a testing room..."
-                    :bg-color="!currentStudy.FK_TestingRoom ? 'white' : ''"
                   ></v-select>
-                  <div
-                    v-if="!currentStudy.FK_TestingRoom"
-                    class="text-caption text-error font-weight-bold mt-2"
-                  >
-                    <v-icon size="small" color="error" class="mr-1"
-                      >mdi-alert-circle</v-icon
-                    >Required for calendar sync!
-                  </div>
+                  <p v-if="!currentStudy.FK_TestingRoom" class="text-caption text-muted mt-2">
+                    Without a testing room, appointments use the connected account’s primary Google Calendar.
+                  </p>
                 </v-card>
               </v-col>
 
@@ -1222,6 +1215,19 @@
                         variant="outlined"
                         density="compact"
                         bg-color="white"
+                      ></v-select>
+                    </v-col>
+                    <v-col cols="12">
+                      <v-select
+                        v-model="editedStudy.FK_TestingRoom"
+                        label="Testing Room"
+                        :items="currentTestingRooms"
+                        item-value="id"
+                        :item-title="testingRoomLabel"
+                        variant="outlined"
+                        density="compact"
+                        bg-color="white"
+                        clearable
                       ></v-select>
                     </v-col>
                     <v-col cols="12">
@@ -1749,7 +1755,7 @@ export default {
       editedIndex: -1,
       labMembers: [],
       currentTestingRooms: [],
-      selectedRoomId: null,
+      savingTestingRoom: false,
       studyTab: "overview",
       commTab: "confirm",
       sampleConfirmationTime: moment().add(1, "day").hour(10).minute(30).second(0).millisecond(0).toISOString(),
@@ -2049,16 +2055,41 @@ export default {
       return "grey";
     },
 
-    async optionChangedTestingRoom() {
-      if (!this.currentStudy.id) return;
+    testingRoomLabel(room) {
+      return room.location ? `${room.name} (${room.location})` : room.name;
+    },
+
+    async loadTestingRooms() {
       try {
-        await studyApi.update({
-          id: this.currentStudy.id,
-          FK_TestingRoom: this.selectedRoomId,
-        });
-        this.currentStudy.FK_TestingRoom = this.selectedRoomId;
+        const { data } = await testingRoomApi.search(this.store.lab);
+        this.currentTestingRooms = data;
+        this.store.setTestingRooms(data);
       } catch (error) {
         console.error(error);
+      }
+    },
+
+    async optionChangedTestingRoom(roomId) {
+      const study = this.currentStudy;
+      if (!study.id || this.savingTestingRoom || roomId === (study.FK_TestingRoom ?? null)) return;
+
+      this.savingTestingRoom = true;
+      try {
+        const { data } = await studyApi.update({ id: study.id, FK_TestingRoom: roomId });
+        study.FK_TestingRoom = data.FK_TestingRoom;
+        const listStudy = this.Studies.find((item) => item.id === study.id);
+        if (listStudy) {
+          listStudy.FK_TestingRoom = data.FK_TestingRoom;
+          this.store.setStudies(this.Studies);
+        }
+      } catch (error) {
+        console.error(error);
+        this.$refs.confirmD.open("Error", "Failed to save the testing room.", {
+          color: "error",
+          noconfirm: true,
+        });
+      } finally {
+        this.savingTestingRoom = false;
       }
     },
 
@@ -2111,7 +2142,6 @@ export default {
       this.currentStudy = item;
       this.selectedStudies = [item.id];
       this.editedIndex = this.Studies.findIndex((s) => s.id === item.id);
-      this.selectedRoomId = this.currentStudy.FK_TestingRoom || null;
 
       // Reset view state
       this.studyTab = "overview";
@@ -2143,17 +2173,10 @@ export default {
       this.dialog = true;
     },
 
-    async createStudy() {
-      try {
-        const testingRooms = await testingRoomApi.search(this.store.lab);
-        this.store.setTestingRooms(testingRooms.data);
-        this.currentTestingRooms = testingRooms.data;
-      } catch (e) {
-        console.error(e);
-      }
-
+    createStudy() {
       this.editedStudy = {
         FK_Lab: this.store.lab,
+        FK_TestingRoom: null,
         StudyType: "Behavioural",
         Completed: false,
         Description: "",
@@ -2179,19 +2202,8 @@ export default {
       this.dialog = true;
     },
 
-    async duplicateStudy() {
-      // 1. Pre-fetch testing rooms if they aren't loaded in the current state
-      try {
-        if (!this.currentTestingRooms || this.currentTestingRooms.length === 0) {
-          const testingRooms = await testingRoomApi.search(this.store.lab);
-          this.store.setTestingRooms(testingRooms.data);
-          this.currentTestingRooms = testingRooms.data;
-        }
-      } catch (e) {
-        console.error(e);
-      }
-
-      // 2. Clone the study data, stripping out DB-specific IDs
+    duplicateStudy() {
+      // 1. Clone the study data, stripping out DB-specific IDs
       this.editedStudy = {
         ...this.currentStudy,
         id: undefined, // Remove the ID so the backend creates a new record
@@ -2210,13 +2222,13 @@ export default {
         ExclusionIds: (this.currentStudy.Exclusions || []).map((e) => e.id),
       };
 
-      // 3. Keep the same Point of Contact by default
+      // 2. Keep the same Point of Contact by default
       this.PointofContact = this.currentStudy.PointofContact || null;
 
-      // 4. Set index to -1 so the save() method knows this is a "Create" action, not an "Update"
+      // 3. Set index to -1 so the save() method knows this is a "Create" action, not an "Update"
       this.editedIndex = -1;
 
-      // 5. Open the Wizard at Step 1
+      // 4. Open the Wizard at Step 1
       this.studyStepper = 1;
       this.emailTemplateTab = "phone";
       this.dialog = true;
@@ -2255,7 +2267,7 @@ export default {
           const Result = await studyApi.update(this.editedStudy);
           Object.assign(this.Studies[this.editedIndex], Result.data);
           this.store.setStudies(this.Studies);
-          this.currentStudy = { ...Result.data };
+          this.currentStudy = this.Studies[this.editedIndex];
         }
         this.close();
       } catch (error) {
@@ -2359,6 +2371,7 @@ export default {
   mounted() {
     this.searchLabMembers();
     this.currentTestingRooms = this.store.testingRooms || [];
+    this.loadTestingRooms();
     this.searchStudies();
   },
 };

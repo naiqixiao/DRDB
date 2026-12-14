@@ -185,15 +185,22 @@ exports.search = asyncHandler(async (req, res) => {
 exports.update = asyncHandler(async (req, res) => {
   const ID = req.body.id;
   const { id, AgeGroups, PrerequisiteIds, ExclusionIds, User, ...incomingStudyInfo } = req.body;
-  const updatedStudyInfo = normalizeStudyWritePayload(incomingStudyInfo);
-  const problems = collectStudyProblems(updatedStudyInfo, { AgeGroups, lenient: true });
-  if (problems.length > 0) return rejectInvalidStudy(req, res, "update", problems);
+  const roomOnly =
+    Object.keys(incomingStudyInfo).length === 1 &&
+    Object.prototype.hasOwnProperty.call(incomingStudyInfo, "FK_TestingRoom") &&
+    AgeGroups === undefined && PrerequisiteIds === undefined && ExclusionIds === undefined;
+  const updatedStudyInfo = roomOnly ? incomingStudyInfo : normalizeStudyWritePayload(incomingStudyInfo);
+  if (!roomOnly) {
+    const problems = collectStudyProblems(updatedStudyInfo, { AgeGroups, lenient: true });
+    if (problems.length > 0) return rejectInvalidStudy(req, res, "update", problems);
+  }
 
   try {
     const previousStudy = await model.study.findByPk(ID);
     if (!previousStudy) return res.status(404).json({ error: "Study not found." });
     await model.sequelize.transaction(async (transaction) => {
       await model.study.update(updatedStudyInfo, { where: { id: ID }, transaction });
+      if (roomOnly) return;
       if (updatedStudyInfo.FK_Personnel !== undefined && updatedStudyInfo.FK_Personnel !== previousStudy.FK_Personnel) {
         await recordPersonnelHistory(model, {
           FK_Personnel: previousStudy.FK_Personnel, FK_Lab: previousStudy.FK_Lab,
@@ -250,7 +257,7 @@ exports.update = asyncHandler(async (req, res) => {
     await log.createLog(
       "Study Updated",
       User,
-      "update a study's information (" + updatedStudyInfo.StudyName + ")"
+      "update a study's information (" + study.StudyName + ")"
     );
 
     res.status(200).send(study);

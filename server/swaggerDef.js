@@ -5,7 +5,7 @@ const options = {
     openapi: '3.0.0',
     info: {
       title: 'DRDB API Documentation',
-      version: '3.2.3',
+      version: '3.2.4',
       description: 'API documentation for the Developmental Research Management System',
     },
     servers: [

@@ -93,3 +93,4 @@ server/env
 !docs/family-reengagement-plan.md
 manuscript/*
 server/__tests__/*
+!server/__tests__/studyTestingRoom.test.js

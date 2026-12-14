@@ -293,14 +293,16 @@
                   color="primary"></v-text-field>
               </v-col>
               <v-col cols="12" md="6">
-                <v-text-field v-model="editedPersonnel.Calendar" label="Google Calendar ID *"
+                <v-text-field v-model="editedPersonnel.Calendar" label="Google Calendar email address *"
                   prepend-inner-icon="mdi-calendar-blank-outline" placeholder="username@mcmaster.ca"
+                  type="email" hint="Appointment invitations are sent to this address." persistent-hint
                   :rules="[...getRules('emailRequired'), v => !v || v.length <= 100 || 'Max 100 characters']" variant="outlined" density="compact" bg-color="white"
                   color="primary"></v-text-field>
               </v-col>
               <v-col cols="12" md="6">
                 <v-text-field v-model="editedPersonnel.ZoomLink" label="Personal Zoom Link"
                   prepend-inner-icon="mdi-video-outline" placeholder="https://zoom.us/j/..." variant="outlined"
+                  :counter="300" :rules="[v => !v || v.length <= 300 || 'Max 300 characters']"
                   density="compact" bg-color="white" color="primary"></v-text-field>
               </v-col>
             </v-row>

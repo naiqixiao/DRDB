@@ -1,3 +1,12 @@
+### Release v3.2.4
+
+#### Study Management
+* Assign a testing room when creating or editing a study. Room assignments can also be saved or cleared in Team Logistics.
+* Team Logistics explains that calendar sync uses the connected account’s primary Google Calendar when no room is assigned.
+
+#### Personnel
+* The Google Calendar field specifies that it takes the email address used for appointment invitations. Personal Zoom links show a character counter and are limited to 300 characters.
+
 ### Release v3.2.3
 
 #### Form Validation and Saving
