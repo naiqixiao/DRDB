@@ -321,7 +321,7 @@ again into a new installation.
    **DRDB folder** used in the following steps. Do not work inside the ZIP.
 
 If you use Git, clone the tag shown on the release page. Replace `<release-tag>`
-with that tag (for example, `v3.5.0`) and use the resulting `DRDB` folder.
+with that tag (for example, `v3.3.0`) and use the resulting `DRDB` folder.
 
 ```bash
 git clone --branch "<release-tag>" --single-branch https://github.com/naiqixiao/DRDB.git
