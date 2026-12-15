@@ -91,12 +91,9 @@ server/env
 
 !docs/study-introduction-subject-plan.md
 !docs/family-reengagement-plan.md
+!docs/deferred-availability-plan.md
 manuscript/*
-server/__tests__/*
-!server/__tests__/studyTestingRoom.test.js
-!server/__tests__/reengagement.test.js
-!server/__tests__/scheduleClosure.test.js
-!server/__tests__/reengagementSearch.test.js
-!server/__tests__/scheduleCalendarSync.test.js
-!server/__tests__/reengagementSettings.test.js
 .diagram-design
+
+# Server test suites stay local; they are not pushed to the cloud repo.
+server/__tests__/
