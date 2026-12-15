@@ -654,7 +654,8 @@ exports.monthYearN = asyncHandler(async (req, res) => {
     if (res) res.status(200).send("File has been written successfully.");
   } catch (err) {
     console.error("Monthly stats write error:", err);
-    if (res) res.status(500).json({ error: err.message });
+    if (!res) throw err; // let the cron runner record the failure
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -735,7 +736,8 @@ exports.monthYearWeekN = asyncHandler(async (req, res) => {
     console.log('monthYearWeekN.json has been written successfully.');
     if (res) res.status(200).send("File has been written successfully.");
   } catch (err) {
-    console.error('Error writing file:', err);
-    if (res) res.status(500).json({ error: err.message });
+    console.error('Weekly stats write error:', err);
+    if (!res) throw err; // let the cron runner record the failure
+    res.status(500).json({ error: err.message });
   }
 });

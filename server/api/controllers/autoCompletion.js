@@ -6,7 +6,6 @@ const log = require("../controllers/log");
 
 // System-wide defaults (used when a lab has no custom setting)
 const DEFAULTS = {
-  autoCancellationDays: 14,
   autoCompletionDays: 2,
   staleScheduleDays: 13,
 };
@@ -96,89 +95,6 @@ function defaultLabFilter(excludeFromDefault) {
 function specificLabFilter(labIds) {
   return { "$Family.AssignedLab$": { [Op.in]: labIds } };
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Auto Cancellation
-//
-// If a family hasn't been contacted in N days and the schedule is still TBD /
-// Rescheduling, mark it as Rejected and release the family.
-// ─────────────────────────────────────────────────────────────────────────────
-
-exports.autoCancellation = asyncHandler(async (req, res) => {
-  const User = { Name: "", Email: "", LabName: "" };
-
-  const labSettingsMap = await getLabSettingsMap();
-  const { excludeFromDefault, customGroups } = buildGroups(
-    labSettingsMap,
-    "autoCancellation",
-    "autoCancellationDays",
-    DEFAULTS.autoCancellationDays
-  );
-
-  /**
-   * Runs one cancellation sweep for the given cutoff (days) and lab filter.
-   */
-  const runCancellation = async (days, labFilter) => {
-    const schedules = await model.schedule.findAll({
-      attributes: ["id", "FK_Family"],
-      raw: true,
-      include: [model.family],
-      where: {
-        "$Family.NextContactDate$": {
-          [Op.lte]: moment().subtract(days, "days").toDate(),
-        },
-        Status: { [Op.in]: ["TBD", "Rescheduling"] },
-        ...labFilter,
-      },
-    });
-
-    const scheduleIds = schedules.map((s) => s.id);
-    if (scheduleIds.length > 0) {
-      await model.schedule.update(
-        { Status: "Rejected", Completed: true },
-        { where: { id: { [Op.in]: scheduleIds } } }
-      );
-      await log.createLog(
-        "Auto cancellation",
-        User,
-        `marked ${scheduleIds.length} schedule(s) as Rejected (threshold: ${days} days).`
-      );
-    }
-
-    // Release the families so they can be recruited again
-    const familyIds = [
-      ...new Set(
-        schedules.map((s) => s.FK_Family).filter((id) => id != null)
-      ),
-    ];
-    if (familyIds.length > 0) {
-      await model.family.update(
-        { AssignedLab: null },
-        { where: { id: familyIds } }
-      );
-      await log.createLog(
-        "Family Lab Assignment Release",
-        {},
-        `Families (${familyIds.join(", ")}) released via auto cancellation.`
-      );
-    }
-  };
-
-  try {
-    // Default-duration sweep (covers all labs not in excludeFromDefault)
-    await runCancellation(
-      DEFAULTS.autoCancellationDays,
-      defaultLabFilter(excludeFromDefault)
-    );
-
-    // Per-lab custom-duration sweeps
-    for (const [days, labIds] of customGroups) {
-      await runCancellation(days, specificLabFilter(labIds));
-    }
-  } catch (error) {
-    console.error("Auto-cancellation error:", error);
-  }
-});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Auto Completion
@@ -342,5 +258,7 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
     }
   } catch (error) {
     console.error("Auto-completion error:", error);
+    // Rethrow so the cron runner records the failure in the activity log.
+    throw error;
   }
 });

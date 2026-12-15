@@ -565,8 +565,9 @@ exports.releaseFamilyNew = asyncHandler(async (req, res) => {
     }
 
   } catch (error) {
-    console.error("Family search error:", error);
-    if (res) res.status(500).json({ error: error.message });
+    console.error("Family release error:", error);
+    if (!res) throw error; // let the cron runner record the failure
+    res.status(500).json({ error: error.message });
   }
 });
 

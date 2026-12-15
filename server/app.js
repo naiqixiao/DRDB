@@ -58,8 +58,6 @@ const emailTestRoutes = require("./api/routes/emailTest");
 const calendarTestRoutes = require("./api/routes/calendarTest");
 const aiRoutes = require("./api/routes/ai");
 
-const auto = require("./api/routes/auto");
-
 app.use((req, res, next) => {
   if (isMaintenanceMode() && !req.path.startsWith("/api/systemMigration")) {
     return res.status(503).json({ message: "System migration is in progress. Please try again shortly." });
@@ -82,7 +80,6 @@ app.use("/api/appointment", appointmentRoutes);
 app.use("/api/experimentAssignment", experimenterAssignmentRoutes);
 app.use("/api/experimentAssignment", experimenterAssignment2ndRoutes);
 app.use("/api/schedule", scheduleRoutes);
-app.use("/api/auto", auto);
 
 app.use("/api/cal", calRoutes);
 app.use("/api/gmail", gmailRoutes);

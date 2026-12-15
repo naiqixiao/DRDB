@@ -569,44 +569,6 @@
               <span class="text-body-2 text-medium-emphasis mt-2">days</span>
             </div>
 
-            <!-- Auto-Cancel Unresponsive Families -->
-            <div class="d-flex align-center mb-1">
-              <v-switch
-                v-model="labSettingsConfig.autoCancellation"
-                label="Auto-Cancel Unresponsive Families"
-                color="primary"
-                hide-details
-                density="compact"
-                class="flex-grow-1"
-                @change="saveLabSettings"
-              ></v-switch>
-            </div>
-            <div class="d-flex align-start mb-2 pl-2" style="gap: 8px">
-              <span
-                class="text-body-2 text-medium-emphasis mt-2"
-                style="white-space: nowrap"
-                >Release after</span
-              >
-              <div style="max-width: 100px">
-                <v-text-field
-                  v-model.number="labSettingsConfig.autoCancellationDays"
-                  type="number"
-                  min="1"
-                  max="14"
-                  density="compact"
-                  variant="outlined"
-                  hint="1 – 14 days"
-                  persistent-hint
-                  :rules="[(v) => (v >= 1 && v <= 14) || '1–14']"
-                  :disabled="!labSettingsConfig.autoCancellation"
-                  @change="saveLabSettings"
-                ></v-text-field>
-              </div>
-              <span class="text-body-2 text-medium-emphasis mt-2"
-                >days without contact</span
-              >
-            </div>
-
             <!-- Allow Editing Completed Schedules -->
             <v-switch
               v-model="labSettingsConfig.allowUpdateCompleted"
@@ -1289,10 +1251,8 @@ export default {
       },
       labSettingsConfig: {
         autoCompletion: true,
-        autoCancellation: true,
         allowUpdateCompleted: false,
         autoCompletionDays: 2,
-        autoCancellationDays: 14,
         staleScheduleDays: 13,
       },
       inputFile: undefined,
@@ -2392,7 +2352,8 @@ export default {
         if (!labId) return;
         const response = await systemSetting.getSettings(`LabSettings_${labId}`);
         if (response.data && response.data.SettingValue) {
-          const val = JSON.parse(response.data.SettingValue);
+          // Drop the retired auto-cancellation keys so the next save removes them.
+          const { autoCancellation, autoCancellationDays, ...val } = JSON.parse(response.data.SettingValue);
           this.labSettingsConfig = { ...this.labSettingsConfig, ...val };
           this.store.setLabSettings(this.labSettingsConfig);
         } else {
@@ -2419,12 +2380,6 @@ export default {
           1,
           14,
           2
-        );
-        this.labSettingsConfig.autoCancellationDays = clamp(
-          this.labSettingsConfig.autoCancellationDays,
-          1,
-          14,
-          14
         );
         this.labSettingsConfig.staleScheduleDays = clamp(
           this.labSettingsConfig.staleScheduleDays,
