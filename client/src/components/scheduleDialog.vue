@@ -167,6 +167,7 @@
                   :appointments="emailAppointments" 
                   :appointmentTime="studyDateTime"
                   :familyInfo="currentFamily"
+                  :reengagement="reengagementFollowUp"
                 />
               </v-card-text>
 
@@ -400,6 +401,9 @@ export default {
     scheduleType: String,
     parentResponse: String,
     dialogType: String,
+    // Booking a follow-up from Revisit families: send the re-engagement
+    // Follow-up email instead of the first-contact Introduction.
+    reengagementFollowUp: Boolean,
   },
   emits: ["close-dialog", "newAppointment", "deleteCurrentAppointment", "newSchedule", "updatedSchedule", "completedSchedule"],
   data: () => ({
@@ -1003,7 +1007,7 @@ export default {
             case 'Confirmed': this.emailType = "Confirmation"; break;
             case 'Update appointment time': this.emailType = "ScheduleUpdate"; break;
             case 'Left a message':
-            case 'Interested': this.emailType = "Introduction"; break;
+            case 'Interested': this.emailType = this.reengagementFollowUp ? "Follow-up" : "Introduction"; break;
             case 'Reschedule (need to follow-up)': this.emailType = "Reschedule"; break;
             case 'Cancelled': this.emailType = "cancelledReminder"; break;
             case 'No Show': this.emailType = "noShowReminder"; break;

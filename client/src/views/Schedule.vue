@@ -670,6 +670,7 @@
       :currentSchedule="currentSchedule"
       :parentResponse="response" 
       :currentFamily="currentFamily" 
+      :reengagementFollowUp="reengagementFollowUp"
       dialogType="schedule" 
       scheduleType="create"
       @close-dialog="closeDialog" 
@@ -727,6 +728,7 @@ export default {
       dialogUnifiedEdit: false,
       dialogAddChild: false,
       revisitDialog: false,
+      reengagementFollowUp: false,
       dialogSchedule: false,
       deleteFamilyDialog: false,
       isDeletingFamily: false,
@@ -1126,6 +1128,7 @@ export default {
         return;
       }
       this.response = response;
+      this.reengagementFollowUp = response === 'Left a message';
       await this.$nextTick();
       await this.scheduleChild();
     },
@@ -1481,6 +1484,7 @@ export default {
     closeDialog() {
       this.dialogSchedule = false;
       this.response = null;
+      this.reengagementFollowUp = false;
     },
 
     AgeFormated(DoB) {

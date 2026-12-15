@@ -1,3 +1,28 @@
+### Release v3.5.0
+
+#### Revisit Families (re-engagement)
+* The Schedule page has a **Revisit families** list for the selected study: children who had an earlier appointment for it, whose schedules are all closed and who did not take part. Filter by earlier outcome (no response recorded, declined, other, or unknown for schedules closed before this release).
+* Each row shows whether the child is still eligible. Children who are no longer eligible (age, contact preferences, online-only, participation rules, or study criteria) show the reason and cannot be re-engaged.
+* For an eligible child, **Eligible · Book** opens a review of the family's contact history and earlier invitation, with two actions: **Add to recruitment list** keeps the child available to anyone in the lab for 30 days; **Direct book** opens the schedule dialog straight away to pick a date and time, or to follow up.
+* **Follow up** sends a follow-up email that mentions the earlier contact and repeats the study description. It saves the schedule as TBD.
+* Each re-engagement allows one new appointment for that child and study and sends nothing by itself. Any lab member can revoke an unused one. Re-engaged children show a **Re-engagement** badge.
+* Admins, PIs, and Lab managers can require approval before re-engagement in **Settings → Family re-engagement**. Approval needs a reason and an end date, and is only possible while the child is still eligible.
+* The server enforces these rules when schedules and appointments are created or changed.
+
+#### Schedule Closure Tracking
+* Schedules now record how and when they were closed (automatically after no update, or by staff) and their status before closure. Existing schedules are unchanged.
+* Nightly auto-completion closes stale schedules in a single transaction and logs how many it closed.
+
+#### Scheduled Jobs
+* Nightly jobs that fail are recorded in the activity log as "Scheduled Job Failed".
+* The unused "Auto-Cancel Unresponsive Families" setting and its manual trigger were removed.
+
+#### Calendar
+* Appointment calendar events are created and updated by the server after the schedule saves.
+
+#### Upgrading
+* Back up the database first. On startup the server adds the new `Schedule` closure columns and creates the `ReengagementException` table. If it cannot, apply `MySQL/migrate_schedule_closure.sql`, `MySQL/migrate_reengagement_exception.sql` and `MySQL/migrate_direct_reengagement.sql`.
+
 ### Release v3.2.4
 
 #### Study Management

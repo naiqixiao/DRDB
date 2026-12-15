@@ -158,7 +158,7 @@
               <v-list-item prepend-icon="mdi-calendar" title="Pick a date and time"
                 subtitle="The family agreed to come" @click="proceed('Confirmed')"></v-list-item>
               <v-list-item prepend-icon="mdi-email-outline" title="Follow up"
-                subtitle="No update from the family yet: send the study intro email" @click="proceed('Left a message')"></v-list-item>
+                subtitle="No update from the family yet: send a follow-up email with the study details" @click="proceed('Left a message')"></v-list-item>
             </v-list>
           </v-menu>
         </template>
