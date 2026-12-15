@@ -59,6 +59,35 @@ h1, h2, h3, h4, h5, h6, .text-h1, .text-h2, .text-h3, .text-h4, .text-h5, .text-
   font-family: var(--ds-font-family-heading) !important;
 }
 
+/* Let text buttons grow vertically when their labels wrap. */
+.v-btn.v-btn--density-default {
+  --ds-button-density-offset: 0px;
+}
+
+.v-btn.v-btn--density-comfortable {
+  --ds-button-density-offset: 8px;
+}
+
+.v-btn.v-btn--density-compact {
+  --ds-button-density-offset: 12px;
+}
+
+.v-btn:not(.v-btn--icon, .v-btn--stacked) {
+  grid-template-columns: max-content minmax(0, auto) max-content;
+  height: auto;
+  min-height: calc(var(--v-btn-height) - var(--ds-button-density-offset, 0px));
+}
+
+.v-btn:not(.v-btn--icon, .v-btn--stacked) > .v-btn__content {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.v-card-actions:has(> .v-btn) {
+  flex-wrap: wrap;
+}
+
 /* --- Info Field: compact label/value display --- */
 .info-field {
   display: flex;

@@ -66,6 +66,14 @@
               class="schedule-controls__filter"
               @update:model-value="onContactFilterChange"
             ></v-switch>
+            <v-btn
+              variant="tonal"
+              color="primary"
+              size="small"
+              prepend-icon="mdi-account-reactivate"
+              :disabled="!selectedStudy.id || selectedStudy.Completed || isSearchingEligibleParticipants"
+              @click="revisitDialog = true"
+            >Revisit families</v-btn>
             <Page :page="page" :NofPages="Children ? Children.length : 0" @nextPage="nextPage" @previousPage="previousPage"></Page>
           </div>
 
@@ -112,6 +120,12 @@
                     <h2 class="text-h6 font-weight-bold mb-1" style="font-family: var(--ds-font-family-heading)">
                       {{ currentFamily.NamePrimary || 'Unknown Family' }}
                       <v-chip v-if="currentFamily.OnlineStudyOnly === 1" color="warning" size="small" class="ml-2">Online studies only</v-chip>
+                      <v-tooltip v-if="currentChild.Reengagement" location="bottom" max-width="300">
+                        <template #activator="{ props }">
+                          <v-chip v-bind="props" color="info" size="small" class="ml-2" prepend-icon="mdi-account-reactivate">Re-engagement</v-chip>
+                        </template>
+                        This child had an earlier appointment for {{ selectedStudy.StudyName || 'this study' }}.
+                      </v-tooltip>
                     </h2>
                     <div class="text-subtitle-2 text-muted d-flex align-center" style="gap: 4px;">
                       Family ID: {{ currentFamily.id || '—' }}
@@ -144,21 +158,23 @@
                   <span v-else class="text-caption text-disabled" style="line-height: 24px;">No participation history</span>
                 </div>
               </v-col>
-              <v-col cols="12" sm="4" class="d-flex flex-column align-end justify-center" style="gap: 8px;">
-                <v-btn color="error" variant="outlined" size="small" prepend-icon="mdi-delete" width="130"
-                  v-if="['Admin', 'Lab manager'].includes(store.role)"
-                  @click.stop="deleteFamilyDialog = true" :disabled="!currentFamily.id">
-                  Delete Family
-                </v-btn>
-                <v-btn color="primary" variant="outlined" size="small" prepend-icon="mdi-pencil" width="130"
-                  @click.stop="editFamilyAndChild" :disabled="!currentChild.id">
-                  Edit Info
-                </v-btn>
-                <v-btn color="success" variant="tonal" size="small" prepend-icon="mdi-account-child" width="130"
-                  @click.stop="addNewChild" :disabled="!currentFamily.id">
-                  Add Child
-                </v-btn>
-                <AIFamilySummaryButton :family="currentFamily" width="130" />
+              <v-col cols="12" sm="4" class="d-flex flex-column align-end justify-center">
+                <div class="family-actions">
+                  <v-btn color="error" variant="outlined" size="small" prepend-icon="mdi-delete"
+                    v-if="['Admin', 'Lab manager'].includes(store.role)"
+                    @click.stop="deleteFamilyDialog = true" :disabled="!currentFamily.id">
+                    Delete Family
+                  </v-btn>
+                  <v-btn color="primary" variant="outlined" size="small" prepend-icon="mdi-pencil"
+                    @click.stop="editFamilyAndChild" :disabled="!currentChild.id">
+                    Edit Info
+                  </v-btn>
+                  <v-btn color="success" variant="tonal" size="small" prepend-icon="mdi-account-child"
+                    @click.stop="addNewChild" :disabled="!currentFamily.id">
+                    Add Child
+                  </v-btn>
+                  <AIFamilySummaryButton :family="currentFamily" />
+                </div>
               </v-col>
             </v-row>
 
@@ -303,8 +319,8 @@
               <v-select 
                 :items="Responses" 
                 v-model="response" 
-                :label="hasSelectedStudyAppointment ? 'Already has a record for this study' : currentChild.scheduled || contactedByOthers
-                ? 'Already scheduled'
+                :label="currentChild.scheduled || contactedByOthers ? 'Already scheduled'
+                : hasSelectedStudyAppointment && !canReengageCurrentChild ? 'Already has a record for this study'
                 : 'Parents\' response'" 
                 :disabled="!canScheduleCurrentChild"
                 class="mb-3" 
@@ -319,8 +335,8 @@
                   <div v-bind="props">
                     <v-btn color="#F59E0B" variant="flat" class="text-white font-weight-bold" block size="large"
                       @click.stop="scheduleChild" :disabled="!canScheduleCurrentChild || response == null">
-                      {{ response === "Rejected" ? "¯\\\\_(ツ)_/¯" : "" }}
                       <v-icon start v-if="scheduleButtonIcon">{{ scheduleButtonIcon }}</v-icon>
+                      {{ response === "Rejected" ? "Record decline" : "Schedule appointment" }}
                     </v-btn>
                   </div>
                 </template>
@@ -645,6 +661,8 @@
       </v-card>
     </v-dialog>
 
+    <RevisitFamiliesDialog v-model="revisitDialog" :study="selectedStudy" @recruit="recruitReengagedChild" />
+
     <!-- Schedule Dialog Component -->
     <scheduleDialog 
       ref="scheduleDialog" 
@@ -679,6 +697,8 @@ import TimelineCard from "@/components/TimelineCard.vue";
 import Page from "@/components/Page.vue";
 import ConfirmDlg from "@/components/ConfirmDialog.vue";
 import AIFamilySummaryButton from "@/components/AIFamilySummaryButton.vue";
+import RevisitFamiliesDialog from "@/components/RevisitFamiliesDialog.vue";
+import reengagementService from "@/services/reengagement";
 import login from "@/services/login";
 import { useMainStore } from "@/stores/mainStore";
 
@@ -693,6 +713,7 @@ export default {
     TimelineCard,
     ConfirmDlg,
     AIFamilySummaryButton,
+    RevisitFamiliesDialog,
   },
   setup() {
     const store = useMainStore();
@@ -705,6 +726,7 @@ export default {
     return {
       dialogUnifiedEdit: false,
       dialogAddChild: false,
+      revisitDialog: false,
       dialogSchedule: false,
       deleteFamilyDialog: false,
       isDeletingFamily: false,
@@ -891,12 +913,20 @@ export default {
       );
     },
 
+    canReengageCurrentChild() {
+      if (Number(this.currentChild.ReengagementStudyId) !== Number(this.selectedStudy.id)) return false;
+      const earlier = this.childAppointments.filter(app => Number(app.FK_Study) === Number(this.selectedStudy.id));
+      return earlier.length > 0 && earlier.every(({ Schedule }) =>
+        Number(Schedule?.Completed) === 1 && Schedule.Status !== 'Confirmed'
+      );
+    },
+
     canScheduleCurrentChild() {
+      const inSearch = this.eligibleChildSearchActive && this.lastEligibleChildQuery?.studyID === this.selectedStudy.id;
       return this.currentChild.id &&
         this.currentFamily.Appointments &&
-        this.eligibleChildSearchActive &&
-        this.lastEligibleChildQuery?.studyID === this.selectedStudy.id &&
-        !this.hasSelectedStudyAppointment &&
+        !this.selectedStudy.Completed &&
+        (this.canReengageCurrentChild || (inSearch && !this.hasSelectedStudyAppointment)) &&
         !this.currentChild.scheduled &&
         !this.contactedByOthers &&
         this.store.labEmailStatus;
@@ -1003,6 +1033,7 @@ export default {
     },
 
     onStudyChange() {
+      this.revisitDialog = false;
       this.activeAgeGroup = null;
       this.searchChild();
     },
@@ -1038,7 +1069,7 @@ export default {
       this.currentChild = targetChild;
       this.response = null;
 
-      await this.loadFullChild(this.currentChild);
+      if (!targetChild.Family) await this.loadFullChild(this.currentChild);
 
       if (this.currentVisitedFamilies.includes(this.currentChild.FK_Family)) {
         this.currentChild.scheduled = true;
@@ -1053,6 +1084,50 @@ export default {
         this.isSearchingEligibleParticipants = false;
         await this.$refs.confirmD.open('Reminder', 'Make sure to confirm with parents about their email address and child\'s information.<br><br>Use the <b>Edit Info</b> button to update family and/or child information.<br><br>Your little effort will benefit everyone in the future!<br><br>Thanks! :)', { color: 'primary', noconfirm: true });
       }
+    },
+
+    // A child allowed back for the selected study goes to the front of the
+    // recruitment list and opens, like any search result.
+    async recruitReengagedChild({ childId, familyId, studyId, trainingMode, response }) {
+      const sameContext = () => Number(this.selectedStudy.id) === Number(studyId) && this.store.trainingMode === trainingMode;
+      if (!sameContext()) return;
+      try {
+        const target = { id: childId, FK_Family: familyId, Reengagement: true, ReengagementStudyId: Number(studyId) };
+        const [, { data }] = await Promise.all([
+          this.loadFullChild(target),
+          reengagementService.listForFamily(familyId),
+        ]);
+        if (!sameContext()) return;
+        const active = (data.exceptions || []).some((record) => record.active &&
+          Number(record.FK_Child) === Number(childId) && Number(record.FK_Study) === Number(studyId));
+        if (!active) throw new Error('Re-engagement is no longer authorized. Reopen Revisit families to refresh.');
+        if (!target.Family || Number(target.FK_Family) !== Number(familyId)) {
+          throw new Error('The family is no longer available for recruitment.');
+        }
+        await this.releaseCurrentChildVisitLock();
+        if (!sameContext()) return;
+        this.Children = [target, ...this.Children.filter((item) => Number(item.id) !== Number(childId))];
+        await this.activateCurrentChild(target);
+        if (response && sameContext()) await this.bookReengagedChild(response);
+      } catch (error) {
+        this.$refs.confirmD.open('Could not open family', error.message, { color: 'error', noconfirm: true });
+      }
+    },
+
+    // "Book" in Revisit families: open the schedule dialog for the child that
+    // was just activated, as if the response had been picked on this page.
+    async bookReengagedChild(response) {
+      if (!this.canScheduleCurrentChild) {
+        const reason = this.contactedByOthers ? 'Someone else is contacting this family right now.'
+          : !this.store.labEmailStatus ? 'The lab email account is not connected, so appointments cannot be booked.'
+          : this.selectedStudy.Completed ? 'This study is marked as completed.'
+          : 'This child cannot be booked for this study right now.';
+        await this.$refs.confirmD.open('Could not start booking', `${reason} The family is open on this page.`, { color: 'warning', noconfirm: true });
+        return;
+      }
+      this.response = response;
+      await this.$nextTick();
+      await this.scheduleChild();
     },
 
     async loadEligibleChildPage(offset = 0, options = {}) {
@@ -1579,6 +1654,7 @@ export default {
     dialogUnifiedEdit(val) { val || this.closeUnifiedEdit(); },
     dialogSchedule(val) { val || this.closeDialog(); },
     training() {
+      this.revisitDialog = false;
       this.currentChild = Object.assign({}, this.defaultItem);
       this.editedIndex = -1;
       this.Children = [];
@@ -1611,6 +1687,12 @@ export default {
 </script>
 
 <style scoped>
+.family-actions {
+  display: grid;
+  gap: 8px;
+  max-width: 100%;
+}
+
 .schedule-controls {
   display: flex;
   flex-direction: column;

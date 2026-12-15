@@ -19,6 +19,10 @@ export default {
     return api().patch("cal/", calendarInfo);
   },
 
+  syncAppointment(appointmentId, event) {
+    return api().post(`cal/appointments/${appointmentId}`, { event, lab: useMainStore().lab });
+  },
+
   delete(calendarInfo) {
     return api().delete(`cal/`, {
       params: calendarInfo,

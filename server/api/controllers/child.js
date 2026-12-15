@@ -6,6 +6,7 @@ const asyncHandler = require("express-async-handler");
 // const fs = require("fs");
 const moment = require("moment");
 const log = require("../controllers/log");
+const reengagement = require("../services/reengagementService");
 
 const config = require("../../config/general");
 
@@ -310,6 +311,23 @@ exports.batchCreate = asyncHandler(async (req, res) => {
 });
 
 // Retrieve all children from the database.
+// Flags children who appear only because of a re-engagement exception, so the
+// recruitment list can show it.
+function markReengagement(children, childIds, studyId) {
+  if (!childIds || childIds.length === 0) return;
+  const ids = new Set(childIds.map(Number));
+  for (const child of children || []) {
+    if (!ids.has(Number(child.id))) continue;
+    if (typeof child.setDataValue === "function") {
+      child.setDataValue("Reengagement", true);
+      child.setDataValue("ReengagementStudyId", Number(studyId));
+    } else {
+      child.Reengagement = true;
+      child.ReengagementStudyId = Number(studyId);
+    }
+  }
+}
+
 exports.search = asyncHandler(async (req, res) => {
   var queryString = {};
 
@@ -405,6 +423,7 @@ exports.search = asyncHandler(async (req, res) => {
   }
 
   let savedParticipationRules;
+  let reengagementChildIds = [];
   if (req.query.studyID) {
     const studyInfo = await model.study.findOne({
       where: { id: req.query.studyID },
@@ -447,9 +466,13 @@ exports.search = asyncHandler(async (req, res) => {
       queryString["$Family.OnlineStudyOnly$"] = 0;
     }
 
-    const pastParticipants = studyInfo.Appointments.map((appointment) => {
-      return appointment.FK_Child;
-    });
+    // Children with an active re-engagement exception for this study may be
+    // recruited again; every other filter above still applies to them.
+    reengagementChildIds = await reengagement.activeChildIdsForStudy(studyInfo.id, studyInfo.FK_Lab);
+    const allowed = new Set(reengagementChildIds.map(Number));
+    const pastParticipants = studyInfo.Appointments
+      .map((appointment) => appointment.FK_Child)
+      .filter((childId) => !allowed.has(Number(childId)));
 
     queryString.id = { [Op.notIn]: pastParticipants };
   }
@@ -470,6 +493,7 @@ exports.search = asyncHandler(async (req, res) => {
     };
 
     const result = await searchSlimChildrenWithPagination(queryString, pagination, eligibility);
+    markReengagement(result.children, reengagementChildIds, req.query.studyID);
     return res.status(200).json(result);
   }
 
@@ -521,6 +545,7 @@ exports.search = asyncHandler(async (req, res) => {
   });
 
   shuffle(children);
+  markReengagement(children, reengagementChildIds, req.query.studyID);
 
   res.status(200).json(children);
 });
@@ -627,6 +652,12 @@ exports.mergeChildren = asyncHandler(async (req, res) => {
 
     // Move all appointments from secondary children to the primary child
     await model.appointment.update(
+      { FK_Child: primaryChildId },
+      { where: { FK_Child: { [Op.in]: secondaryChildIds } }, ...opts }
+    );
+
+    // Keep re-engagement history: move exceptions before the cascade delete.
+    await model.reengagementException.update(
       { FK_Child: primaryChildId },
       { where: { FK_Child: { [Op.in]: secondaryChildIds } }, ...opts }
     );

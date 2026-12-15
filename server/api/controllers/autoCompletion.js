@@ -96,6 +96,51 @@ function specificLabFilter(labIds) {
   return { "$Family.AssignedLab$": { [Op.in]: labIds } };
 }
 
+// Statuses that step 2 closes after a period of inactivity.
+const STALE_STATUSES = ["TBD", "Rescheduling", "No Show", "Cancelled"];
+
+/**
+ * Closes stale schedules as Rejected while recording how they were closed
+ * (see docs/family-reengagement-plan.md). Status is still set to Rejected so
+ * existing reports and workflows are unchanged.
+ *
+ * One update per prior status, so each row records its own previous status.
+ * Each update re-checks the selection conditions, so a schedule staff changed
+ * after it was selected is left alone. Returns the number of schedules closed.
+ */
+async function closeStaleSchedules(ids, cutoff) {
+  if (ids.length === 0) return 0;
+
+  const closedAt = new Date();
+  let closed = 0;
+  await model.sequelize.transaction(async (transaction) => {
+    for (const status of STALE_STATUSES) {
+      const [count] = await model.schedule.update(
+        {
+          Status: "Rejected",
+          Completed: true,
+          ClosedBy: "auto-completion",
+          ClosedAt: closedAt,
+          StatusBeforeClosure: status,
+        },
+        {
+          where: {
+            id: { [Op.in]: ids },
+            Status: status,
+            Completed: 0,
+            updatedAt: { [Op.lt]: cutoff },
+          },
+          transaction,
+        }
+      );
+      closed += count;
+    }
+  });
+  return closed;
+}
+
+exports.closeStaleSchedules = closeStaleSchedules;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Auto Completion
 //
@@ -165,30 +210,25 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
 
   // ── Op 2 ──────────────────────────────────────────────────────────────────
   const runStaleRejection = async (days, labFilter) => {
+    const cutoff = moment().subtract(days, "days").startOf("day").toDate();
     const schedules = await model.schedule.findAll({
       attributes: ["id"],
       raw: true,
       include: [model.family],
       where: {
-        Status: { [Op.in]: ["TBD", "Rescheduling", "No Show", "Cancelled"] },
+        Status: { [Op.in]: STALE_STATUSES },
         Completed: 0,
-        updatedAt: {
-          [Op.lt]: moment().subtract(days, "days").startOf("day").toDate(),
-        },
+        updatedAt: { [Op.lt]: cutoff },
         ...labFilter,
       },
     });
 
-    const ids = schedules.map((s) => s.id);
-    if (ids.length > 0) {
-      await model.schedule.update(
-        { Status: "Rejected", Completed: true },
-        { where: { id: { [Op.in]: ids } } }
-      );
+    const closed = await closeStaleSchedules(schedules.map((s) => s.id), cutoff);
+    if (closed > 0) {
       await log.createLog(
         "Auto Completion",
         {},
-        `marked ${ids.length} stale schedule(s) as Rejected (threshold: ${days} days inactive).`
+        `closed ${closed} stale schedule(s) as Rejected (threshold: ${days} days inactive).`
       );
     }
   };

@@ -6,7 +6,7 @@
  */
 
 const { google } = require("googleapis");
-const moment = require("moment");
+const moment = require("moment-timezone");
 const config = require("../../config/general");
 
 google.options({
@@ -26,14 +26,15 @@ async function createEvent(oAuth2Client, event) {
   const calendar = google.calendar({ version: "v3", auth: oAuth2Client });
 
   const tz = event.timeZone || config.timeZone;
+  const start = moment.tz(event.AppointmentTime, tz);
 
   event.start = {
-    dateTime: moment(event.AppointmentTime).format("YYYY-MM-DDTHH:mm:ss"),
+    dateTime: start.format("YYYY-MM-DDTHH:mm:ss"),
     timeZone: tz,
   };
 
   event.end = {
-    dateTime: moment(event.AppointmentTime).add(1, "h").format("YYYY-MM-DDTHH:mm:ss"),
+    dateTime: start.clone().add(1, "h").format("YYYY-MM-DDTHH:mm:ss"),
     timeZone: tz,
   };
 
@@ -61,14 +62,15 @@ async function updateEvent(oAuth2Client, event) {
   const calendar = google.calendar({ version: "v3", auth: oAuth2Client });
 
   const tz = event.timeZone || config.timeZone;
+  const start = moment.tz(event.AppointmentTime, tz);
 
   event.start = {
-    dateTime: moment(event.AppointmentTime).format("YYYY-MM-DDTHH:mm:ss"),
+    dateTime: start.format("YYYY-MM-DDTHH:mm:ss"),
     timeZone: tz,
   };
 
   event.end = {
-    dateTime: moment(event.AppointmentTime).add(1, "h").format("YYYY-MM-DDTHH:mm:ss"),
+    dateTime: start.clone().add(1, "h").format("YYYY-MM-DDTHH:mm:ss"),
     timeZone: tz,
   };
 

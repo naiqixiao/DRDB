@@ -227,12 +227,14 @@ Appointment.belongsToMany(Personnel, {
 
 Personnel.belongsToMany(Appointment, {
   through: "SecondExperimenterAssignment",
+  uniqueKey: "uniq_secondary_appointment_experimenter",
   foreignKey: "FK_Experimenter",
   otherKey: "FK_Appointment",
   as: "SecondaryExperimenterof",
 });
 Appointment.belongsToMany(Personnel, {
   through: "SecondExperimenterAssignment",
+  uniqueKey: "uniq_secondary_appointment_experimenter",
   foreignKey: "FK_Appointment",
   otherKey: "FK_Experimenter",
   as: "SecondaryExperimenter",
@@ -250,6 +252,15 @@ const Feedback = sequelize.import("../models/SequelizeAuto/Feedback");
 Feedback.belongsTo(Personnel, {
   foreignKey: "CreatedBy",
 });
+
+// Re-engagement exceptions (created by sync on startup; MySQL/migrate_reengagement_exception.sql)
+const ReengagementException = sequelize.import("../models/SequelizeAuto/ReengagementException");
+ReengagementException.belongsTo(Child, { foreignKey: "FK_Child", onDelete: "CASCADE" });
+Child.hasMany(ReengagementException, { foreignKey: "FK_Child", onDelete: "CASCADE" });
+ReengagementException.belongsTo(Study, { foreignKey: "FK_Study", onDelete: "CASCADE" });
+Study.hasMany(ReengagementException, { foreignKey: "FK_Study", onDelete: "CASCADE" });
+ReengagementException.belongsTo(Personnel, { foreignKey: "CreatedBy", as: "Creator", constraints: false });
+ReengagementException.belongsTo(Personnel, { foreignKey: "RevokedBy", as: "Revoker", constraints: false });
 
 // Export models immediately (associations are already set up above)
 exports.family = Family;
@@ -270,6 +281,7 @@ exports.testingRoom = TestingRoom;
 exports.scheduledJobSetting = ScheduledJobSetting;
 exports.systemSetting = SystemSetting;
 exports.personnelHistory = PersonnelHistory;
+exports.reengagementException = ReengagementException;
 exports.sequelize = sequelize;
 
 const { seedDatabase } = require("../utils/seeder");
@@ -358,6 +370,8 @@ exports.schemaReady = (async () => {
     ["Lab timezone migration", () => require("../utils/labSchemaPatch").patchLabTimezoneSchema(sequelize.getQueryInterface())],
     ["Family schema migration", () => patchLegacyFamilySchemaIfNeeded(sequelize.getQueryInterface())],
     ["Study schema migration", () => require("../utils/studySchemaPatch").patchStudyParticipationSchema(sequelize.getQueryInterface())],
+    ["Direct recruitment migration", () => require("../utils/scheduleSchemaPatch").patchDirectReengagementSchema(sequelize.getQueryInterface())],
+    ["Schedule closure migration", () => require("../utils/scheduleSchemaPatch").patchScheduleClosureSchema(sequelize.getQueryInterface())],
   ];
   for (const [name, run] of steps) {
     try {

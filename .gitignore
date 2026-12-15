@@ -94,3 +94,9 @@ server/env
 manuscript/*
 server/__tests__/*
 !server/__tests__/studyTestingRoom.test.js
+!server/__tests__/reengagement.test.js
+!server/__tests__/scheduleClosure.test.js
+!server/__tests__/reengagementSearch.test.js
+!server/__tests__/scheduleCalendarSync.test.js
+!server/__tests__/reengagementSettings.test.js
+.diagram-design

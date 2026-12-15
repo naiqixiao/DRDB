@@ -2,6 +2,7 @@ const asyncHandler = require("express-async-handler");
 const model = require("../models/DRDB");
 
 const calendarService = require("../services/googleCalendarService");
+const { getRequester } = require("../services/reengagementService");
 const { getEffectiveTimezone } = require("../services/timezoneService");
 
 // a new calendar event creation function to generate a list of events for each appointment, and then send the output back to frontend.
@@ -35,6 +36,52 @@ exports.update = asyncHandler(async (req, res) => {
     console.error("Calendar update error:", error);
     if (res) res.status(500).json({ error: error.message });
   }
+});
+
+// The schedule has already been saved and any re-engagement approval consumed.
+exports.loadSyncAppointment = asyncHandler(async (req, res, next) => {
+  const requester = await getRequester(req.userData?.id);
+  if (!requester || Number(req.body.lab) !== Number(requester.FK_Lab)) {
+    return res.status(403).json({ message: "An active member of this lab is required." });
+  }
+  if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ message: "Invalid appointment ID." });
+  const appointment = await model.appointment.findByPk(req.params.id, {
+    include: [
+      { model: model.study, attributes: ["FK_Lab", "FK_TestingRoom"], where: { FK_Lab: requester.FK_Lab } },
+      { model: model.schedule, attributes: ["Status", "AppointmentTime"], required: true },
+    ],
+  });
+  if (!appointment) return res.status(404).json({ message: "Appointment not found." });
+  const existingEventId = appointment.calendarEventId;
+  if (!existingEventId && appointment.Schedule.Status !== "Confirmed") return res.status(204).end();
+  if (!appointment.Schedule.AppointmentTime) {
+    return res.status(409).json({ message: "The saved appointment has no calendar time." });
+  }
+  res.locals.syncAppointment = appointment;
+  res.locals.syncLabId = requester.FK_Lab;
+  req.body.lab = requester.FK_Lab;
+  next();
+});
+
+exports.syncAppointment = asyncHandler(async (req, res) => {
+  const { syncAppointment: appointment, syncLabId: labId } = res.locals;
+  const existingEventId = appointment.calendarEventId;
+  const room = appointment.Study.FK_TestingRoom && await model.testingRoom.findOne({
+    where: { id: appointment.Study.FK_TestingRoom, FK_Lab: labId },
+  });
+  const { summary, description, location, attendees } = req.body.event || {};
+  const event = {
+    summary, description, location, attendees,
+    calendarId: room?.calendarId || "primary",
+    AppointmentTime: appointment.Schedule.AppointmentTime,
+    timeZone: await getEffectiveTimezone(labId),
+    eventId: existingEventId,
+  };
+  const result = existingEventId
+    ? await calendarService.updateEvent(req.oAuth2Client, event)
+    : await calendarService.createEvent(req.oAuth2Client, event);
+  await appointment.update({ calendarEventId: result.eventId, eventURL: result.eventURL });
+  res.json({ eventId: result.eventId, eventURL: result.eventURL });
 });
 
 exports.delete = asyncHandler(async (req, res) => {

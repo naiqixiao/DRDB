@@ -4,6 +4,7 @@ const Sequelize = require("sequelize");
 const moment = require("moment");
 const calendarService = require("./googleCalendarService");
 const { normalizeAppointmentTime } = require("../utils/dateTime");
+const reengagement = require("./reengagementService");
 
 /**
  * Standardized Include Block for Schedule Queries
@@ -150,65 +151,153 @@ async function searchSchedulesWithPagination(queryString, options = {}) {
 exports.searchSchedulesWithPagination = searchSchedulesWithPagination;
 
 /**
- * Creates a new schedule, its appointments, assigns experimenters,
- * and syncs with Google Calendar.
+ * Sets the closure fields (ClosedBy, ClosedAt, StatusBeforeClosure) from the
+ * schedule's status; values sent by the client are ignored.
+ * Record when staff set Rejected and clear its metadata when the status changes.
+ * An edit to an already Rejected schedule preserves its original outcome.
  */
-exports.createSchedule = async (newScheduleInfo, oAuth2Client, labId, timeZone) => {
-  newScheduleInfo.AppointmentTime = normalizeAppointmentTime(
-    newScheduleInfo.AppointmentTime,
-    timeZone
-  );
+function applyClosureFields(scheduleInfo, { creating, previousStatus }) {
+  delete scheduleInfo.ClosedBy;
+  delete scheduleInfo.ClosedAt;
+  delete scheduleInfo.StatusBeforeClosure;
 
-  // 1. Cleanup previously tentative appointments if they exist
-  for (const app of newScheduleInfo.Appointments) {
-    if (app.FK_Schedule) {
-      await model.appointment.destroy({ where: { id: app.id } });
-      await model.experimenterAssignment.destroy({ where: { FK_Appointment: app.id } });
-      await model.experimenterAssignment_2nd.destroy({ where: { FK_Appointment: app.id } });
-      delete app.FK_Schedule;
-      delete app.id;
-    }
+  if (scheduleInfo.Status === "Rejected" && (creating || previousStatus !== "Rejected")) {
+    scheduleInfo.ClosedBy = "staff";
+    scheduleInfo.ClosedAt = new Date();
+    if (!creating) scheduleInfo.StatusBeforeClosure = null;
+  } else if (!creating && scheduleInfo.Status && scheduleInfo.Status !== "Rejected") {
+    scheduleInfo.ClosedBy = null;
+    scheduleInfo.ClosedAt = null;
+    scheduleInfo.StatusBeforeClosure = null;
   }
+  return scheduleInfo;
+}
 
-  // 2. Create the Schedule & Appointments in DB
-  const schedule = await model.schedule.create(newScheduleInfo, {
-    include: [model.appointment],
+exports.applyClosureFields = applyClosureFields;
+
+/**
+ * Splits a new schedule's appointments into ones that already exist for the
+ * same child and study (moved here by rescheduling) and new attempts.
+ */
+async function splitMovedAppointments(appointments, familyId, transaction) {
+  const moved = appointments.filter((app) => app.id || app.FK_Schedule);
+  if (!moved.length) return { moved, added: appointments };
+  const stored = await model.appointment.findAll({
+    attributes: ["id", "FK_Child", "FK_Study", "FK_Family", "FK_Schedule"],
+    where: { id: moved.map((app) => app.id), FK_Family: familyId },
+    include: [{ model: model.schedule, attributes: ["Completed", "Status"], required: true }],
+    transaction,
+    lock: true,
   });
+  const byId = new Map(stored.map((row) => [Number(row.id), row]));
+  for (const app of moved) {
+    const row = byId.get(Number(app.id));
+    if (!row || Number(row.FK_Child) !== Number(app.FK_Child) ||
+        Number(row.FK_Study) !== Number(app.FK_Study) ||
+        Number(row.FK_Schedule) !== Number(app.FK_Schedule) ||
+        (Number(row.Schedule.Completed) === 1 && ["Confirmed", "Rejected"].includes(row.Schedule.Status))) {
+      throw Object.assign(new Error("The appointment being rescheduled has changed. Reload the schedule."), { status: 409 });
+    }
+  }
+  return { moved, added: appointments.filter((app) => !moved.includes(app)) };
+}
 
-  // 3. Assign Experimenters if Confirmed
-  if (newScheduleInfo.Status === "Confirmed") {
-    let experimenterList = [];
-    let experimenter_2ndList = [];
+// Only appointments on this schedule can be updated. Fill in the stored pair
+// for partial edits so changing just the child or study still gets checked.
+async function changedAppointments(appointments, scheduleId, transaction) {
+  const ids = appointments.filter((app) => app.id).map((app) => Number(app.id));
+  const stored = ids.length ? await model.appointment.findAll({
+    attributes: ["id", "FK_Child", "FK_Study"],
+    where: { id: ids, FK_Schedule: scheduleId }, transaction, lock: true,
+  }) : [];
+  const byId = new Map(stored.map((row) => [Number(row.id), row]));
+  return appointments.filter((app) => {
+    if (!app.id) return true;
+    const row = byId.get(Number(app.id));
+    if (!row) throw Object.assign(new Error("An appointment is no longer on this schedule."), { status: 409 });
+    if (app.FK_Child === undefined) app.FK_Child = row.FK_Child;
+    if (app.FK_Study === undefined) app.FK_Study = row.FK_Study;
+    return Number(app.FK_Child) !== Number(row.FK_Child) || Number(app.FK_Study) !== Number(row.FK_Study);
+  });
+}
 
-    for (let i = 0; i < schedule.Appointments.length; i++) {
-      let appointmentId = schedule.Appointments[i].id;
-      
-      (newScheduleInfo.Appointments[i].Experimenters || []).forEach(exp => {
-        experimenterList.push({ FK_Experimenter: exp, FK_Appointment: appointmentId });
-      });
+/**
+ * Saves a schedule, appointments and assignments before calendar synchronization.
+ */
+exports.createSchedule = async (newScheduleInfo, oAuth2Client, labId, timeZone, requesterId) => {
+  newScheduleInfo.AppointmentTime = newScheduleInfo.AppointmentTime
+    ? normalizeAppointmentTime(newScheduleInfo.AppointmentTime, timeZone)
+    : null;
+  applyClosureFields(newScheduleInfo, { creating: true });
 
-      (newScheduleInfo.Appointments[i].Experimenters_2nd || []).forEach(exp => {
-        experimenter_2ndList.push({ FK_Experimenter: exp, FK_Appointment: appointmentId });
-      });
+  return reengagement.appointmentTransaction(async (transaction) => {
+    for (const app of newScheduleInfo.Appointments) app.FK_Family = newScheduleInfo.FK_Family;
+    // Appointments that already exist and are being moved to this new schedule
+    // (rescheduling) are not new attempts, so they need no re-engagement exception.
+    const { moved, added } = await splitMovedAppointments(newScheduleInfo.Appointments, newScheduleInfo.FK_Family, transaction);
+    reengagement.assertUniquePairs(newScheduleInfo.Appointments);
+    const claims = await reengagement.claimExceptionsForNewAppointments(added, {
+      transaction, requesterId,
+    });
+
+    // Keep existing appointment IDs on a move, including links from used approvals.
+    const schedule = await model.schedule.create({ ...newScheduleInfo, Appointments: added }, {
+      include: [model.appointment],
+      transaction,
+    });
+    const movedIds = new Set(moved.map((app) => Number(app.id)));
+    const inserted = schedule.Appointments || [];
+    let insertIndex = 0;
+    const savedAppointments = [];
+    for (const app of newScheduleInfo.Appointments) {
+      if (!movedIds.has(Number(app.id))) {
+        savedAppointments.push(inserted[insertIndex++]);
+        continue;
+      }
+      await model.appointment.update({ FK_Schedule: schedule.id }, { where: { id: app.id }, transaction });
+      await model.experimenterAssignment.destroy({ where: { FK_Appointment: app.id }, transaction });
+      await model.experimenterAssignment_2nd.destroy({ where: { FK_Appointment: app.id }, transaction });
+      savedAppointments.push({ id: app.id, FK_Schedule: schedule.id, FK_Child: app.FK_Child,
+        FK_Study: app.FK_Study, FK_Family: app.FK_Family, eventURL: app.eventURL, calendarEventId: app.calendarEventId });
+    }
+    await reengagement.markExceptionsUsed(claims, inserted, { transaction });
+
+    // 3. Assign Experimenters if Confirmed
+    if (newScheduleInfo.Status === "Confirmed") {
+      let experimenterList = [];
+      let experimenter_2ndList = [];
+
+      for (let i = 0; i < savedAppointments.length; i++) {
+        let appointmentId = savedAppointments[i].id;
+
+        (newScheduleInfo.Appointments[i].Experimenters || []).forEach(exp => {
+          experimenterList.push({ FK_Experimenter: exp, FK_Appointment: appointmentId });
+        });
+
+        (newScheduleInfo.Appointments[i].Experimenters_2nd || []).forEach(exp => {
+          experimenter_2ndList.push({ FK_Experimenter: exp, FK_Appointment: appointmentId });
+        });
+      }
+
+      if (experimenterList.length > 0) await model.experimenterAssignment.bulkCreate(experimenterList, { transaction });
+      if (experimenter_2ndList.length > 0) await model.experimenterAssignment_2nd.bulkCreate(experimenter_2ndList, { transaction });
     }
 
-    if (experimenterList.length > 0) await model.experimenterAssignment.bulkCreate(experimenterList);
-    if (experimenter_2ndList.length > 0) await model.experimenterAssignment_2nd.bulkCreate(experimenter_2ndList);
-  }
+    // 4. Update Family's Assigned Lab
+    if (newScheduleInfo.FK_Family) {
+      const assignedLab = newScheduleInfo.Status === "Rejected" ? null : labId;
+      await model.family.update({ AssignedLab: assignedLab }, { where: { id: newScheduleInfo.FK_Family }, transaction });
+    }
 
-  // 4. Update Family's Assigned Lab
-  if (newScheduleInfo.FK_Family) {
-    await model.family.update({ AssignedLab: labId }, { where: { id: newScheduleInfo.FK_Family } });
-  }
-
-  // Return the created schedule with appointment IDs (frontend already has full data)
-  return schedule.get({ plain: true });
+    // Return the created schedule with appointment IDs (frontend already has full data)
+    return { ...schedule.get({ plain: true }), Appointments: savedAppointments.map((app) => app.get?.({ plain: true }) || app) };
+  });
 };
 
 /**
  * Updates a schedule, recreating appointments/assignments, and updating Family status.
  */
-exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZone) => {
+exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZone, requesterId) => {
   if (updatedScheduleInfo.AppointmentTime) {
     updatedScheduleInfo.AppointmentTime = normalizeAppointmentTime(
       updatedScheduleInfo.AppointmentTime,
@@ -216,65 +305,87 @@ exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZo
     );
   }
 
-  // 1. ALWAYS Process Appointments (Regardless of Schedule Status)
-  let experimenterList = [];
-  let experimenter_2ndList = [];
-
-  for (const appointment of updatedScheduleInfo.Appointments) {
-    // Create new appointment if one was added during the update
-    if (!appointment.id) {
-      const newAppointment = await model.appointment.create({
-        ...appointment,
-        FK_Schedule: updatedScheduleInfo.id
-      });
-      appointment.id = newAppointment.id;
-    } else {
-      // Update existing appointment
-      await model.appointment.update(appointment, { where: { id: appointment.id } });
-
-      // Clear old experimenters so we can safely recreate them below if needed
-      await model.experimenterAssignment.destroy({ where: { FK_Appointment: appointment.id } });
-      await model.experimenterAssignment_2nd.destroy({ where: { FK_Appointment: appointment.id } });
-      updatedScheduleInfo.Reminded = 0;
+  await reengagement.appointmentTransaction(async (transaction) => {
+    const parent = await model.schedule.findByPk(updatedScheduleInfo.id, {
+      attributes: ["id", "Status", "FK_Family"], transaction, lock: true,
+    });
+    if (!parent) throw Object.assign(new Error("Schedule not found."), { status: 404 });
+    applyClosureFields(updatedScheduleInfo, { creating: false, previousStatus: parent.Status });
+    // Appointments added in this update, or existing ones moved to another child
+    // or study, are new attempts and may need a re-engagement exception.
+    for (const app of updatedScheduleInfo.Appointments) {
+      app.FK_Family = parent.FK_Family;
+      app.FK_Schedule = parent.id;
     }
+    updatedScheduleInfo.FK_Family = parent.FK_Family;
+    const attempts = await changedAppointments(updatedScheduleInfo.Appointments, parent.id, transaction);
+    const claims = await reengagement.claimExceptionsForNewAppointments(attempts, {
+      transaction, requesterId,
+      excludeAppointmentIds: attempts.filter((app) => app.id).map((app) => app.id),
+    });
 
-    // Only queue up new experimenter assignments if the schedule is firmly Confirmed
-    if (updatedScheduleInfo.Status === "Confirmed") {
-      (appointment.Experimenters || []).forEach(exp => {
-        experimenterList.push({ FK_Experimenter: exp, FK_Appointment: appointment.id });
-      });
-      (appointment.Experimenters_2nd || []).forEach(exp => {
-        experimenter_2ndList.push({ FK_Experimenter: exp, FK_Appointment: appointment.id });
-      });
-    }
-  }
+    // 1. ALWAYS Process Appointments (Regardless of Schedule Status)
+    let experimenterList = [];
+    let experimenter_2ndList = [];
 
-  // 2. Re-assign experimenters
-  if (experimenterList.length > 0) await model.experimenterAssignment.bulkCreate(experimenterList);
-  if (experimenter_2ndList.length > 0) await model.experimenterAssignment_2nd.bulkCreate(experimenter_2ndList);
+    for (const appointment of updatedScheduleInfo.Appointments) {
+      // Create new appointment if one was added during the update
+      if (!appointment.id) {
+        const newAppointment = await model.appointment.create({
+          ...appointment,
+          FK_Schedule: updatedScheduleInfo.id
+        }, { transaction });
+        appointment.id = newAppointment.id;
+      } else {
+        // Update existing appointment
+        await model.appointment.update(appointment, { where: { id: appointment.id }, transaction });
 
-  // 3. Handle Status-Specific Logic (Family Lab Assignment & Completion)
-  switch (updatedScheduleInfo.Status) {
-    case "Confirmed":
-    case "Rescheduling":
-    case "TBD":
-      updatedScheduleInfo.Completed = false;
-      if (updatedScheduleInfo.FK_Family) {
-        await model.family.update({ AssignedLab: labId }, { where: { id: updatedScheduleInfo.FK_Family } });
+        // Clear old experimenters so we can safely recreate them below if needed
+        await model.experimenterAssignment.destroy({ where: { FK_Appointment: appointment.id }, transaction });
+        await model.experimenterAssignment_2nd.destroy({ where: { FK_Appointment: appointment.id }, transaction });
+        updatedScheduleInfo.Reminded = 0;
       }
-      break;
 
-    case "Cancelled":
-    case "Rejected":
-    case "No Show":
-      updatedScheduleInfo.Completed = true;
-      // Free up the family so they can be recruited by other labs
-      await model.family.update({ AssignedLab: null }, { where: { id: updatedScheduleInfo.FK_Family } });
-      break;
-  }
+      // Only queue up new experimenter assignments if the schedule is firmly Confirmed
+      if (updatedScheduleInfo.Status === "Confirmed") {
+        (appointment.Experimenters || []).forEach(exp => {
+          experimenterList.push({ FK_Experimenter: exp, FK_Appointment: appointment.id });
+        });
+        (appointment.Experimenters_2nd || []).forEach(exp => {
+          experimenter_2ndList.push({ FK_Experimenter: exp, FK_Appointment: appointment.id });
+        });
+      }
+    }
 
-  // 4. Update the Schedule Record itself
-  await model.schedule.update(updatedScheduleInfo, { where: { id: updatedScheduleInfo.id } });
+    await reengagement.markExceptionsUsed(claims, attempts, { transaction });
+
+    // 2. Re-assign experimenters
+    if (experimenterList.length > 0) await model.experimenterAssignment.bulkCreate(experimenterList, { transaction });
+    if (experimenter_2ndList.length > 0) await model.experimenterAssignment_2nd.bulkCreate(experimenter_2ndList, { transaction });
+
+    // 3. Handle Status-Specific Logic (Family Lab Assignment & Completion)
+    switch (updatedScheduleInfo.Status) {
+      case "Confirmed":
+      case "Rescheduling":
+      case "TBD":
+        updatedScheduleInfo.Completed = false;
+        if (updatedScheduleInfo.FK_Family) {
+          await model.family.update({ AssignedLab: labId }, { where: { id: updatedScheduleInfo.FK_Family }, transaction });
+        }
+        break;
+
+      case "Cancelled":
+      case "Rejected":
+      case "No Show":
+        updatedScheduleInfo.Completed = true;
+        // Free up the family so they can be recruited by other labs
+        await model.family.update({ AssignedLab: null }, { where: { id: updatedScheduleInfo.FK_Family }, transaction });
+        break;
+    }
+
+    // 4. Update the Schedule Record itself
+    await model.schedule.update(updatedScheduleInfo, { where: { id: updatedScheduleInfo.id }, transaction });
+  });
 
   // 5. Return the fully populated updated Schedule
   const updated = await searchSchedules({ id: updatedScheduleInfo.id });

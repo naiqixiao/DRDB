@@ -38,6 +38,7 @@ const appointmentRoutes = require("./api/routes/appointment");
 const experimenterAssignmentRoutes = require("./api/routes/experimenterAssignment");
 const experimenterAssignment2ndRoutes = require("./api/routes/experimenterAssignment_2nd");
 const scheduleRoutes = require("./api/routes/schedule");
+const reengagementRoutes = require("./api/routes/reengagement");
 
 const calRoutes = require("./api/routes/calendar");
 const gmailRoutes = require("./api/routes/gmail");
@@ -80,6 +81,7 @@ app.use("/api/appointment", appointmentRoutes);
 app.use("/api/experimentAssignment", experimenterAssignmentRoutes);
 app.use("/api/experimentAssignment", experimenterAssignment2ndRoutes);
 app.use("/api/schedule", scheduleRoutes);
+app.use("/api/reengagement", reengagementRoutes);
 
 app.use("/api/cal", calRoutes);
 app.use("/api/gmail", gmailRoutes);
