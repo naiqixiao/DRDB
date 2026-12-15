@@ -98,6 +98,13 @@
                 </v-card-text>
               </v-container>
 
+              <v-alert v-if="scheduleError" type="error" variant="tonal" density="compact" class="mx-4 mb-2">
+                {{ scheduleError }}
+              </v-alert>
+              <v-alert v-if="calendarSyncFailed" type="warning" variant="tonal" density="compact" class="mx-4 mb-2">
+                The schedule was saved. Use Update Schedule to retry the calendar sync.
+              </v-alert>
+
               <!-- action buttons -->
               <v-card-actions class="px-4 py-2 d-flex align-center">
                 <!-- Compact action log -->
@@ -430,6 +437,8 @@ export default {
     confirmCancelDialog: false,
     confirmUpdateDialog: false,
     actionLogs: [],
+    scheduleError: "",
+    calendarSyncFailed: false,
     section1Open: true,
     section2Open: true,
     section3Open: false,
@@ -488,6 +497,9 @@ export default {
       }
 
       this.loadingStatus = true;
+      this.scheduleError = "";
+      this.calendarSyncFailed = false;
+      this.disableStep12 = true;
       try {
         const newAppointments = this.$refs.appointmentDetailsRef.generateAppointments();
         this.studyDateTime = this.$refs.dateTimePickerComp.studyDateTime();
@@ -496,29 +508,16 @@ export default {
         let updatedSchedule = {};
 
         if (newAppointments.newAppointments.length > 0) {
-          try {
-            newSchedule = await this.newSchedule(newAppointments.newAppointments);
-            this.createdScheduleInSession = newSchedule;
-            this.scheduleButtonText = "Update Schedule Event";
-            this.addLog("Create Calendar Event", true, "Successfully created calendar event.");
-            this.$emit("newSchedule", newSchedule);
-          } catch (error) {
-            console.error(error);
-            this.addLog("Create Calendar Event", false, "Failed to create calendar event.");
-          }
+          newSchedule = await this.newSchedule(newAppointments.newAppointments);
+          this.createdScheduleInSession = newSchedule;
+          this.scheduleButtonText = "Update Schedule";
+          this.$emit("newSchedule", newSchedule);
         }
 
         if (newAppointments.updatedAppointments.length > 0) {
-          try {
-            // Normal update path (parent schedule update)
-            updatedSchedule = await this.updateSchedule(newAppointments.updatedAppointments, this.currentSchedule);
-            this.scheduleButtonText = "Appointment updated!";
-            this.addLog("Update Calendar Event", true, "Successfully updated calendar event.");
-            this.$emit("updatedSchedule", updatedSchedule);
-          } catch (error) {
-            console.error(error);
-            this.addLog("Update Calendar Event", false, "Failed to update calendar event.");
-          }
+          updatedSchedule = await this.updateSchedule(newAppointments.updatedAppointments, this.currentSchedule);
+          this.scheduleButtonText = "Update Schedule";
+          this.$emit("updatedSchedule", updatedSchedule);
         }
 
         if (newAppointments.completedAppointments.length > 0) {
@@ -590,6 +589,8 @@ export default {
         }
 
         this.disableStep12 = false;
+      } catch (error) {
+        this.scheduleError = this.saveErrorMessage(error);
       } finally {
         this.loadingStatus = false;
       }
@@ -598,6 +599,8 @@ export default {
     async proceedUpdateSchedule() {
       this.confirmUpdateDialog = false;
       this.loadingStatus = true;
+      this.scheduleError = "";
+      this.calendarSyncFailed = false;
       try {
         const newAppointments = this.$refs.appointmentDetailsRef.generateAppointments();
         this.studyDateTime = this.$refs.dateTimePickerComp.studyDateTime();
@@ -614,21 +617,51 @@ export default {
             return app;
           });
           
-          try {
-            // Use createdScheduleInSession as the target schedule for the update
-            const updatedSchedule = await this.updateSchedule(updatedAppointmentsList, this.createdScheduleInSession);
-            this.createdScheduleInSession = updatedSchedule;
-            this.addLog("Update Calendar Event", true, "Successfully updated calendar event.");
-            this.$emit("updatedSchedule", updatedSchedule);
-          } catch (error) {
-            console.error(error);
-            this.addLog("Update Calendar Event", false, "Failed to update calendar event.");
-          }
+          const updatedSchedule = await this.updateSchedule(updatedAppointmentsList, this.createdScheduleInSession);
+          this.createdScheduleInSession = updatedSchedule;
+          this.$emit("updatedSchedule", updatedSchedule);
         }
 
         this.scheduleButtonIconShow = true;
+        this.disableStep12 = false;
+      } catch (error) {
+        this.scheduleError = this.saveErrorMessage(error);
+        this.disableStep12 = true;
       } finally {
         this.loadingStatus = false;
+      }
+    },
+
+    saveErrorMessage(error) {
+      return error.response?.data?.error?.message || error.response?.data?.message ||
+        "Could not save the schedule. Reload it before trying again.";
+    },
+
+    prepareExperimenters(appointments) {
+      for (const app of appointments) {
+        app.Experimenters = (app.PrimaryExperimenter || []).filter(exp => exp?.id).map(exp => exp.id);
+        app.Experimenters_2nd = (app.SecondaryExperimenter || []).filter(exp => exp?.id).map(exp => exp.id);
+      }
+    },
+
+    async syncScheduleCalendar(savedSchedule) {
+      for (const app of savedSchedule.Appointments) {
+        if (!app.calendarEventId && savedSchedule.Status !== "Confirmed") continue;
+        try {
+          const { data } = await calendar.syncAppointment(app.id, {
+            summary: savedSchedule.summary,
+            description: savedSchedule.description,
+            location: savedSchedule.location,
+            attendees: app.attendees,
+          });
+          if (!data) continue;
+          app.calendarEventId = data.eventId;
+          app.eventURL = data.eventURL;
+          this.addLog("Sync Google Calendar", true, "Calendar event synced.");
+        } catch (error) {
+          this.calendarSyncFailed = true;
+          this.addLog("Sync Google Calendar", false, this.saveErrorMessage(error));
+        }
       }
     },
 
@@ -665,56 +698,7 @@ export default {
         Reminded: 0
       };
 
-      let calendarEvents = [];
-      newSchedule.Appointments.forEach((app) => {
-        const testingRoom = this.store.testingRooms.find(room => room.id === app.Study.FK_TestingRoom);
-        let calendarId = testingRoom ? testingRoom.calendarId : 'primary';
-        app.calendarId = calendarId;
-
-        calendarEvents.push({
-          calendarId: app.calendarId,
-          AppointmentTime: newSchedule.AppointmentTime,
-          description: newSchedule.description,
-          summary: newSchedule.summary,
-          location: newSchedule.location,
-          attendees: app.attendees,
-          eventId: app.calendarEventId || newSchedule.calendarEventId || null,
-          eventURL: app.eventURL || newSchedule.eventURL || null,
-        });
-      });
-
-      for (const event of calendarEvents) {
-        if (event.eventId) {
-          try {
-            await calendar.update(event);
-            this.addLog("Update Google Calendar Event", true, `Updated event: ${event.summary}`);
-          } catch (error) {
-            console.error(error);
-            this.addLog("Update Google Calendar Event", false, `Failed to update event: ${error.message}`);
-          }
-        } else {
-          if (newSchedule.Status === 'Confirmed') {
-            try {
-              const createdEvent = await calendar.create(event);
-              event.eventURL = createdEvent.data.eventURL;
-              event.eventId = createdEvent.data.eventId;
-              this.addLog("Create Google Calendar Event", true, `Created event: ${event.summary}`);
-            } catch (error) {
-              console.error(error);
-              this.addLog("Create Google Calendar Event", false, `Failed to create event: ${error.message}`);
-            }
-          }
-        }
-      }
-
-      newSchedule.Appointments.forEach((app, index) => {
-        app.calendarEventId = calendarEvents[index].eventId;
-        app.eventURL = calendarEvents[index].eventURL;
-
-        app.Experimenters = app.PrimaryExperimenter ? app.PrimaryExperimenter.filter(exp => exp && exp.id).map(exp => exp.id) : [];
-        app.Experimenters_2nd = app.SecondaryExperimenter ? app.SecondaryExperimenter.filter(exp => exp && exp.id).map(exp => exp.id) : [];
-      });
-
+      this.prepareExperimenters(newSchedule.Appointments);
       const createdScheduleData = await this.createScheduleBackend(newSchedule);
 
       // Merge backend-assigned IDs back into the rich appointment objects
@@ -731,6 +715,7 @@ export default {
           }
         });
       }
+      await this.syncScheduleCalendar(newSchedule);
       return newSchedule;
     },
 
@@ -765,58 +750,21 @@ export default {
         Reminded: 0,
       };
 
-      let updatedCalendarEvents = [];
-      updatedSchedule.Appointments.forEach((app) => {
-        const testingRoom = this.store.testingRooms.find(room => room.id === app.Study.FK_TestingRoom);
-        let calendarId = testingRoom ? testingRoom.calendarId : 'primary';
-        app.calendarId = calendarId;
-
-        updatedCalendarEvents.push({
-          calendarId: app.calendarId,
-          AppointmentTime: updatedSchedule.AppointmentTime,
-          description: updatedSchedule.description,
-          summary: updatedSchedule.summary,
-          location: updatedSchedule.location,
-          attendees: app.attendees,
-          eventId: app.calendarEventId || updatedSchedule.calendarEventId || null,
-          eventURL: app.eventURL || updatedSchedule.eventURL || null,
-        });
-      });
-
-      for (const event of updatedCalendarEvents) {
-        if (event.eventId) {
-          try {
-            await calendar.update(event);
-            this.addLog("Update Google Calendar Event", true, `Updated event: ${event.summary}`);
-          } catch (error) {
-            console.error(error);
-            this.addLog("Update Google Calendar Event", false, `Failed to update event: ${error.message}`);
-          }
-        } else {
-          if (updatedSchedule.Status === 'Confirmed') {
-            try {
-              const createdEvent = await calendar.create(event);
-              event.eventURL = createdEvent.data.eventURL;
-              event.eventId = createdEvent.data.eventId;
-              this.addLog("Create Google Calendar Event", true, `Created event: ${event.summary}`);
-            } catch (error) {
-              console.error(error);
-              this.addLog("Create Google Calendar Event", false, `Failed to create event: ${error.message}`);
-            }
-          }
+      this.prepareExperimenters(updatedSchedule.Appointments);
+      const saved = await this.updateScheduleBackend(updatedSchedule);
+      for (const app of updatedSchedule.Appointments) {
+        const stored = app.id
+          ? saved.Appointments?.find(row => Number(row.id) === Number(app.id))
+          : saved.Appointments?.find(row => Number(row.FK_Child) === Number(app.FK_Child) &&
+              Number(row.FK_Study) === Number(app.FK_Study));
+        if (stored) {
+          app.id = stored.id;
+          app.FK_Schedule = saved.id;
+          app.calendarEventId = stored.calendarEventId;
+          app.eventURL = stored.eventURL;
         }
       }
-
-      updatedSchedule.Appointments.forEach((app, index) => {
-        app.calendarEventId = updatedCalendarEvents[index].eventId;
-        app.eventURL = updatedCalendarEvents[index].eventURL;
-
-        app.Experimenters = app.PrimaryExperimenter ? app.PrimaryExperimenter.filter(exp => exp && exp.id).map(exp => exp.id) : [];
-        app.Experimenters_2nd = app.SecondaryExperimenter ? app.SecondaryExperimenter.filter(exp => exp && exp.id).map(exp => exp.id) : [];
-        app.FK_Schedule = updatedSchedule.id;
-      });
-
-      await this.updateScheduleBackend(updatedSchedule);
+      await this.syncScheduleCalendar(updatedSchedule);
       return updatedSchedule;
     },
 
@@ -887,6 +835,8 @@ export default {
       this.emailAppointments = [];
       this.skipConfirmationEmailStatus = false;
       this.skipEmail = false;
+      this.scheduleError = "";
+      this.calendarSyncFailed = false;
       this.emailType = "";
       this.emailOptions = ['Confirmation', 'ScheduleUpdate', 'Reminder', 'Follow-up', 'ThankYou'];
       this.contactType = "";

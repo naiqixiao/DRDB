@@ -72,6 +72,19 @@ module.exports = function(sequelize, DataTypes) {
 			type: DataTypes.INTEGER,
 			allowNull: false,
 			defaultValue: 0
+		},
+		// Added by api/utils/scheduleSchemaPatch.js on startup.
+		ClosedBy: {
+			type: DataTypes.ENUM('auto-completion','staff'),
+			allowNull: true
+		},
+		ClosedAt: {
+			type: DataTypes.DATE,
+			allowNull: true
+		},
+		StatusBeforeClosure: {
+			type: DataTypes.ENUM('Confirmed','TBD','Rescheduling','Rescheduled','No Show','Cancelled','Rejected','Interested','Left a message'),
+			allowNull: true
 		}
 	}, {
 		sequelize,

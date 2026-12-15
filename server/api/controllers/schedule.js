@@ -28,6 +28,12 @@ async function canUpdateCompletedConfirmedSchedules(labId) {
   return settings.allowUpdateCompleted === true;
 }
 
+// Closure fields are set only by the server (scheduleService, autoCompletion).
+function withoutClosureFields(body) {
+  const { ClosedBy, ClosedAt, StatusBeforeClosure, ...changes } = body;
+  return changes;
+}
+
 function isCompletedConfirmed(schedule) {
   return (
     schedule &&
@@ -67,7 +73,8 @@ exports.create = asyncHandler(async (req, res) => {
     req.body,
     req.oAuth2Client,
     labId,
-    timeZone
+    timeZone,
+    req.userData?.id
   );
   await log.createLog("Appointment Created", req.body.User, `added a study appointment to a schedule (${schedule.id})`);
   res.status(200).json(schedule);
@@ -96,7 +103,8 @@ exports.update = asyncHandler(async (req, res) => {
     req.body,
     req.oAuth2Client,
     labId,
-    timeZone
+    timeZone,
+    req.userData?.id
   );
   
   await log.createLog("Appointment Updated", req.body.User, `updated a study appointment (${schedule.id})`);
@@ -375,13 +383,13 @@ exports.tyEmail = asyncHandler(async (req, res) => {
     }
   }
 
-  await model.schedule.update(req.body, { where: { id: req.body.id } });
+  await model.schedule.update(withoutClosureFields(req.body), { where: { id: req.body.id } });
   await log.createLog("Appointment update", req.body.User, `sent a thank you email for study schedule (${req.body.id})`);
   res.status(200).send(await model.schedule.findOne({ where: { id: req.body.id } }));
 });
 
 exports.complete = asyncHandler(async (req, res) => {
-  await model.schedule.update(req.body, { where: { id: req.body.id } });
+  await model.schedule.update(withoutClosureFields(req.body), { where: { id: req.body.id } });
   await model.family.update({ AssignedLab: null }, { where: { id: req.body.FK_Family } });
   
   await log.createLog("Appointment Complete", req.body.User, `marked the study appointment (${req.body.id}) as completed`);

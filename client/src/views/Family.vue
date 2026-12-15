@@ -11,11 +11,10 @@
     <ConfirmDlg ref="confirmD" />
 
     <v-card class="ds-card mb-6" variant="flat">
-      <v-toolbar color="transparent" density="compact">
+      <div class="d-flex flex-wrap align-center ga-2 pa-2">
         <v-btn
           color="primary"
           variant="flat"
-          class="mr-2"
           @click="searchMode"
           prepend-icon="mdi-magnify"
         >
@@ -24,7 +23,6 @@
         <v-btn
           color="secondary"
           variant="tonal"
-          class="mr-2"
           @click="followupSearch"
           prepend-icon="mdi-phone-clock"
         >
@@ -33,7 +31,6 @@
         <v-btn
           color="success"
           variant="tonal"
-          class="mr-2"
           @click="addFamily"
           prepend-icon="mdi-account-multiple-plus"
         >
@@ -50,12 +47,9 @@
           Find Duplicates
         </v-btn>
 
-        <v-spacer></v-spacer>
-
         <v-btn
           color="error"
           variant="outlined"
-          class="mr-2"
           @click="deleteFamilyDialog = true"
           :disabled="!currentFamily.id"
           v-if="['Admin', 'PI', 'Lab manager'].includes(store.role)"
@@ -64,12 +58,9 @@
           Delete Family
         </v-btn>
 
-        <v-spacer></v-spacer>
-
         <v-btn
           color="primary"
           variant="outlined"
-          class="mr-2"
           @click="editFamily"
           :disabled="!currentFamily.id"
           prepend-icon="mdi-pencil"
@@ -80,7 +71,6 @@
         <v-btn
           color="primary"
           variant="flat"
-          class="mr-2"
           @click="$refs.childInfo.addChild()"
           :disabled="!currentFamily.id"
           prepend-icon="mdi-account-child"
@@ -89,8 +79,6 @@
         </v-btn>
 
         <AIFamilySummaryButton :family="currentFamily" variant="outlined" />
-
-        <v-spacer></v-spacer>
 
         <div class="d-flex align-center bg-grey-lighten-4 rounded px-2 py-1">
           <v-btn
@@ -114,7 +102,7 @@
 
         <div
           v-if="showFamilySearchPagination"
-          class="d-flex align-center bg-blue-lighten-5 rounded px-2 py-1 ml-2"
+          class="d-flex align-center bg-blue-lighten-5 rounded px-2 py-1"
         >
           <v-btn
             icon="mdi-page-first"
@@ -138,7 +126,7 @@
             :disabled="!hasNextSearchResultsPage"
           ></v-btn>
         </div>
-      </v-toolbar>
+      </div>
 
       <div
         v-if="showFamilySearchPagination"

@@ -5,7 +5,11 @@ const { createRequire } = require('module');
 
 // Execute the real startup gate against an older schema, without a live database.
 async function startWithLabColumns(labColumns, addColumnError, studyColumns = { ParticipationRules: {}, IntroductionEmailSubject: {} }, syncError, observeTables) {
-  const tables = { Lab: { ...labColumns }, Family: { OnlineStudyOnly: {} }, Study: { ...studyColumns } };
+  const tables = {
+    Lab: { ...labColumns }, Family: { OnlineStudyOnly: {} }, Study: { ...studyColumns },
+    ReengagementException: { DirectRecruitment: {} },
+    Schedule: { ClosedBy: {}, ClosedAt: {}, StatusBeforeClosure: {} },
+  };
   if (observeTables) observeTables(tables);
   const qi = {
     describeTable: jest.fn(async table => tables[table]),
@@ -97,4 +101,19 @@ test.each([
   { errno: 1060 },
 ])('duplicate column errors do not block startup: %j', async error => {
   await expect(startWithLabColumns({}, error)).resolves.toBeDefined();
+});
+
+test('startup adds the Schedule closure columns before jobs can use them', async () => {
+  const { tables } = await startWithLabColumns({ id: {}, Timezone: {} }, undefined, undefined, undefined,
+    t => { t.Schedule = { id: {}, Status: {} }; });
+  expect(tables.Schedule).toHaveProperty('ClosedBy');
+  expect(tables.Schedule).toHaveProperty('ClosedAt');
+  expect(tables.Schedule).toHaveProperty('StatusBeforeClosure');
+});
+
+test('startup preserves existing approvals when adding direct recruitment support', async () => {
+  const { qi } = await startWithLabColumns({ Timezone: {} }, undefined, undefined, undefined,
+    tables => { tables.ReengagementException = { id: {} }; });
+  expect(qi.addColumn).toHaveBeenCalledWith('ReengagementException', 'DirectRecruitment',
+    expect.objectContaining({ allowNull: false, defaultValue: false }));
 });

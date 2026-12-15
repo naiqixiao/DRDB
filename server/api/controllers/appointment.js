@@ -15,6 +15,7 @@ google.options({
 const fs = require("fs");
 const path = require("path");
 const log = require("../controllers/log");
+const reengagement = require("../services/reengagementService");
 
 const getSequelizeInstance = () => model.sequelize || config.sequelize || null;
 
@@ -36,41 +37,41 @@ const getStatsDir = () => {
 
 // add an appointment (child, family, & study) to an existing schedule.
 exports.create = asyncHandler(async (req, res) => {
-  var newAppointmentInfo = req.body.appointment;
-  // console.log(newAppointmentInfo);
+  const newAppointmentInfo = req.body.appointment;
 
   try {
-    const appointments = await model.appointment.bulkCreate(newAppointmentInfo);
-
-    // update experimenter assignment
-    var experimenterAssignment = [];
-
-    // update secondary experimenters
-    var experimenterAssignment_2nd = [];
-
-    for (var i = 0; i < appointments.length; i++) {
-      var appointmentId = appointments[i].id;
-
-      newAppointmentInfo[i].Experimenters.forEach((experimenter) => {
-        experimenterAssignment.push({
-          FK_Experimenter: experimenter,
-          FK_Appointment: appointmentId,
-        });
-      });
-
-      newAppointmentInfo[i].Experimenters_2nd.forEach((experimenter_2nd) => {
-        experimenterAssignment_2nd.push({
-          FK_Experimenter: experimenter_2nd,
-          FK_Appointment: appointmentId,
-        });
-      });
+    // A child's earlier appointment for the same study needs a re-engagement exception.
+    if (!Array.isArray(newAppointmentInfo) || !newAppointmentInfo.length ||
+        newAppointmentInfo.some((app) => Number(app.FK_Schedule) !== Number(newAppointmentInfo[0].FK_Schedule))) {
+      return res.status(400).json({ message: "Supply at least one appointment for a single schedule." });
     }
 
-    await model.experimenterAssignment.bulkCreate(experimenterAssignment);
+    const appointments = await reengagement.appointmentTransaction(async (transaction) => {
+      const schedule = await model.schedule.findByPk(newAppointmentInfo[0].FK_Schedule, {
+        attributes: ["id", "FK_Family"], lock: true, transaction,
+      });
+      if (!schedule) throw Object.assign(new Error("Schedule not found."), { status: 404 });
+      for (const appointment of newAppointmentInfo) appointment.FK_Family = schedule.FK_Family;
+      const claims = await reengagement.claimExceptionsForNewAppointments(newAppointmentInfo, {
+        transaction, requesterId: req.userData?.id,
+      });
+      const created = await model.appointment.bulkCreate(newAppointmentInfo, { transaction });
+      await reengagement.markExceptionsUsed(claims, created, { transaction });
 
-    await model.experimenterAssignment_2nd.bulkCreate(
-      experimenterAssignment_2nd
-    );
+      const assignments = [];
+      const secondaryAssignments = [];
+      created.forEach(({ id }, index) => {
+        for (const FK_Experimenter of newAppointmentInfo[index].Experimenters || []) {
+          assignments.push({ FK_Experimenter, FK_Appointment: id });
+        }
+        for (const FK_Experimenter of newAppointmentInfo[index].Experimenters_2nd || []) {
+          secondaryAssignments.push({ FK_Experimenter, FK_Appointment: id });
+        }
+      });
+      if (assignments.length) await model.experimenterAssignment.bulkCreate(assignments, { transaction });
+      if (secondaryAssignments.length) await model.experimenterAssignment_2nd.bulkCreate(secondaryAssignments, { transaction });
+      return created;
+    });
 
     // update calendar event
     var Schedule = await model.schedule.findOne({
@@ -144,7 +145,7 @@ exports.create = asyncHandler(async (req, res) => {
       });
 
       for (const appointment of Schedule.Appointments) {
-        if (updatedCal.includes(appointment.FK_Study)) continue;
+        if (!appointment.calendarEventId || updatedCal.includes(appointment.FK_Study)) continue;
         updatedCal.push(appointment.FK_Study);
 
         const testingRooms = await model.testingRoom.findAll({
@@ -162,7 +163,7 @@ exports.create = asyncHandler(async (req, res) => {
           calId = "primary";
         }
 
-        calendar.events.patch({
+        await calendar.events.patch({
           calendarId: calId,
           eventId: appointment.calendarEventId,
           resource: updatedScheduleInfo,
@@ -195,6 +196,7 @@ exports.create = asyncHandler(async (req, res) => {
 
     res.status(200).send(Schedule);
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: { message: error.message } });
     res.status(500).send(error);
   }
 });

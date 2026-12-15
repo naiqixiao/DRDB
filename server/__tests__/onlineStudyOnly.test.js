@@ -1,6 +1,7 @@
 jest.mock('../api/models/DRDB', () => ({
   child: { findAll: jest.fn() },
   study: { findOne: jest.fn() },
+  reengagementException: { findAll: jest.fn().mockResolvedValue([]) },
   family: { findAll: jest.fn(), count: jest.fn(), create: jest.fn(), update: jest.fn() },
 }));
 jest.mock('../api/controllers/log', () => ({ createLog: jest.fn() }));

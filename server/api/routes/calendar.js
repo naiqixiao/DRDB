@@ -1,8 +1,12 @@
 const express = require("express");
 const router = express.Router();
+const checkAuth = require("../middleware/check-auth");
 const oAuth2 = require("../middleware/oAuth");
 
 const CalController = require("../controllers/calendar");
+
+router.post("/appointments/:id", checkAuth, CalController.loadSyncAppointment,
+  oAuth2.withFailureStatus(424), CalController.syncAppointment);
 
 /**
  * @swagger

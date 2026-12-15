@@ -5,6 +5,7 @@ const { Op } = require("sequelize");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const reengagement = require("../services/reengagementService");
 const emailBranding = require("../services/emailBrandingService");
 
 const BRANDING_DEFAULTS = {
@@ -390,6 +391,29 @@ exports.updateSetting = asyncHandler(async (req, res) => {
     return res.status(400).json({ message: "SettingKey is required." });
   }
 
+  const approvalPrefix = "LabReengagementApproval_";
+  const normalizedKey = SettingKey.normalize("NFKD").replace(/\p{Mark}/gu, "").trim().toLowerCase();
+  if (normalizedKey.startsWith(approvalPrefix.toLowerCase())) {
+    const labId = parsePositiveInt(SettingKey.slice(approvalPrefix.length));
+    const requester = await reengagement.getRequester(req.userData?.id);
+    if (!labId || SettingKey !== reengagement.approvalSettingKey(labId) ||
+        !reengagement.canApprove(requester) || Number(requester.FK_Lab) !== labId) {
+      return res.status(403).json({ message: "You do not have permission to change this lab’s re-engagement policy." });
+    }
+    if (SettingValue !== "true" && SettingValue !== "false") {
+      return res.status(400).json({ message: "The approval setting must be true or false." });
+    }
+    const setting = await reengagement.appointmentTransaction(async (transaction) => {
+      await reengagement.lockPolicy(labId, transaction);
+      const [row, created] = await model.systemSetting.findOrCreate({
+        where: { SettingKey }, defaults: { SettingValue }, transaction,
+      });
+      if (!created) await row.update({ SettingKey, SettingValue }, { transaction });
+      return row;
+    });
+    return res.status(200).json(setting);
+  }
+
   if (/^LabEmailBranding_/i.test(SettingKey)) {
     const labId = parsePositiveInt(SettingKey.slice("LabEmailBranding_".length));
     if (!labId || SettingKey !== emailBranding.settingKey(labId) || !await canWriteBranding(req, "lab", labId)) {
@@ -413,6 +437,11 @@ exports.updateSetting = asyncHandler(async (req, res) => {
   });
 
   if (!created) {
+    // Compare the stored key as well. A case- or accent-insensitive database
+    // collation can match the protected setting under an alternate spelling.
+    if (setting.SettingKey.startsWith(approvalPrefix)) {
+      return res.status(403).json({ message: "Use the lab’s re-engagement setting to change its policy." });
+    }
     await setting.update({ SettingValue });
   }
 

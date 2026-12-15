@@ -187,6 +187,7 @@
 
 <script>
 import { isChildEligibleForStudy, explainIneligibility } from "@/assets/JS/studyEligibility";
+import reengagementService from "@/services/reengagement";
 import moment from "moment";
 import { childAge } from '@/assets/JS/displayFunctions.js';
 
@@ -234,6 +235,9 @@ export default {
       additionalStudyButtonDisable: false,
       showIneligibleReasons: false,
       collapsedChildren: {},
+      // "childId:studyId" pairs with an active re-engagement exception.
+      reengagementPairs: [],
+      reengagementRequestVersion: 0,
     }
   },
   methods: {
@@ -242,6 +246,30 @@ export default {
     // Retired personnel stay linked to the study but must not be offered as E1/E2.
     activeExperimenters(study) {
       return (study?.Experimenters || []).filter((experimenter) => !experimenter.Retired);
+    },
+
+    hasReengagement(childId, studyId) {
+      return this.reengagementPairs.includes(`${Number(childId)}:${Number(studyId)}`);
+    },
+
+    // The server enforces exceptions; this only lets the study be picked.
+    async loadReengagement() {
+      const version = ++this.reengagementRequestVersion;
+      const familyId = this.reengagementFamilyId;
+      this.reengagementPairs = [];
+      if (!familyId) return;
+      try {
+        const { data } = await reengagementService.listForFamily(familyId);
+        if (version !== this.reengagementRequestVersion) return;
+        this.reengagementPairs = (data.exceptions || [])
+          .filter((exception) => exception.active)
+          .map((exception) => `${Number(exception.FK_Child)}:${Number(exception.FK_Study)}`);
+      } catch (error) {
+        if (version !== this.reengagementRequestVersion) return;
+        console.warn("Could not load re-engagement exceptions:", error);
+        this.reengagementPairs = [];
+      }
+      this.updateSelectableStudies();
     },
 
     toggleChildReasons(childId) {
@@ -272,7 +300,10 @@ export default {
 
       if (child.Appointments) {
         child.Appointments.forEach((appointment) => {
-          uniquePreviousStudies.push(appointment.FK_Study);
+          // An active re-engagement exception lets the child take this study again.
+          if (!this.hasReengagement(child.id, appointment.FK_Study)) {
+            uniquePreviousStudies.push(appointment.FK_Study);
+          }
         });
         uniquePreviousStudies = Array.from(new Set(uniquePreviousStudies));
       }
@@ -625,11 +656,15 @@ export default {
       this.appointmentDetailReady = false;
       if (this.Appointments) {
         this.assignStudyExperimenters();
+        this.$nextTick(() => this.readyToCreateSchedule());
       }
     },
   },
 
   computed: {
+    reengagementFamilyId() {
+      return this.family?.id ?? this.Children?.[0]?.FK_Family;
+    },
     // For each child, the studies they cannot be offered and why (age groups, history, rules, ...).
     ineligibilityReport() {
       const studies = this.store.studies || [];
@@ -639,7 +674,9 @@ export default {
         studies.forEach((study) => {
           if (study.Completed) return; // completed studies are never recruiting
           const reasons = [];
-          if (history.has(Number(study.id))) reasons.push("Child already has an appointment for this study");
+          if (history.has(Number(study.id)) && !this.hasReengagement(child.id, study.id)) {
+            reasons.push("Child already has an appointment for this study");
+          }
           reasons.push(...explainIneligibility(study, child, this.family));
           if (reasons.length) rows.push({ studyId: study.id, studyName: study.StudyName, reasons });
         });
@@ -678,11 +715,13 @@ export default {
       handler() { this.updateSelectableStudies(); }
     },
     // The study list can be refreshed from the server while this is open.
-    "store.studies"() { this.updateSelectableStudies(); }
+    "store.studies"() { this.updateSelectableStudies(); },
+    reengagementFamilyId() { this.loadReengagement(); }
   },
 
   mounted() {
     this.resetVariables();
+    this.loadReengagement();
   }
 }
 </script>

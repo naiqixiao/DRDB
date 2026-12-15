@@ -518,6 +518,21 @@
         <LabEmailAppearance v-if="canViewScheduledJobs && store.lab" :key="store.lab" :lab-id="store.lab" :lab-name="store.labName" @saved="emailAppearanceVersion++" />
         <LabReminderTests v-if="canViewScheduledJobs && store.lab" :key="'reminder-tests-' + store.lab" :lab-id="store.lab" :branding-version="emailAppearanceVersion" />
 
+        <v-card v-if="canViewScheduledJobs" class="ds-card mb-6" variant="flat">
+          <v-card-title>Family re-engagement</v-card-title>
+          <v-card-text>
+            <v-switch
+              :model-value="reengagementApprovalRequired"
+              label="Require approval before re-engaging families"
+              hint="When enabled, an Admin, PI, or Lab manager must approve each child and study before recruitment."
+              persistent-hint
+              color="primary"
+              :disabled="reengagementPolicyBusy"
+              @update:model-value="saveReengagementPolicy"
+            ></v-switch>
+          </v-card-text>
+        </v-card>
+
         <v-card class="ds-card mb-6" variant="flat" v-if="canViewScheduledJobs">
           <v-toolbar color="transparent" density="compact" class="px-2">
             <v-icon class="mr-2" color="primary">mdi-cog-outline</v-icon>
@@ -1249,6 +1264,8 @@ export default {
         TYEmail: null,
         TransportationInstructions: null,
       },
+      reengagementApprovalRequired: false,
+      reengagementPolicyBusy: true,
       labSettingsConfig: {
         autoCompletion: true,
         allowUpdateCompleted: false,
@@ -2346,6 +2363,34 @@ export default {
       }
       this.brandingUploadLoading[loadingKey] = false;
     },
+    async loadReengagementPolicy() {
+      try {
+        const key = `LabReengagementApproval_${this.store.lab}`;
+        const { data } = await systemSetting.getSettings(key);
+        this.reengagementApprovalRequired = data?.SettingKey === key && data.SettingValue === "true";
+        this.reengagementPolicyBusy = false;
+      } catch (error) {
+        this.$refs.confirmD.open("Settings unavailable", "Could not load the re-engagement setting.", {
+          color: "error", noconfirm: true,
+        });
+      }
+    },
+    async saveReengagementPolicy(required) {
+      this.reengagementPolicyBusy = true;
+      try {
+        await systemSetting.updateSetting({
+          SettingKey: `LabReengagementApproval_${this.store.lab}`,
+          SettingValue: String(required),
+        });
+        this.reengagementApprovalRequired = required;
+      } catch (error) {
+        this.$refs.confirmD.open("Settings unchanged", "Could not save the re-engagement setting.", {
+          color: "error", noconfirm: true,
+        });
+      } finally {
+        this.reengagementPolicyBusy = false;
+      }
+    },
     async loadLabSettings() {
       try {
         const labId = this.store.lab;
@@ -2430,6 +2475,7 @@ export default {
     if (this.canViewScheduledJobs) {
       this.loadScheduledJobs();
       this.loadLabSettings();
+      this.loadReengagementPolicy();
     }
     if (this.canManageLab) {
       await this.loadBrandingSettings();

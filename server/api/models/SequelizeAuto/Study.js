@@ -81,9 +81,7 @@ module.exports = function (sequelize, DataTypes) {
 			type: DataTypes.INTEGER,
 			allowNull: true,
 			references: {
-				model: {
-					tableName: 'TestingRoom',
-				},
+				model: 'TestingRoom',
 				key: 'id'
 			}
 		},

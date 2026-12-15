@@ -36,7 +36,7 @@ No project-level linting or formatting configs exist. Prettier is a server devDe
 **Route -> Controller -> Model pattern:**
 - Routes: `server/api/routes/*.js` — define REST endpoints
 - Controllers: `server/api/controllers/*.js` — business logic
-- Models: `server/api/models/DRDB.js` — defines all Sequelize associations; auto-generated model files in `server/api/models/SequelizeAuto/` (17 entities: Appointment, Child, Conversations, Experimenter, ExperimenterAssignment, Family, Feedback, Lab, Personnel, Schedule, ScheduledJobSetting, SecondExperimenterAssignment, Sibling, Study, StudyAgeGroup, SystemSetting, TestingRoom)
+- Models: `server/api/models/DRDB.js` — defines all Sequelize associations; auto-generated model files in `server/api/models/SequelizeAuto/` (19 entities: Appointment, Child, Conversations, Experimenter, ExperimenterAssignment, Family, Feedback, Lab, Personnel, PersonnelHistory, ReengagementException, Schedule, ScheduledJobSetting, SecondExperimenterAssignment, Sibling, Study, StudyAgeGroup, SystemSetting, TestingRoom)
 - Middleware: `server/api/middleware/check-auth.js` — JWT auth guard; `validate.js` — request validation; `oAuth.js` — loads Google OAuth2 credentials + token for a given lab, attaches `req.oAuth2Client`
 
 **Auth:** JWT-based. Tokens sent as `Authorization: Bearer <token>`. The `check-auth` middleware verifies tokens and attaches `req.userData`.
@@ -68,6 +68,7 @@ Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `p
 /api/appointment       — appointment scheduling
 /api/experimentAssignment — experimenter assignments for appointments (1st + 2nd)
 /api/schedule          — family study schedules
+/api/reengagement      — re-engagement exceptions (recruit a child again for a study)
 /api/cal               — Google Calendar integration
 /api/gmail             — Gmail integration
 /api/extAPIs           — external API proxies
