@@ -193,6 +193,10 @@ export default {
     },
     dialog: Boolean,
     hidePreviewButton: Boolean,
+    // A Follow-up sent to re-engage a family invited to this study before:
+    // the earlier contact may have been long ago or by phone, so the email
+    // says so and repeats the study description.
+    reengagement: Boolean,
   },
   data() {
     return {
@@ -258,7 +262,9 @@ export default {
           this.emailSubject = "Reschedule " + this.childNames() + "'s study appointment";
           break;
         case "Follow-up":
-          this.emailSubject = "We would love to hear from you: Invitation to participate in our study";
+          this.emailSubject = this.reengagement
+            ? "Still interested? An invitation for " + this.childNames()
+            : "We would love to hear from you: Invitation to participate in our study";
           break;
         case "Reminder":
           this.emailSubject = "Reminder for your study appointment with " + this.childNames();
@@ -454,6 +460,10 @@ export default {
             opening = "<p>Dear " + parentName + ",</p><p>We missed you and " + this.childNames() + " today. We hope everything is okay.</p><p>We understand that life can get busy and unpredictable sometimes. We're happy to reschedule your child's visit our lab, if you're still interested in participation.</p><p>We would appreciate it if you could provide us with your availability by replying to this email. We will do our best to find a time that works for you and " + this.childNames() + ".</p>";
             break;
           case "Follow-up":
+            if (this.reengagement) {
+              opening = "<p>Dear " + parentName + ",</p><p>This is " + this.store.labName + ". We reached out a while ago about " + this.childNames() + " taking part in one of our studies, and we haven't heard back. We understand that things get busy! We would still love to have you and " + this.childNames() + " join us if you're interested.</p>";
+              break;
+            }
             opening = "<p>Dear " + parentName + ",</p><p>This is " + this.store.labName + ". We hope this email finds you well!</p><p>We are writing to follow up with our previous email regarding inviting " + this.childNames() + " to participate in our study.</p><p>We would appreciate it if you could provide us with your availability by replying to this email. We will do our best to find a time that works for you and " + this.childNames() + ".</p>";
             break;
           case "ThankYou":
@@ -540,6 +550,15 @@ export default {
           });
           break;
 
+        case "Follow-up":
+          if (this.reengagement) {
+            this.appointments.forEach((appointment) => {
+              emailBodyList.push(appointment.Study.Description || "");
+            });
+            emailBodyList.push("<p>If you would like to take part, please reply to this email with some days and times that work for you. We will do our best to find a time that suits you and " + this.childNames() + ".</p>");
+          }
+          break;
+
         case "ThankYou":
           this.appointments.forEach((appointment) => {
             if (appointment.Study.FollowUPEmailSnippet && appointment.Study.FollowUPEmailSnippet !== "") {
@@ -568,31 +587,41 @@ export default {
       }
 
       if (this.emailType === "Introduction" || this.emailType === "Confirmation" || this.emailType === "ScheduleUpdate") {
-        if (this.appointments.length > 1) {
-          const childNames = this.appointments.map(appointment => appointment.FK_Child);
-          const isChildUnique = Array.from(new Set(childNames));
-
-          if (isChildUnique.length === 1) {
-            emailBodyList.forEach((emailBody, index) => {
-              if (index === 0) emailBodyList[index] = "<p><strong>Here is a brief introduction of the first study:</strong></p>" + emailBodyList[index];
-              else if (index === 1) emailBodyList[index] = "<p><strong>The second study is about:</strong></p>" + emailBodyList[index];
-              else if (index === 2) emailBodyList[index] = "<p><strong>The last study is about:</strong></p>" + emailBodyList[index];
-            });
-          } else {
-            emailBodyList.forEach((emailBody, index) => {
-              if (index <= 2 && this.appointments[index].Child && this.appointments[index].Child.Name) {
-                  let firstName = this.appointments[index].Child.Name.split(" ")[0];
-                  emailBodyList[index] = "<p><strong>Here is what " + firstName + " will do:</strong></p>" + emailBodyList[index];
-              }
-            });
-          }
-        } else {
-          emailBodyList.unshift("<p><strong>Here is what this study is about:</strong></p>");
-        }
+        this.labelStudyDescriptions(emailBodyList);
+      } else if (this.emailType === "Follow-up" && this.reengagement && emailBodyList.length > 1) {
+        // Label the descriptions, not the closing paragraph after them.
+        const closing = emailBodyList.pop();
+        this.labelStudyDescriptions(emailBodyList, "Here is the information about the study again:");
+        emailBodyList.push(closing);
       }
 
       studyInfo = emailBodyList.join("");
       return studyInfo;
+    },
+
+    // Put a heading above each study description (one appointment: one heading).
+    labelStudyDescriptions(emailBodyList, singleHeading = "Here is what this study is about:") {
+      if (this.appointments.length > 1) {
+        const childNames = this.appointments.map(appointment => appointment.FK_Child);
+        const isChildUnique = Array.from(new Set(childNames));
+
+        if (isChildUnique.length === 1) {
+          emailBodyList.forEach((emailBody, index) => {
+            if (index === 0) emailBodyList[index] = "<p><strong>Here is a brief introduction of the first study:</strong></p>" + emailBodyList[index];
+            else if (index === 1) emailBodyList[index] = "<p><strong>The second study is about:</strong></p>" + emailBodyList[index];
+            else if (index === 2) emailBodyList[index] = "<p><strong>The last study is about:</strong></p>" + emailBodyList[index];
+          });
+        } else {
+          emailBodyList.forEach((emailBody, index) => {
+            if (index <= 2 && this.appointments[index].Child && this.appointments[index].Child.Name) {
+                let firstName = this.appointments[index].Child.Name.split(" ")[0];
+                emailBodyList[index] = "<p><strong>Here is what " + firstName + " will do:</strong></p>" + emailBodyList[index];
+            }
+          });
+        }
+      } else {
+        emailBodyList.unshift("<p><strong>" + singleHeading + "</strong></p>");
+      }
     },
 
     experimenterEmails() {
