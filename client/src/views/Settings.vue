@@ -349,7 +349,7 @@
                 ></v-text-field>
               </v-expand-transition>
               <v-file-input
-                accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon"
+                accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml,image/x-icon"
                 label="Upload Global Logo"
                 variant="outlined"
                 density="compact"

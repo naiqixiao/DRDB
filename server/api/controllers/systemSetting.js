@@ -230,6 +230,7 @@ function resolveExtension(mimeType, fallbackName = "") {
     "image/png": "png",
     "image/jpeg": "jpg",
     "image/jpg": "jpg",
+    "image/gif": "gif",
     "image/webp": "webp",
     "image/svg+xml": "svg",
     "image/x-icon": "ico",
@@ -239,7 +240,7 @@ function resolveExtension(mimeType, fallbackName = "") {
   if (mimeType && byMime[mimeType]) return byMime[mimeType];
 
   const ext = (fallbackName.split(".").pop() || "").toLowerCase();
-  const allowed = new Set(["png", "jpg", "jpeg", "webp", "svg", "ico"]);
+  const allowed = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg", "ico"]);
   if (!allowed.has(ext)) return "png";
   return ext === "jpeg" ? "jpg" : ext;
 }
