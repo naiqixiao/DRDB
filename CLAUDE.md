@@ -68,7 +68,6 @@ Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `p
 /api/appointment       — appointment scheduling
 /api/experimentAssignment — experimenter assignments for appointments (1st + 2nd)
 /api/schedule          — family study schedules
-/api/auto              — autocomplete suggestions
 /api/cal               — Google Calendar integration
 /api/gmail             — Gmail integration
 /api/extAPIs           — external API proxies

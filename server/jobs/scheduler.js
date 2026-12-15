@@ -12,10 +12,11 @@ const model = require("../api/models/DRDB");
 const ReminderController = require("../api/controllers/reminder");
 const FamilyController = require("../api/controllers/family");
 const ChildController = require("../api/controllers/child");
-const autoCancelController = require("../api/controllers/autoCancellation");
+const autoCompletionController = require("../api/controllers/autoCompletion");
 const rtuController = require("../api/controllers/RTU");
 const AppointmentController = require("../api/controllers/appointment");
 const weeklyActivityDelivery = require('../api/services/weeklyActivityDelivery');
+const log = require("../api/controllers/log");
 const {
   getEffectiveTimezone,
   getLabModel,
@@ -130,7 +131,7 @@ const SCHEDULED_JOBS = [
     name: "Past Appt Completion",
     description: "Marks old appointments as completed or rejected when needed.",
     cron: "15 0 * * *",
-    task: () => autoCancelController.autoCompletion(),
+    task: () => autoCompletionController.autoCompletion(),
   },
   {
     id: "reset-rtu-counters",
@@ -153,10 +154,15 @@ const SCHEDULED_JOBS = [
     name: "Update Study Summaries",
     description: "Refreshes monthly and weekly study summary metrics.",
     cron: "46 22 * * *",
-    task: () => {
-      AppointmentController.monthYearN();
-      AppointmentController.monthYearWeekN();
-    }
+    // Run both even if one fails; report the first failure.
+    task: async () => {
+      const results = await Promise.allSettled([
+        AppointmentController.monthYearN(),
+        AppointmentController.monthYearWeekN(),
+      ]);
+      const failed = results.find((r) => r.status === "rejected");
+      if (failed) throw failed.reason;
+    },
   }
 ];
 
@@ -315,6 +321,29 @@ function unscheduleJob(jobId, labId) {
   jobHandles.delete(key);
 }
 
+/**
+ * Runs one cron task. A failure is printed to the console and also recorded
+ * in the automatic activity log (api/logs/AutoLogs), so it outlives
+ * process logs. Never throws.
+ */
+async function runJobTask(jobName, scopeText, executeTask) {
+  console.log(`${new Date().toLocaleString()}: [CRON] Executing ${jobName}${scopeText}.`);
+  try {
+    await executeTask();
+  } catch (error) {
+    console.error(`[CRON] Error executing ${jobName}:`, error);
+    try {
+      await log.createLog(
+        "Scheduled Job Failed",
+        {},
+        `${jobName}${scopeText} failed: ${error && error.message ? error.message : String(error)}`
+      );
+    } catch (logError) {
+      console.error(`[CRON] Could not record failure of ${jobName}:`, logError);
+    }
+  }
+}
+
 async function scheduleJob(job, labId) {
   const runtime = getRuntimeForJob(job, labId);
   if (!runtime.enabled) return;
@@ -326,17 +355,10 @@ async function scheduleJob(job, labId) {
     ? () => job.task(labId)
     : () => job.task();
 
+  const scopeText = LAB_SCOPED_JOB_IDS.has(job.id) ? ` (Lab ${labId})` : "";
   const handle = cron.schedule(
     runtime.cron,
-    async () => {
-      const scopeText = LAB_SCOPED_JOB_IDS.has(job.id) ? ` (Lab ${labId})` : "";
-      console.log(`${new Date().toLocaleString()}: [CRON] Executing ${job.name}${scopeText}.`);
-      try {
-        await executeTask();
-      } catch (error) {
-        console.error(`[CRON] Error executing ${job.name}:`, error);
-      }
-    },
+    () => runJobTask(job.name, scopeText, executeTask),
     { scheduled: true, timezone: timezone }
   );
 
@@ -484,6 +506,7 @@ async function registerJobs() {
 module.exports = {
   WEEKLY_ACTIVITY_CRON,
   registerJobs,
+  runJobTask,
   listScheduledJobs,
   updateScheduledJob,
   reloadLabJobs,

@@ -935,7 +935,7 @@ export default {
             this.emailType = "ThankYou";
           }
 
-          if (["TBA", "Rescheduling", "No Show", "Cancelled"].includes(this.currentSchedule.Status)) {
+          if (["TBD", "Rescheduling", "No Show", "Cancelled"].includes(this.currentSchedule.Status)) {
             this.emailType = "Follow-up";
           }
           break;
