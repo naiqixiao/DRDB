@@ -1,4 +1,5 @@
 FROM node:20-bookworm-slim
+LABEL org.opencontainers.image.version="3.3.0"
 
 WORKDIR /app
 

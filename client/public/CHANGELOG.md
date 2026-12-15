@@ -20,6 +20,10 @@
 #### Calendar
 * Appointment calendar events are created and updated by the server after the schedule saves.
 
+#### Login Branding
+* Admins can upload an animated GIF as the global logo. It plays automatically on the login screen.
+* The login logo has rounded corners, a thin outline, and a soft shadow.
+
 #### Upgrading
 * Back up the database first. On startup the server adds the new `Schedule` closure columns and creates the `ReengagementException` table. If it cannot, apply `MySQL/migrate_schedule_closure.sql`, `MySQL/migrate_reengagement_exception.sql` and `MySQL/migrate_direct_reengagement.sql`.
 
