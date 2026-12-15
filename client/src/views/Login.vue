@@ -7,7 +7,13 @@
         <div style="width: 100%; max-width: 400px;" class="px-6">
           
           <div class="text-center mb-8">
-            <img :src="branding.logoUrl" :alt="`${branding.loginHeading} Logo`" height="180" class="login-logo mb-4" />
+            <img
+              :src="branding.logoUrl"
+              :alt="`${branding.loginHeading} Logo`"
+              :class="{ 'login-logo-frame': isGifLogo }"
+              height="180"
+              class="mb-4"
+            />
             <h1 class="text-h4 font-weight-bold mb-2" style="font-family: var(--ds-font-family-heading); color: var(--color-primary);">{{ branding.loginHeading }}</h1>
             <p class="text-body-1 text-muted">{{ branding.loginSubheading }}</p>
           </div>
@@ -360,6 +366,14 @@ export default {
     },
   },
   computed: {
+    isGifLogo() {
+      try {
+        const { pathname } = new URL(this.branding.logoUrl, window.location.origin);
+        return /\.gif$/i.test(pathname);
+      } catch {
+        return false;
+      }
+    },
     passwordConfirmationRule() { return this.newPassword === this.newPasswordVerify || "Password must match"; },
   },
   watch: { dialog(val) { val || this.close(); } }
@@ -367,7 +381,7 @@ export default {
 </script>
 
 <style scoped>
-.login-logo {
+.login-logo-frame {
   border-radius: 24px;
   box-shadow: 0 0 0 1px rgba(var(--v-border-color), 0.12),
     0 6px 18px rgb(15 23 42 / 10%);
