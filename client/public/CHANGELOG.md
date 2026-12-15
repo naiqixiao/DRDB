@@ -1,4 +1,4 @@
-### Release v3.5.0
+### Release v3.3.0
 
 #### Revisit Families (re-engagement)
 * The Schedule page has a **Revisit families** list for the selected study: children who had an earlier appointment for it, whose schedules are all closed and who did not take part. Filter by earlier outcome (no response recorded, declined, other, or unknown for schedules closed before this release).
