@@ -8,6 +8,8 @@
         <v-icon class="mr-2">mdi-account-reactivate</v-icon>
         Revisit families · {{ study?.StudyName }}
         <v-spacer></v-spacer>
+        <v-btn size="small" variant="outlined" class="guide-btn mr-2" prepend-icon="mdi-help-circle-outline"
+          @click="openGuide">Guide</v-btn>
         <v-btn icon="mdi-close" variant="text" density="comfortable" @click="$emit('update:modelValue', false)"></v-btn>
       </v-card-title>
 
@@ -93,6 +95,18 @@
       </v-card-text>
     </v-card>
 
+    <v-dialog v-model="guideOpen" aria-label="Revisit families guide" max-width="1040">
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          Revisit families guide
+          <v-spacer />
+          <v-btn icon="mdi-close" aria-label="Close guide" variant="text" @click="guideOpen = false" />
+        </v-card-title>
+        <iframe v-if="guideOpen" :src="guideUrl" title="Revisit families and deferred follow-ups guide"
+          class="guide-frame" sandbox />
+      </v-card>
+    </v-dialog>
+
     <ReengagementReviewDialog
       v-model="reviewOpen"
       :candidate="selected"
@@ -128,6 +142,8 @@ export default {
   data() {
     return {
       tab: "revisit",
+      guideOpen: false,
+      guideWindow: null,
       outcome: "",
       requestVersion: 0,
       outcomeOptions: [
@@ -157,6 +173,12 @@ export default {
       reviewOpen: false,
     };
   },
+  computed: {
+    // Served from client/public, so it works under any deploy base path.
+    guideUrl() {
+      return `${import.meta.env.BASE_URL}guides/revisit-families-guide.html#${this.tab === "deferred" ? "deferred" : "revisit"}`;
+    },
+  },
   watch: {
     modelValue(open) {
       if (open) {
@@ -165,6 +187,7 @@ export default {
         this.page = 1;
         this.load();
       } else {
+        this.guideOpen = false;
         this.requestVersion++;
         this.candidates = [];
         this.total = 0;
@@ -187,6 +210,24 @@ export default {
     },
   },
   methods: {
+    openGuide() {
+      const url = new URL(this.guideUrl, window.location.href).href;
+      try {
+        const guide = this.guideWindow && !this.guideWindow.closed
+          ? this.guideWindow
+          : window.open("", "_blank", "popup,width=1040,height=780,resizable=yes,scrollbars=yes");
+        if (guide) {
+          guide.opener = null;
+          if (guide.location.href !== url) guide.location.replace(url);
+          guide.focus();
+          this.guideWindow = guide;
+          return;
+        }
+      } catch {
+        this.guideWindow = null;
+      }
+      this.guideOpen = true;
+    },
     async load() {
       if (!this.modelValue || !this.study?.id) return;
       const version = ++this.requestVersion;
@@ -253,3 +294,22 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+/* On the gradient header (which forces white text): a light, outlined pill. */
+.guide-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.7) !important;
+  font-weight: 600;
+}
+.guide-btn:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+.guide-frame {
+  display: block;
+  width: 100%;
+  height: min(75dvh, 780px);
+  border: 0;
+  background: #fff;
+}
+</style>

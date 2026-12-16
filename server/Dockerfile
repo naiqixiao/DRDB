@@ -1,5 +1,7 @@
 FROM node:20-bookworm-slim
-LABEL org.opencontainers.image.version="3.3.0"
+ARG DRDB_REVISION=unknown
+LABEL org.opencontainers.image.version="3.3.0" \
+      org.opencontainers.image.revision="${DRDB_REVISION}"
 
 WORKDIR /app
 
