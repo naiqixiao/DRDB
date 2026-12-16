@@ -38,7 +38,7 @@ history than a single email draft:
    AI_PROVIDER=local
    AI_FAMILY_SUMMARY_ALLOW_REAL_DATA=true
    LOCAL_LLM_BASE_URL=http://<host>:8080/v1
-   LOCAL_LLM_MODEL=Qwen3.8-27B
+   LOCAL_LLM_MODEL=qwen3.8-flash-next
    LOCAL_LLM_ENABLE_THINKING=false
 
 Set AI_FAMILY_SUMMARY_PROVIDER instead of AI_PROVIDER to use a different
@@ -110,7 +110,7 @@ Successful response:
        "studyTypes": ["Behavioural"]
      },
      "provider": "local",
-     "model": "Qwen3.8-27B"
+     "model": "qwen3.8-flash-next"
    }
 
 A family with no schedule or conversation history on record returns a fixed

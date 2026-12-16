@@ -275,7 +275,7 @@ terms. Every AI feature shares one provider config:
 AI_PROVIDER=local                # default/recommended: lab's OpenAI-compatible NInfer server
 AI_TIMEOUT_MS=15000
 LOCAL_LLM_BASE_URL=http://<host>:8080/v1
-LOCAL_LLM_MODEL=Qwen3.8-27B
+LOCAL_LLM_MODEL=qwen3.8-flash-next
 LOCAL_LLM_ENABLE_THINKING=false
 
 AI_EMAIL_ENABLED=false

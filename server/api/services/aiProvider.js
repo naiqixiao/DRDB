@@ -7,6 +7,8 @@ class AiServiceError extends Error {
   }
 }
 
+const DEFAULT_LOCAL_MODEL = "qwen3.8-flash-next";
+
 function stripHtml(value) {
   return String(value || "")
     .replace(/<[^>]*>/g, " ")
@@ -33,8 +35,24 @@ function cleanModelText(value, maxLength) {
  * markup (e.g. a polished email body); the caller is responsible for
  * sanitizing that HTML before it is rendered or persisted.
  */
+/**
+ * Small local models sometimes wrap JSON in a <think> block or a ```json
+ * fence even when told not to. Strip those and keep the outermost {...}
+ * object so a usable answer is not rejected over formatting.
+ */
+function extractJsonText(content) {
+  let text = String(content || "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/```(?:json)?/gi, "")
+    .trim();
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start >= 0 && end > start) text = text.slice(start, end + 1);
+  return text;
+}
+
 function parseModelJson(content, fieldSpecs) {
-  const text = String(content || "").trim();
+  const text = extractJsonText(content);
   let parsed;
   try {
     parsed = JSON.parse(text);
@@ -88,7 +106,7 @@ function openAICompatibleUrl(baseUrl) {
   return String(baseUrl || "").replace(/\/+$/, "") + "/chat/completions";
 }
 
-async function callOpenAICompatibleProvider({ baseUrl, apiKey, modelName, messages, timeoutMs, providerName, jsonMode, maxTokens, extraBody, fieldSpecs }) {
+async function callOpenAICompatibleProvider({ baseUrl, apiKey, modelName, messages, timeoutMs, providerName, jsonMode, maxTokens, temperature, extraBody, fieldSpecs }) {
   if (!baseUrl || !modelName) {
     throw new AiServiceError(
       providerName + " is not configured. Set its base URL and model name on the server.",
@@ -101,7 +119,7 @@ async function callOpenAICompatibleProvider({ baseUrl, apiKey, modelName, messag
   if (apiKey) headers.Authorization = "Bearer " + apiKey;
   const body = {
     model: modelName,
-    temperature: 0.4,
+    temperature,
     max_tokens: maxTokens,
     messages,
     ...(extraBody || {}),
@@ -138,17 +156,20 @@ async function callProvider(messages, fieldSpecs, explicitProvider, options = {}
   const provider = resolveProvider(explicitProvider);
   const timeoutMs = resolveTimeoutMs();
   const maxTokens = options.maxTokens || 400;
+  // Per-feature: factual summaries want low temperature, drafted prose a bit more.
+  const temperature = typeof options.temperature === "number" ? options.temperature : 0.4;
 
   if (provider === "local") {
     return callOpenAICompatibleProvider({
       baseUrl: process.env.LOCAL_LLM_BASE_URL || "http://130.113.218.247:8080/v1",
       apiKey: process.env.LOCAL_LLM_API_KEY,
-      modelName: process.env.LOCAL_LLM_MODEL || "Qwen3.8-27B",
+      modelName: process.env.LOCAL_LLM_MODEL || DEFAULT_LOCAL_MODEL,
       messages,
       timeoutMs,
       providerName: "Local LLM",
       jsonMode: process.env.LOCAL_LLM_JSON_MODE === "true",
       maxTokens,
+      temperature,
       // Qwen3-style servers (e.g. vLLM) accept this to disable chain-of-thought
       // output; harmless extra field for servers that don't recognize it.
       extraBody: { chat_template_kwargs: { enable_thinking: process.env.LOCAL_LLM_ENABLE_THINKING === "true" } },
@@ -167,7 +188,7 @@ async function callProvider(messages, fieldSpecs, explicitProvider, options = {}
           stream: false,
           format: "json",
           messages,
-          options: { temperature: 0.4, num_predict: maxTokens },
+          options: { temperature, num_predict: maxTokens },
         }),
       },
       timeoutMs
@@ -193,6 +214,7 @@ async function callProvider(messages, fieldSpecs, explicitProvider, options = {}
     providerName: "Groq",
     jsonMode: true,
     maxTokens,
+    temperature,
     fieldSpecs,
   });
 }
@@ -200,7 +222,7 @@ async function callProvider(messages, fieldSpecs, explicitProvider, options = {}
 function currentProviderInfo(explicitProvider) {
   const provider = resolveProvider(explicitProvider);
   const modelEnvByProvider = { local: "LOCAL_LLM_MODEL", ollama: "OLLAMA_MODEL", groq: "GROQ_MODEL" };
-  const defaultModelByProvider = { local: "Qwen3.8-27B", ollama: "gemma3", groq: "openai/gpt-oss-20b" };
+  const defaultModelByProvider = { local: DEFAULT_LOCAL_MODEL, ollama: "gemma3", groq: "openai/gpt-oss-20b" };
   return {
     provider,
     model: process.env[modelEnvByProvider[provider]] || defaultModelByProvider[provider] || "unknown",
@@ -213,6 +235,7 @@ module.exports = {
   limitText,
   cleanModelText,
   parseModelJson,
+  extractJsonText,
   fetchWithTimeout,
   callProvider,
   currentProviderInfo,
