@@ -50,7 +50,10 @@ network or VPN, then configure the server:
 
 ``LOCAL_LLM_API_KEY`` is optional and should be set only when the endpoint
 requires bearer authentication. Enable ``LOCAL_LLM_JSON_MODE`` only after
-confirming that the server accepts ``response_format`` with ``json_object``.
+confirming that the server accepts ``response_format`` with ``json_object``
+(the lab's NInfer server running ``qwen3.8-flash-next`` does, so the bundled
+``.env.example`` files and ``docker-compose.yml`` enable it). Even without JSON
+mode, the server strips ``<think>`` blocks and Markdown code fences before parsing.
 ``LOCAL_LLM_ENABLE_THINKING`` is false by default; this feature only needs a
 short, direct JSON reply, not a Qwen3-style model's chain-of-thought/reasoning
 output (enable it only if a different local model requires it).
@@ -192,7 +195,7 @@ Successful response:
      "polishedSubject": "An eligible study for Alex",
      "polishedBody": "<p>Dear Alex's caregiver,</p><p>We would be delighted to have...</p>",
      "provider": "local",
-     "model": "Qwen3.8-27B"
+     "model": "qwen3.8-flash-next"
    }
 
 polishedBody is restricted to a small allow-list of tags (p, br, strong, b,

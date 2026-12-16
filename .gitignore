@@ -97,3 +97,4 @@ manuscript/*
 
 # Server test suites stay local; they are not pushed to the cloud repo.
 server/__tests__/
+AGENTS.md

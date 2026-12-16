@@ -52,33 +52,59 @@ function distinctStudyCount(historicalAppointments) {
 }
 
 const FAMILY_SUMMARY_SYSTEM_PROMPT = [
-  "You summarize a research-lab family's participation history for lab staff and give an advisory intention-to-participate assessment.",
-  "Use only facts supplied in the user message. Never invent details or make medical, developmental, or personal-character judgments.",
-  "This assessment is advisory only and will be reviewed by staff before any decision is made; never present it as certain.",
-  "Return JSON only with exactly these string fields: participationSummary, intentionAssessment, intentionRationale.",
-  "intentionAssessment must be exactly one of: Likely, Uncertain, Unlikely.",
+  "You help staff at a child-development research lab (a university psychology lab, not a clinic) decide how to approach a family before contacting them about a new study.",
+  "Families volunteer; children take part in short studies (in-person visits or online sessions). There is no treatment, diagnosis, or patient relationship: never use words like treatment, therapy, patient, or client.",
+  "",
+  "You write two things from the counts in the user message:",
+  "1. participationSummary: 2-4 short, neutral sentences a staff member can skim in 10 seconds. Cover, in this order: how experienced the family is with the lab (sessions, study types), how reliable they have been (no-shows, cancellations), how recent the last session and last contact were, and end with one practical, neutral tip for the person contacting them (for example: reintroduce the lab because contact was long ago; mention online options because they have done online studies; confirm the time a day ahead because of a recent no-show).",
+  "2. An advisory intention-to-participate assessment, written as intentionRationale first, then intentionAssessment.",
+  "",
+  "Assessment rubric (apply in order; use the first rule that matches):",
+  "- Unlikely: 2 or more recent no-shows; OR 2 or more recent cancellations and no session completed in the last 12 months; OR 4 or more contact attempts with no completed sessions ever.",
+  "- Likely: at least 1 completed session, the most recent completed study was within the last 12 months, no recent no-shows, and at most 1 recent cancellation.",
+  "- Uncertain: everything else, including sparse or mixed data. When in doubt, choose Uncertain.",
+  "",
+  "intentionRationale: one or two sentences naming the specific numbers that decided the rule (e.g. \"3 completed sessions, the latest about 4 months ago, and no recent no-shows.\"). Do not speculate about the family's reasons, feelings, schedule, or character.",
+  "",
+  "Rules:",
+  "- Use only facts in the user message. If a value is unknown or zero, say so plainly or leave it out; never guess.",
+  "- Use approximate time (\"about 4 months ago\"), never calendar dates. No names, emails, phone numbers, HTML, or Markdown.",
+  "- This is advisory and reviewed by staff; never present it as certain.",
+  "- Return one JSON object only, with exactly these string fields: participationSummary, intentionRationale, intentionAssessment.",
+  "- intentionAssessment must be exactly one of: Likely, Uncertain, Unlikely.",
 ].join("\n");
+
+const TONE_DESCRIPTIONS = {
+  new: "new (no completed sessions with the lab yet)",
+  returning: "returning (has completed at least one session)",
+  engaged: "engaged (3+ completed sessions and no recent no-shows)",
+};
+
+// Pre-convert day counts so the model never has to do date arithmetic.
+function describeDays(days) {
+  if (days == null) return "unknown";
+  if (days < 14) return days + " days";
+  if (days < 60) return days + " days (about " + Math.round(days / 7) + " weeks)";
+  if (days < 730) return days + " days (about " + Math.round(days / 30.4) + " months)";
+  return days + " days (about " + Math.round(days / 365) + " years)";
+}
 
 function buildPrompt(context) {
   return [
-    "Summarize this family's participation history in 2-4 neutral, factual sentences a staff member could read before contacting the family.",
-    "When data is sparse (few sessions, no recent contact), prefer Uncertain over a confident guess.",
-    "Do not include HTML, names, email addresses, phone numbers, or exact calendar dates.",
+    "# Family participation record",
+    "- Children from this family who have taken part: " + context.childCount,
+    "- Completed sessions: " + context.completedSessionCount,
+    "- Distinct studies completed: " + context.distinctStudyCount,
+    "- Study types completed: " + (context.studyTypes.length ? context.studyTypes.join(", ") : "none"),
+    "- Most recently completed study: " + (context.mostRecentStudy ? context.mostRecentStudy.studyName + ", " + describeDays(context.mostRecentStudy.daysAgo) + " ago" : "none on record"),
+    "- No-shows in the last 12 months: " + context.recentNoShowCount,
+    "- Cancellations in the last 12 months: " + context.recentCancellationCount,
+    "- Contact attempts recorded (all time): " + context.contactAttemptCount,
+    "- Time since last contact: " + describeDays(context.daysSinceLastContact),
+    "- Lab's participation category: " + (TONE_DESCRIPTIONS[context.tone] || context.tone),
     "",
-    "# Context",
-    "Children associated with this family: " + context.childCount,
-    "Distinct studies completed: " + context.distinctStudyCount,
-    "Study types previously completed: " + (context.studyTypes.length ? context.studyTypes.join(", ") : "none"),
-    "Completed sessions: " + context.completedSessionCount,
-    "Recent no-shows (last 12 months): " + context.recentNoShowCount,
-    "Recent cancellations (last 12 months): " + context.recentCancellationCount,
-    "Contact attempts recorded: " + context.contactAttemptCount,
-    "Days since last contact: " + (context.daysSinceLastContact == null ? "unknown" : context.daysSinceLastContact),
-    "Most recently completed study: " + (context.mostRecentStudy ? context.mostRecentStudy.studyName + " (" + context.mostRecentStudy.daysAgo + " days ago)" : "none on record"),
-    "Participation tone classification: " + context.tone,
-    "",
-    "# Output",
-    '{"participationSummary":"","intentionAssessment":"","intentionRationale":""}',
+    "Write the summary and assessment following the rubric. Respond with JSON only:",
+    '{"participationSummary":"...","intentionRationale":"...","intentionAssessment":"Likely|Uncertain|Unlikely"}',
   ].join("\n");
 }
 
@@ -168,7 +194,7 @@ async function generateFamilySummary({ familyId, labId }) {
   }
 
   const provider = process.env.AI_FAMILY_SUMMARY_PROVIDER || process.env.AI_PROVIDER || "local";
-  const draft = await callProvider(buildPromptMessages(loaded.context), FIELD_SPECS, provider);
+  const draft = await callProvider(buildPromptMessages(loaded.context), FIELD_SPECS, provider, { temperature: 0.2 });
   const providerInfo = currentProviderInfo(provider);
   return {
     ...draft,
@@ -195,5 +221,7 @@ module.exports = {
   mostRecentCompletedStudy,
   distinctChildCount,
   distinctStudyCount,
+  describeDays,
+  buildPromptMessages,
   generateFamilySummary,
 };
