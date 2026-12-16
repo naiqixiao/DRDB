@@ -14,4 +14,8 @@ export default {
   updateScheduledJob(jobId, payload) {
     return api().put(`jobs/scheduled/${jobId}`, payload);
   },
+
+  getStaleBacklog(params) {
+    return api().get("schedule/staleBacklog", { params });
+  },
 };

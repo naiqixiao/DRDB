@@ -138,10 +138,8 @@ const SCHEDULED_JOBS = [
     id: "past-appt-completion",
     name: "Past Appt Completion",
     description: "Marks old appointments as completed or rejected when needed.",
-    cron: "15 0 * * *",
-    // Guarded by staleness (shared with the startup catch-up) so the sweep
-    // self-heals after downtime and never overlaps itself.
-    task: () => autoCompletionController.runIfStale("cron"),
+    cron: autoCompletionController.DAILY_CRON,
+    task: (timezone) => autoCompletionController.runIfStale(timezone),
   },
   {
     id: "reset-rtu-counters",
@@ -363,7 +361,7 @@ async function scheduleJob(job, labId) {
 
   const executeTask = LAB_SCOPED_JOB_IDS.has(job.id)
     ? () => job.task(labId)
-    : () => job.task();
+    : () => job.task(timezone);
 
   const scopeText = LAB_SCOPED_JOB_IDS.has(job.id) ? ` (Lab ${labId})` : "";
   const handle = cron.schedule(
@@ -522,8 +520,9 @@ async function registerJobs() {
  * so reloading jobs (e.g. resumeJobsAfterMigration) does not re-trigger it.
  */
 async function runStartupCatchUp() {
-  await runJobTask("Past Appt Completion", " (startup catch-up)", () =>
-    autoCompletionController.runIfStale("startup")
+  if (migrationPaused) return;
+  await runJobTask("Past Appt Completion", " (startup catch-up)", async () =>
+    autoCompletionController.runIfStale(await getEffectiveTimezone())
   );
 }
 
