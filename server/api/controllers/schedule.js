@@ -388,6 +388,7 @@ exports.searchFollowUps = asyncHandler(async (req, res) => {
   const queryString = {
     "$Family.NextContactDate$": { [Op.or]: [{ [Op.lte]: today }, { [Op.eq]: null }] },
     "$Family.NoMoreContact$": 0,
+    Completed: 0,
     Status: { [Op.in]: ["TBD", "Rescheduling", "No Show"] },
     // Families deferred as "unavailable until a future date" must not be contacted
     // before that date; they re-appear in the list on it.

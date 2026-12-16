@@ -316,7 +316,10 @@ exports.search = asyncHandler(async (req, res) => {
 exports.followupSearch = asyncHandler(async (req, res) => {
   var queryString = {};
   const { limit, offset } = parsePagination(req.query);
-  const followupStatuses = ["TBD", "Rescheduling", "No Show"];
+  const followupScheduleWhere = {
+    Completed: 0,
+    Status: { [Op.in]: ["TBD", "Rescheduling", "No Show"] },
+  };
 
   if (req.query.trainingMode === "true") {
     queryString.TrainingSet = true;
@@ -349,11 +352,7 @@ exports.followupSearch = asyncHandler(async (req, res) => {
         model: model.schedule,
         required: true,
         attributes: [],
-        where: {
-          Status: {
-            [Op.in]: followupStatuses,
-          },
-        },
+        where: followupScheduleWhere,
         include: [
           {
             model: model.appointment,
@@ -383,7 +382,7 @@ exports.followupSearch = asyncHandler(async (req, res) => {
         model: model.schedule,
         required: true,
         attributes: [],
-        where: { Status: { [Op.in]: followupStatuses } },
+        where: followupScheduleWhere,
         include: [
           {
             model: model.appointment,
@@ -419,8 +418,8 @@ exports.followupSearch = asyncHandler(async (req, res) => {
         familyService.childInclude(),
         {
           ...familyService.scheduleInclude(false),
-          required: false,
-          where: { Status: { [Op.in]: followupStatuses } },
+          required: true,
+          where: followupScheduleWhere,
           order: [["AppointmentTime", "DESC"]],
         },
       ],
