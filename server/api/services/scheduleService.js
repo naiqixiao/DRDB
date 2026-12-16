@@ -440,6 +440,11 @@ exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZo
       case "Cancelled":
       case "Rejected":
       case "No Show":
+      case "Rescheduled":
+        // `Rescheduled` means this appointment was replaced by a new one, so the
+        // old row is finished. The status label is preserved (NOT rewritten to
+        // Rejected) and the family is left assigned — it continues on the new
+        // appointment (see docs/auto-completion-orphans-plan.md).
         updatedScheduleInfo.Completed = true;
         break;
     }

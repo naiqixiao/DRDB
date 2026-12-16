@@ -11,6 +11,11 @@ const DEFAULTS = {
   staleScheduleDays: 13,
 };
 
+// SystemSetting key recording the last successful (fully completed) sweep.
+// Written only after every operation finishes, so a crash mid-run leaves it
+// stale and P1's startup catch-up can retry.
+const LAST_RUN_KEY = "AutoCompletionLastRun";
+
 /** Ensures a duration value stays within a reasonable range (1–14 days). */
 function clampDays(value, fallback, min = 1, max = 14) {
   const n = parseInt(value, 10);
@@ -32,8 +37,9 @@ async function getLabSettingsMap() {
   for (const row of rows) {
     try {
       const labId = parseInt(row.SettingKey.split("_")[1], 10);
-      if (!isNaN(labId)) {
-        map.set(labId, JSON.parse(row.SettingValue));
+      const settings = JSON.parse(row.SettingValue);
+      if (!isNaN(labId) && settings && typeof settings === "object" && !Array.isArray(settings)) {
+        map.set(labId, settings);
       }
     } catch (e) {
       // ignore malformed rows
@@ -98,23 +104,70 @@ function specificLabFilter(labIds) {
 }
 
 // Statuses that step 2 closes after a period of inactivity.
+// NOTE: `Rescheduled` is intentionally NOT here — it means the appointment was
+// replaced and is Completed at the transition (scheduleService.updateSchedule),
+// so routing it through step 2 would wrongly rewrite it to `Rejected`.
+// `Interested` and `Left a message` are active outreach states: P0 reports them
+// (see countReportOnlyBacklog) and only closes them after staff approval (P2).
 const STALE_STATUSES = ["TBD", "Rescheduling", "No Show", "Cancelled"];
+
+/**
+ * Re-selects the candidate ids that STILL satisfy the schedule-field guards
+ * and the lab-membership filter, holding a row lock for the rest of the
+ * transaction. Because the same `Family.AssignedLab` filter used to select the
+ * rows is re-applied under the lock, a family reassigned to an opted-out lab
+ * (or a schedule edited by staff) between selection and write is dropped.
+ *
+ * This is the write-time eligibility guard required for all three operations.
+ */
+async function selectStillEligible(candidateIds, baseWhere, labFilter, transaction) {
+  if (!candidateIds || candidateIds.length === 0) return [];
+  const rows = await model.schedule.findAll({
+    attributes: ["id"],
+    raw: true,
+    include: [model.family],
+    where: {
+      id: { [Op.in]: candidateIds },
+      ...baseWhere,
+      ...(labFilter || {}),
+    },
+    lock: true,
+    transaction,
+  });
+  return rows.map((r) => r.id);
+}
 
 /**
  * Closes stale schedules as Rejected while recording how they were closed
  * (see docs/family-reengagement-plan.md). Status is still set to Rejected so
  * existing reports and workflows are unchanged.
  *
- * One update per prior status, so each row records its own previous status.
- * Each update re-checks the selection conditions, so a schedule staff changed
- * after it was selected is left alone. Returns the number of schedules closed.
+ * `ids` is the exact set to act on (the live sweep's fresh selection, or a
+ * reviewed backfill set). Eligibility — both schedule fields AND lab
+ * membership — is re-checked under a row lock before any write, so a schedule
+ * changed by staff, or a family reassigned to an opted-out lab, is left alone.
+ * One update per prior status so each row records its own previous status.
+ * Returns the number of schedules actually closed.
  */
-async function closeStaleSchedules(ids, cutoff) {
-  if (ids.length === 0) return 0;
+async function closeStaleSchedules(ids, cutoff, labFilter = {}) {
+  if (!ids || ids.length === 0) return 0;
 
   const closedAt = new Date();
   let closed = 0;
   await model.sequelize.transaction(async (transaction) => {
+    const eligible = await selectStillEligible(
+      ids,
+      {
+        Status: { [Op.in]: STALE_STATUSES },
+        Completed: 0,
+        updatedAt: { [Op.lt]: cutoff },
+        DeferredUntil: null,
+      },
+      labFilter,
+      transaction
+    );
+    if (eligible.length === 0) return;
+
     for (const status of STALE_STATUSES) {
       const [count] = await model.schedule.update(
         {
@@ -126,7 +179,7 @@ async function closeStaleSchedules(ids, cutoff) {
         },
         {
           where: {
-            id: { [Op.in]: ids },
+            id: { [Op.in]: eligible },
             Status: status,
             Completed: 0,
             updatedAt: { [Op.lt]: cutoff },
@@ -143,10 +196,44 @@ async function closeStaleSchedules(ids, cutoff) {
 
 exports.closeStaleSchedules = closeStaleSchedules;
 
+/**
+ * Counts the backlog that P0 deliberately does NOT auto-close:
+ *   - `Confirmed` rows with no appointment time (no trustworthy repair source
+ *     yet — see docs/auto-completion-orphans-plan.md).
+ *   - `Interested` / `Left a message` outreach rows (pending staff approval).
+ * Read-only, runs across all labs (including opt-outs) so the backlog and any
+ * opted-out lab's pile-up is visible in the run summary. P2 replaces this log
+ * line with the dashboard breakdown.
+ */
+async function countReportOnlyBacklog() {
+  const confirmedNoTime = await model.schedule.count({
+    where: { Completed: 0, Status: "Confirmed", AppointmentTime: null },
+  });
+  const outreach = await model.schedule.count({
+    where: { Completed: 0, Status: { [Op.in]: ["Interested", "Left a message"] } },
+  });
+  return { confirmedNoTime, outreach };
+}
+
+/**
+ * Records a successful sweep. Only called after every operation completes; a
+ * failed run rethrows before reaching here, leaving the marker stale.
+ */
+async function markRunSuccess() {
+  const stamp = new Date().toISOString();
+  await model.systemSetting.upsert({ SettingKey: LAST_RUN_KEY, SettingValue: stamp });
+}
+
+exports.markRunSuccess = markRunSuccess;
+exports.LAST_RUN_KEY = LAST_RUN_KEY;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Auto Completion
 //
-// Three sub-operations run in sequence:
+// Three sub-operations run in sequence. Each re-checks eligibility at write
+// time (schedule fields AND lab membership) under a row lock, so a schedule
+// edited by staff, or a family reassigned to an opted-out lab between selection
+// and update, is left alone.
 //   Op1 — Confirmed schedules whose appointment time has passed by N days
 //          → mark Completed
 //   Op2 — Stale TBD / Rescheduling / No Show / Cancelled schedules not updated
@@ -183,32 +270,53 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
 
   // ── Op 1 ──────────────────────────────────────────────────────────────────
   const runCompletion = async (days, labFilter) => {
-    const schedules = await model.schedule.findAll({
-      attributes: ["id"],
-      raw: true,
-      include: [model.family],
-      where: {
-        Status: "Confirmed",
-        Completed: 0,
-        AppointmentTime: {
-          [Op.lt]: moment().subtract(days, "days").startOf("day").toDate(),
+    const cutoffDate = moment().subtract(days, "days").startOf("day").toDate();
+    let completed = 0;
+
+    await model.sequelize.transaction(async (transaction) => {
+      // Select under a row lock so the lab membership cannot change before the
+      // write; then re-assert the schedule-field guards in the update WHERE.
+      const rows = await model.schedule.findAll({
+        attributes: ["id"],
+        raw: true,
+        include: [model.family],
+        where: {
+          Status: "Confirmed",
+          Completed: 0,
+          AppointmentTime: { [Op.lt]: cutoffDate },
+          ...labFilter,
         },
-        ...labFilter,
-      },
+        lock: true,
+        transaction,
+      });
+
+      const ids = rows.map((s) => s.id);
+      if (ids.length > 0) {
+        const [count] = await model.schedule.update(
+          { Completed: 1 },
+          {
+            where: {
+              id: { [Op.in]: ids },
+              Status: "Confirmed",
+              Completed: 0,
+              AppointmentTime: { [Op.lt]: cutoffDate },
+            },
+            transaction,
+          }
+        );
+        completed = count;
+      }
     });
 
-    const ids = schedules.map((s) => s.id);
-    if (ids.length > 0) {
-      await model.schedule.update(
-        { Completed: 1 },
-        { where: { id: { [Op.in]: ids } } }
-      );
+    if (completed > 0) {
       await log.createLog(
         "Auto Completion",
         {},
-        `marked ${countLabel(ids.length, "schedule")} as Completed (threshold: ${days} days after appointment).`
+        `marked ${countLabel(completed, "schedule")} as Completed (threshold: ${days} days after appointment).`
       );
     }
+
+    return completed;
   };
 
   // ── Op 2 ──────────────────────────────────────────────────────────────────
@@ -227,7 +335,13 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
       },
     });
 
-    const closed = await closeStaleSchedules(schedules.map((s) => s.id), cutoff);
+    // closeStaleSchedules re-checks schedule fields AND lab membership before
+    // writing, and returns the number it actually closed.
+    const closed = await closeStaleSchedules(
+      schedules.map((s) => s.id),
+      cutoff,
+      labFilter
+    );
     if (closed > 0) {
       await log.createLog(
         "Auto Completion",
@@ -235,56 +349,80 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
         `closed ${countLabel(closed, "stale schedule")} as Rejected (threshold: ${days} days inactive).`
       );
     }
+    return closed;
   };
 
   // ── Op 3 ──────────────────────────────────────────────────────────────────
   const runOrphanCompletion = async (labFilter) => {
-    const schedules = await model.schedule.findAll({
-      attributes: ["id"],
-      raw: true,
-      include: [model.family],
-      where: {
-        Status: "Rejected",
-        Completed: false,
-        ...labFilter,
-      },
+    let completed = 0;
+
+    await model.sequelize.transaction(async (transaction) => {
+      const rows = await model.schedule.findAll({
+        attributes: ["id"],
+        raw: true,
+        include: [model.family],
+        where: {
+          Status: "Rejected",
+          Completed: false,
+          ...labFilter,
+        },
+        lock: true,
+        transaction,
+      });
+
+      const ids = rows.map((s) => s.id);
+      if (ids.length > 0) {
+        const [count] = await model.schedule.update(
+          { Completed: true },
+          {
+            where: {
+              id: { [Op.in]: ids },
+              Status: "Rejected",
+              Completed: false,
+            },
+            transaction,
+          }
+        );
+        completed = count;
+      }
     });
 
-    const ids = schedules.map((s) => s.id);
-    if (ids.length > 0) {
-      await model.schedule.update(
-        { Completed: true },
-        { where: { id: { [Op.in]: ids } } }
-      );
+    if (completed > 0) {
       await log.createLog(
         "Auto Completion",
         {},
-        `marked ${countLabel(ids.length, "rejected schedule")} as Completed (cleanup sweep).`
+        `marked ${countLabel(completed, "rejected schedule")} as Completed (cleanup sweep).`
       );
     }
+
+    return completed;
   };
 
   try {
+    let op1Completed = 0;
+    let op2Closed = 0;
+    let op3Completed = 0;
+
     // Op 1 — default + custom duration sweeps
-    await runCompletion(
+    op1Completed += await runCompletion(
       DEFAULTS.autoCompletionDays,
       defaultLabFilter(op1.excludeFromDefault)
     );
     for (const [days, labIds] of op1.customGroups) {
-      await runCompletion(days, specificLabFilter(labIds));
+      op1Completed += await runCompletion(days, specificLabFilter(labIds));
     }
 
     // Op 2 — default + custom duration sweeps
-    await runStaleRejection(
+    op2Closed += await runStaleRejection(
       DEFAULTS.staleScheduleDays,
       defaultLabFilter(op2.excludeFromDefault)
     );
     for (const [days, labIds] of op2.customGroups) {
-      await runStaleRejection(days, specificLabFilter(labIds));
+      op2Closed += await runStaleRejection(days, specificLabFilter(labIds));
     }
 
     // Op 3 — single sweep excluding opted-out labs only
-    await runOrphanCompletion(
+    op3Completed += await runOrphanCompletion(
       completionOptOutIds.length > 0
         ? {
             "$Family.AssignedLab$": {
@@ -295,6 +433,16 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
             },
           }
         : {}
+    );
+
+    const { confirmedNoTime, outreach } = await countReportOnlyBacklog();
+
+    await markRunSuccess();
+
+    await log.createLog(
+      "Auto Completion",
+      {},
+      `run complete: ${op1Completed} confirmed→Completed, ${op2Closed} stale→Rejected, ${op3Completed} rejected→Completed. Report-only backlog: ${confirmedNoTime} Confirmed without appointment time, ${outreach} Interested/Left a message.`
     );
 
     if (res) {
