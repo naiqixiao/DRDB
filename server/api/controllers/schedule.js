@@ -543,7 +543,9 @@ exports.parkingBoard = asyncHandler(async (req, res) => {
 });
 
 exports.remind = asyncHandler(async (req, res) => {
-  await model.schedule.update({ Reminded: 1 }, { where: { id: req.body.id } });
+  // Bookkeeping write: silent so it does not bump updatedAt and reset the
+  // auto-completion inactivity window (see docs/auto-completion-orphans-plan.md, C3).
+  await model.schedule.update({ Reminded: 1 }, { where: { id: req.body.id }, silent: true });
   await log.createLog("Appointment Remind", req.body.User, `sent a reminding email for a study appointment (${req.body.id})`);
   res.status(200).send(await model.schedule.findOne({ where: { id: req.body.id } }));
 });

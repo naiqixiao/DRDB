@@ -288,9 +288,12 @@ exports.reminderEmail = asyncHandler(async (req, res) => {
             labelNames: labels,
           });
 
+          // Bookkeeping write: silent so sending a reminder does not bump
+          // updatedAt and reset the auto-completion inactivity window
+          // (see docs/auto-completion-orphans-plan.md, C3).
           await model.schedule.update(
             { Reminded: 1 },
-            { where: { id: schedule.id } }
+            { where: { id: schedule.id }, silent: true }
           );
 
           await log.createLog(
