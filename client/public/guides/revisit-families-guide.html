@@ -103,7 +103,7 @@
     .ui .chip-warn { background: var(--color-warn-bg); color: #92400E; }
     .ui .chip-grey { background: #F3F4F6; color: #9CA3AF; border: 1px solid #E5E7EB; }
     .ui .chip-info { background: #DBEAFE; color: #1E40AF; }
-    .ui .chip-tbd { background: #003D33; color: #fff; font-weight: 600; }
+    .ui .chip-tbd { background: #E0E8E6; color: #003D33; font-weight: 600; }
     .ui .chip-due { background: #DCFCE7; color: #166534; font-weight: 700; font-size: 9.5px; }
     .ui .chip-later { background: #FEF3C7; color: #92400E; font-weight: 700; font-size: 9.5px; }
     .ui .dlg { background: #fff; border-radius: 10px; box-shadow: 0 12px 32px rgba(15,23,42,0.28); overflow: hidden; }
@@ -141,6 +141,28 @@
     .ui .dot.corner { position: absolute; top: -3px; right: -3px; box-shadow: 0 0 0 2px #FFFDF5; }
     .ui .mini { font-size: 10px; color: #6B7280; line-height: 1.5; margin-bottom: 10px; }
     .ui .status-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+    .schedule-shot .table-scroll { overflow-x: auto; }
+    .schedule-shot table { min-width: 530px; color: #17283E; }
+    .schedule-shot .grid-head { background:
+    url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='15' cy='15' r='3' fill='rgba(255,255,255,0.07)'/%3E%3Ccircle cx='45' cy='10' r='2' fill='rgba(255,255,255,0.05)'/%3E%3Ccircle cx='30' cy='40' r='4' fill='rgba(255,255,255,0.06)'/%3E%3Ccircle cx='8' cy='48' r='2.5' fill='rgba(255,255,255,0.04)'/%3E%3Ccircle cx='52' cy='35' r='1.5' fill='rgba(255,255,255,0.08)'/%3E%3Ccircle cx='38' cy='55' r='2' fill='rgba(255,255,255,0.05)'/%3E%3Ccircle cx='22' cy='28' r='1' fill='rgba(255,255,255,0.06)'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, #01579B 0%, #7A003C 45%, #263238 100%); }
+    .schedule-shot td { padding: 9px 8px; white-space: nowrap; }
+    .schedule-shot .study-time { border-inline-start: 2px solid #DCE5EF; padding-inline-start: 6px; }
+    .schedule-shot .participant-study { display: flex; gap: 12px; }
+    .schedule-shot .family-details { flex: 1; }
+    .schedule-shot .study-details { flex: 0 0 36%; }
+    .schedule-shot .child-name, .schedule-shot .study-name { font-size: 12.5px; }
+    .schedule-shot .study-name, .schedule-shot .contact-email { color: #1E40AF; }
+    .schedule-shot .parent-details { margin: 3px 0 0 6px; }
+    .schedule-shot .detail-icon { margin-inline-start: 2px; color: #1E40AF; }
+    .schedule-shot .status, .schedule-shot .actions, .schedule-shot .expand { vertical-align: middle; }
+    .schedule-shot .action-row { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+    .schedule-shot .icon-btn { width: 24px; height: 24px; border: 0; border-radius: 6px; color: #1E40AF; }
+    .schedule-shot .icon-btn.tonal { background: #E0E7FF; }
+    .schedule-shot .follow-up { padding-inline: 2px; letter-spacing: normal; text-transform: none; }
+    .schedule-shot .expand { text-align: center; }
+    .schedule-shot .callout.inline { flex: none; }
 
     /* ---------- reference cards ---------- */
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
@@ -304,30 +326,66 @@
       </div>
       <div class="shot ui" style="padding: 30px 22px 22px;">
         <span class="shot-label">Study appointments · Status = TBD</span>
-        <div class="card" style="overflow: hidden;">
-          <table>
-            <tr class="grid-head"><th>Study time</th><th>Participant info</th><th style="text-align: center;">Status</th><th style="text-align: center;">Actions</th></tr>
-            <tr class="row">
-              <td class="sub">Not scheduled</td>
-              <td><div><b>1.</b> <span class="name">Nora Ahmadi</span> <span class="sub">(10 weeks, F)</span> → <b style="color: #1E40AF;">Baby Faces</b></div><div class="sub" style="margin-top: 4px;">Parent: Leila Ahmadi · (905) 555-0142</div></td>
-              <td><div class="status-cell"><span class="chip chip-tbd">TBD</span></div></td>
-              <td>
-                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px;">
-                  <span class="icon-btn" style="color: #1E40AF;">↻</span>
-                  <span class="icon-btn" style="color: #3B82F6;">✉</span>
-                  <span style="display: inline-flex; align-items: center; white-space: nowrap;">
-                    <span class="btn btn-outline btn-small ring">
-                      <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                        <path d="M3 7h13M6 2v4m7-4v4M9 16H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4"/>
-                        <circle cx="14" cy="14" r="4.5"/><path d="M14 11.5V14l1.7 1"/>
-                      </svg>
-                      Defer follow-up
-                    </span><span class="callout inline">1</span>
-                  </span>
-                </div>
-              </td>
-            </tr>
-          </table>
+        <div class="card schedule-shot">
+          <div class="table-scroll">
+            <table aria-label="Example study appointments table with an open invitation">
+              <thead>
+                <tr class="grid-head"><th scope="col">Study time</th><th scope="col">Participant and study</th><th scope="col">Status</th><th scope="col">Actions</th><th scope="col" aria-label="Details"></th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><div class="study-time">Not available</div></td>
+                  <td>
+                    <div class="participant-study">
+                      <div class="family-details">
+                        <strong class="child-name">Nora Ahmadi</strong> <span class="sub">2m, F</span>
+                        <div class="parent-details">
+                          <div><strong>Parent:</strong> Leila Ahmadi <span class="sub">Family ID 1042</span>
+                            <span class="detail-icon" aria-hidden="true">❐</span>
+                            <span class="detail-icon" aria-hidden="true">▤</span>
+                          </div>
+                          <div class="sub"><strong>Phone:</strong> (905) 555-0142</div>
+                          <div class="sub"><strong>Email:</strong> leila@example.com</div>
+                        </div>
+                      </div>
+                      <div class="study-details">
+                        <strong class="study-name">Baby Faces</strong>
+                        <div><strong>Infant Learning Lab</strong></div>
+                        <div class="sub"><strong>E1:</strong> Maya Patel</div>
+                        <div class="sub contact-email">maya@example.com <span class="detail-icon" aria-hidden="true">❐</span></div>
+                        <div class="sub">(905) 555-0108 <span class="detail-icon" aria-hidden="true">❐</span></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="status"><span class="chip chip-tbd">TBD</span></td>
+                  <td class="actions">
+                    <div class="action-row">
+                      <span class="icon-btn tonal" role="img" aria-label="Update appointment">
+                        <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                          <path d="M11 17H4V4h12v5M4 8h12M7 2v4m6-4v4M11 15l5-5 2 2-5 5h-2z"/>
+                        </svg>
+                      </span>
+                      <span class="icon-btn" role="img" aria-label="Email family">
+                        <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                          <rect x="2" y="4" width="16" height="12" rx="2"/><path d="m3 6 7 5 7-5"/>
+                        </svg>
+                      </span>
+                    </div>
+                    <div class="action-row">
+                      <span class="btn btn-text btn-small follow-up ring">
+                        <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                          <path d="M3 7h13M6 2v4m7-4v4M9 16H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4"/>
+                          <circle cx="14" cy="14" r="4.5"/><path d="M14 11.5V14l1.7 1"/>
+                        </svg>
+                        Defer follow-up
+                      </span><span class="callout inline">1</span>
+                    </div>
+                  </td>
+                  <td class="expand"><span role="img" aria-label="Show appointment details">⌄</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
         <div class="dlg" style="max-width: 400px; margin: 18px 0 0 auto;">
           <div class="dlg-head plain">Defer follow-up</div>
