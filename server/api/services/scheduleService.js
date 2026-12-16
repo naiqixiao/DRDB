@@ -46,14 +46,14 @@ function buildScheduleSearchInclude() {
         {
           model: model.study,
           include: [
-            { model: model.lab, attributes: ["id", "PI"] },
+            { model: model.lab, attributes: ["id", "LabName", "PI"] },
           ],
         },
         {
           model: model.personnel,
           as: "PrimaryExperimenter",
           through: { model: model.experimenterAssignment },
-          attributes: ["id", "Name", "Email", "Calendar", "ZoomLink", "Initial"],
+          attributes: ["id", "Name", "Email", "Phone", "Calendar", "ZoomLink", "Initial"],
         },
         {
           model: model.personnel,

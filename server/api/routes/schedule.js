@@ -334,6 +334,7 @@ router.get("/deferred-follow-ups", checkAuth, ScheduleController.deferredFollowU
  *     responses:
  *       200: { description: Grouped backlog counts }
  *       401: { description: Authentication failed }
+ *       403: { description: Active lab membership required }
  */
 router.get("/staleBacklog", checkAuth, AutoCompletionController.staleBacklog);
 

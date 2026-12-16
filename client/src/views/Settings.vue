@@ -584,6 +584,24 @@
               <span class="text-body-2 text-medium-emphasis mt-2">days</span>
             </div>
 
+            <v-text-field
+              v-for="field in autoClosurePreferences"
+              :key="field.key"
+              v-model.number="labSettingsConfig[field.key]"
+              :label="field.label"
+              type="number"
+              min="0"
+              max="365"
+              step="1"
+              density="compact"
+              variant="outlined"
+              hint="0 turns this rule off"
+              persistent-hint
+              :disabled="field.requiresAutoCompletion !== labSettingsConfig.autoCompletion"
+              :rules="[validAutoClosureDays]"
+              @change="saveLabSettings"
+            ></v-text-field>
+
             <!-- Allow Editing Completed Schedules -->
             <v-switch
               v-model="labSettingsConfig.allowUpdateCompleted"
@@ -1369,7 +1387,15 @@ export default {
         allowUpdateCompleted: false,
         autoCompletionDays: 2,
         staleScheduleDays: 13,
+        deferralGraceDays: 0,
+        outreachStaleDays: 0,
+        staleCeilingDays: 0,
       },
+      autoClosurePreferences: [
+        { key: "deferralGraceDays", label: "Reject deferred invitations after days past availability", requiresAutoCompletion: true },
+        { key: "outreachStaleDays", label: "Reject outreach invitations after days of inactivity", requiresAutoCompletion: true },
+        { key: "staleCeilingDays", label: "Reject stale invitations after days of inactivity when auto-completion is off", requiresAutoCompletion: false },
+      ],
       inputFile: undefined,
       uploadFile: null,
       importReport: "",
@@ -2526,10 +2552,17 @@ export default {
         console.error("Failed to load lab settings:", err);
       }
     },
+    validAutoClosureDays(value) {
+      return (Number.isInteger(value) && value >= 0 && value <= 365) || "Enter a whole number from 0 to 365.";
+    },
     async saveLabSettings() {
       try {
         const labId = this.store.lab;
         if (!labId) return;
+
+        if (this.autoClosurePreferences.some(({ key }) =>
+          this.validAutoClosureDays(this.labSettingsConfig[key]) !== true
+        )) return;
 
         // Clamp all duration fields to the valid range (1–90 days)
         const clamp = (val, min, max, fallback) => {
@@ -2558,6 +2591,8 @@ export default {
 
         this.store.setLabSettings(this.labSettingsConfig);
       } catch (err) {
+        this.$refs.confirmD.open("Lab preferences unchanged", err?.response?.data?.message ||
+          "Could not save the lab preferences.", { color: "error", noconfirm: true });
         console.error("Failed to save lab settings:", err);
       }
     },

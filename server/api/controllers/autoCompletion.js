@@ -28,6 +28,10 @@ function clampDays(value, fallback, min = 1, max = 14) {
   return n;
 }
 
+function optInDays(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 365 ? value : null;
+}
+
 /**
  * Returns a Map of labId (number) → parsed settings object
  * for every lab that has a LabSettings_<id> row in SystemSetting.
@@ -40,9 +44,9 @@ async function getLabSettingsMap() {
   const map = new Map();
   for (const row of rows) {
     try {
-      const labId = parseInt(row.SettingKey.split("_")[1], 10);
+      const labId = Number(/^LabSettings_([1-9]\d*)$/.exec(row.SettingKey)?.[1]);
       const settings = JSON.parse(row.SettingValue);
-      if (!isNaN(labId) && settings && typeof settings === "object" && !Array.isArray(settings)) {
+      if (Number.isSafeInteger(labId) && settings && typeof settings === "object" && !Array.isArray(settings)) {
         map.set(labId, settings);
       }
     } catch (e) {
@@ -268,10 +272,14 @@ async function getStaleBacklog({ labId = null, maxAgeDays = DEFAULTS.staleSchedu
 
 /** GET /api/schedule/staleBacklog — scoped to the requester's lab. */
 exports.staleBacklog = asyncHandler(async (req, res) => {
-  const requester = await model.personnel.findByPk(req.userData?.id, {
-    attributes: ["FK_Lab"],
+  const userId = req.userData?.id;
+  const requester = userId && await model.personnel.findByPk(userId, {
+    attributes: ["FK_Lab", "Active", "Retired"],
   });
-  const labId = requester?.FK_Lab || null;
+  const labId = Number(requester?.FK_Lab);
+  if (!requester?.Active || requester.Retired || !Number.isSafeInteger(labId) || labId <= 0) {
+    return res.status(403).json({ message: "An active lab membership is required." });
+  }
   const maxAgeDays = req.query.maxAgeDays ? Number(req.query.maxAgeDays) : undefined;
   const result = await getStaleBacklog({ labId, maxAgeDays });
   res.status(200).json(result);
@@ -320,7 +328,7 @@ async function sweep(sweepTime) {
       completionOptOutIds.push(labId);
       // Opt-out hard ceiling override: only when a lab opted out AND set a
       // ceiling (default 0/absent = opt-out stays absolute).
-      const ceiling = clampDays(settings.staleCeilingDays, null, 1, 365);
+      const ceiling = optInDays(settings.staleCeilingDays);
       if (ceiling) {
         if (!p2.ceiling.has(ceiling)) p2.ceiling.set(ceiling, []);
         p2.ceiling.get(ceiling).push(labId);
@@ -328,11 +336,11 @@ async function sweep(sweepTime) {
       continue;
     }
     // Expired-deferral expiry grace (default off → deferred stays protected).
-    const grace = clampDays(settings.deferralGraceDays, null, 1, 365);
+    const grace = optInDays(settings.deferralGraceDays);
     if (grace) p2.deferral.push({ labId, graceDays: grace });
     // Outreach auto-close threshold (default off → Interested/Left a message
     // stay report-only).
-    const outreach = clampDays(settings.outreachStaleDays, null, 1, 365);
+    const outreach = optInDays(settings.outreachStaleDays);
     if (outreach) {
       if (!p2.outreach.has(outreach)) p2.outreach.set(outreach, []);
       p2.outreach.get(outreach).push(labId);
@@ -493,7 +501,7 @@ async function sweep(sweepTime) {
   const closeExpiredDeferrals = async (labId, graceDays) => {
     const { getEffectiveTimezone } = require("../services/timezoneService");
     const tz = await getEffectiveTimezone(labId);
-    const graceCutoff = moment.tz(tz).subtract(graceDays, "days").startOf("day").toDate();
+    const graceCutoff = sweepTime.clone().tz(tz).subtract(graceDays, "days").format("YYYY-MM-DD");
     const labFilter = specificLabFilter([labId]);
     const schedules = await model.schedule.findAll({
       attributes: ["id"],
