@@ -4,6 +4,7 @@ const checkAuth = require("../middleware/check-auth");
 const oAuth2 = require("../middleware/oAuth");
 
 const ScheduleController = require("../controllers/schedule");
+const AutoCompletionController = require("../controllers/autoCompletion");
 
 /**
  * @swagger
@@ -317,6 +318,24 @@ router.post("/defer", checkAuth, ScheduleController.defer);
  *         description: Deferred follow-ups ordered by date
  */
 router.get("/deferred-follow-ups", checkAuth, ScheduleController.deferredFollowUps);
+
+/**
+ * @swagger
+ * /api/schedule/staleBacklog:
+ *   get:
+ *     summary: Read-only count of open schedules older than a threshold (P2 reporting)
+ *     tags: [Schedule]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: maxAgeDays
+ *         schema: { type: integer }
+ *     responses:
+ *       200: { description: Grouped backlog counts }
+ *       401: { description: Authentication failed }
+ */
+router.get("/staleBacklog", checkAuth, AutoCompletionController.staleBacklog);
 
 /**
  * @swagger

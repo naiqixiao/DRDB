@@ -1,9 +1,13 @@
 const { countLabel } = require("../utils/plural");
 const model = require("../models/DRDB");
-const { Op } = require("sequelize");
+const { Op, QueryTypes } = require("sequelize");
 const asyncHandler = require("express-async-handler");
-const moment = require("moment");
+const moment = require("moment-timezone");
 const log = require("../controllers/log");
+const { OPEN_STATUSES } = require("../utils/deferredFollowUp");
+
+// Outreach states P0 reports but only closes when a lab opts into outreachStaleDays.
+const OUTREACH_STATUSES = ["Interested", "Left a message"];
 
 // System-wide defaults (used when a lab has no custom setting)
 const DEFAULTS = {
@@ -138,18 +142,18 @@ async function selectStillEligible(candidateIds, baseWhere, labFilter, transacti
 }
 
 /**
- * Closes stale schedules as Rejected while recording how they were closed
- * (see docs/family-reengagement-plan.md). Status is still set to Rejected so
- * existing reports and workflows are unchanged.
+ * Shared, write-guarded closer: marks the given schedules Rejected + Completed
+ * and records how each was closed. `guards` are the non-status eligibility
+ * conditions (e.g. { Completed: 0, updatedAt: {Op.lt: cutoff}, DeferredUntil: null });
+ * `statusList` are the prior statuses to attribute via StatusBeforeClosure.
  *
- * `ids` is the exact set to act on (the live sweep's fresh selection, or a
- * reviewed backfill set). Eligibility — both schedule fields AND lab
- * membership — is re-checked under a row lock before any write, so a schedule
- * changed by staff, or a family reassigned to an opted-out lab, is left alone.
- * One update per prior status so each row records its own previous status.
- * Returns the number of schedules actually closed.
+ * Eligibility (status + guards + lab membership) is re-checked under a row lock
+ * before the write, so a schedule edited by staff, or a family reassigned to an
+ * opted-out lab between selection and update, is left alone. This is the write
+ * path for every rejection sweep (stale, expired deferrals, outreach, opt-out
+ * ceiling). Returns the number actually closed.
  */
-async function closeStaleSchedules(ids, cutoff, labFilter = {}) {
+async function closeAsRejected(ids, guards, statusList, labFilter = {}) {
   if (!ids || ids.length === 0) return 0;
 
   const closedAt = new Date();
@@ -157,18 +161,13 @@ async function closeStaleSchedules(ids, cutoff, labFilter = {}) {
   await model.sequelize.transaction(async (transaction) => {
     const eligible = await selectStillEligible(
       ids,
-      {
-        Status: { [Op.in]: STALE_STATUSES },
-        Completed: 0,
-        updatedAt: { [Op.lt]: cutoff },
-        DeferredUntil: null,
-      },
+      { Status: { [Op.in]: statusList }, ...guards },
       labFilter,
       transaction
     );
     if (eligible.length === 0) return;
 
-    for (const status of STALE_STATUSES) {
+    for (const status of statusList) {
       const [count] = await model.schedule.update(
         {
           Status: "Rejected",
@@ -178,13 +177,7 @@ async function closeStaleSchedules(ids, cutoff, labFilter = {}) {
           StatusBeforeClosure: status,
         },
         {
-          where: {
-            id: { [Op.in]: eligible },
-            Status: status,
-            Completed: 0,
-            updatedAt: { [Op.lt]: cutoff },
-            DeferredUntil: null,
-          },
+          where: { id: { [Op.in]: eligible }, Status: status, ...guards },
           transaction,
         }
       );
@@ -194,6 +187,21 @@ async function closeStaleSchedules(ids, cutoff, labFilter = {}) {
   return closed;
 }
 
+/**
+ * Closes stale (non-deferred) schedules as Rejected. Thin wrapper over
+ * closeAsRejected with the classic stale guard. Kept as the stable entry point
+ * for the reviewed backfill and existing callers.
+ */
+async function closeStaleSchedules(ids, cutoff, labFilter = {}) {
+  return closeAsRejected(
+    ids,
+    { Completed: 0, updatedAt: { [Op.lt]: cutoff }, DeferredUntil: null },
+    STALE_STATUSES,
+    labFilter
+  );
+}
+
+exports.closeAsRejected = closeAsRejected;
 exports.closeStaleSchedules = closeStaleSchedules;
 
 /**
@@ -216,11 +224,67 @@ async function countReportOnlyBacklog() {
 }
 
 /**
+ * P2 reporting (read-only): counts open schedules older than `maxAgeDays`,
+ * grouped by status, with a deferred count and which labs are opted out. Never
+ * writes. `labId` scopes to one lab (the requester's); omit for all labs.
+ */
+async function getStaleBacklog({ labId = null, maxAgeDays = DEFAULTS.staleScheduleDays } = {}) {
+  const days = clampDays(maxAgeDays, DEFAULTS.staleScheduleDays, 1, 365);
+  const cutoff = moment().subtract(days, "days").startOf("day").toDate();
+  const labFilter = labId ? specificLabFilter([Number(labId)]) : {};
+
+  const [rows, labSettingsMap] = await Promise.all([
+    model.schedule.findAll({
+      attributes: ["id", "Status", "DeferredUntil"],
+      raw: true,
+      include: [{ model: model.family, attributes: ["AssignedLab"] }],
+      where: { Completed: 0, updatedAt: { [Op.lt]: cutoff }, ...labFilter },
+    }),
+    getLabSettingsMap(),
+  ]);
+
+  const byStatus = {};
+  const optedOutLabs = new Set();
+  let deferred = 0;
+  for (const r of rows) {
+    byStatus[r.Status] = (byStatus[r.Status] || 0) + 1;
+    if (r.DeferredUntil) deferred += 1;
+    const rawLab = r["Family.AssignedLab"];
+    if (rawLab != null) {
+      const s = labSettingsMap.get(Number(rawLab));
+      if (s && s.autoCompletion === false) optedOutLabs.add(Number(rawLab));
+    }
+  }
+
+  return {
+    maxAgeDays: days,
+    cutoff: cutoff.toISOString(),
+    totalOpen: rows.length,
+    byStatus,
+    deferred,
+    optedOutLabs: Array.from(optedOutLabs).sort((a, b) => a - b),
+  };
+}
+
+/** GET /api/schedule/staleBacklog — scoped to the requester's lab. */
+exports.staleBacklog = asyncHandler(async (req, res) => {
+  const requester = await model.personnel.findByPk(req.userData?.id, {
+    attributes: ["FK_Lab"],
+  });
+  const labId = requester?.FK_Lab || null;
+  const maxAgeDays = req.query.maxAgeDays ? Number(req.query.maxAgeDays) : undefined;
+  const result = await getStaleBacklog({ labId, maxAgeDays });
+  res.status(200).json(result);
+});
+
+exports.getStaleBacklog = getStaleBacklog;
+
+/**
  * Records a successful sweep. Only called after every operation completes; a
  * failed run rethrows before reaching here, leaving the marker stale.
  */
-async function markRunSuccess() {
-  const stamp = new Date().toISOString();
+async function markRunSuccess(sweepStartedAt = new Date()) {
+  const stamp = sweepStartedAt.toISOString();
   await model.systemSetting.upsert({ SettingKey: LAST_RUN_KEY, SettingValue: stamp });
 }
 
@@ -243,13 +307,36 @@ exports.LAST_RUN_KEY = LAST_RUN_KEY;
 //          (cleanup sweep, no duration; respects opt-out only)
 // ─────────────────────────────────────────────────────────────────────────────
 
-exports.autoCompletion = asyncHandler(async (req, res) => {
+async function sweep(sweepTime) {
   const labSettingsMap = await getLabSettingsMap();
 
-  // Build a simple opt-out list for Op3 (no per-lab duration needed)
+  // Build a simple opt-out list for Op3 (no per-lab duration needed) and
+  // collect P2 opt-in settings. Every P2 knob is OFF by default, so nothing new
+  // closes unless a lab explicitly configured it.
   const completionOptOutIds = [];
+  const p2 = { deferral: [], outreach: new Map(), ceiling: new Map() };
   for (const [labId, settings] of labSettingsMap) {
-    if (settings.autoCompletion === false) completionOptOutIds.push(labId);
+    if (settings.autoCompletion === false) {
+      completionOptOutIds.push(labId);
+      // Opt-out hard ceiling override: only when a lab opted out AND set a
+      // ceiling (default 0/absent = opt-out stays absolute).
+      const ceiling = clampDays(settings.staleCeilingDays, null, 1, 365);
+      if (ceiling) {
+        if (!p2.ceiling.has(ceiling)) p2.ceiling.set(ceiling, []);
+        p2.ceiling.get(ceiling).push(labId);
+      }
+      continue;
+    }
+    // Expired-deferral expiry grace (default off → deferred stays protected).
+    const grace = clampDays(settings.deferralGraceDays, null, 1, 365);
+    if (grace) p2.deferral.push({ labId, graceDays: grace });
+    // Outreach auto-close threshold (default off → Interested/Left a message
+    // stay report-only).
+    const outreach = clampDays(settings.outreachStaleDays, null, 1, 365);
+    if (outreach) {
+      if (!p2.outreach.has(outreach)) p2.outreach.set(outreach, []);
+      p2.outreach.get(outreach).push(labId);
+    }
   }
 
   // Op1 groups — keyed by autoCompletionDays
@@ -270,7 +357,7 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
 
   // ── Op 1 ──────────────────────────────────────────────────────────────────
   const runCompletion = async (days, labFilter) => {
-    const cutoffDate = moment().subtract(days, "days").startOf("day").toDate();
+    const cutoffDate = sweepTime.clone().subtract(days, "days").startOf("day").toDate();
     let completed = 0;
 
     await model.sequelize.transaction(async (transaction) => {
@@ -321,7 +408,7 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
 
   // ── Op 2 ──────────────────────────────────────────────────────────────────
   const runStaleRejection = async (days, labFilter) => {
-    const cutoff = moment().subtract(days, "days").startOf("day").toDate();
+    const cutoff = sweepTime.clone().subtract(days, "days").startOf("day").toDate();
     const schedules = await model.schedule.findAll({
       attributes: ["id"],
       raw: true,
@@ -398,6 +485,82 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
     return completed;
   };
 
+  // ── P2 opt-in sweeps (each no-ops unless a lab enabled its knob) ──────────
+  // Expired deferrals: close OPEN_STATUSES rows whose DeferredUntil passed by
+  // more than the lab's grace, using lab-local dates in the candidate query
+  // (closeAsRejected re-checks the same DeferredUntil guard under the lock).
+  // Opt-out labs never reach here; they are handled by the ceiling override.
+  const closeExpiredDeferrals = async (labId, graceDays) => {
+    const { getEffectiveTimezone } = require("../services/timezoneService");
+    const tz = await getEffectiveTimezone(labId);
+    const graceCutoff = moment.tz(tz).subtract(graceDays, "days").startOf("day").toDate();
+    const labFilter = specificLabFilter([labId]);
+    const schedules = await model.schedule.findAll({
+      attributes: ["id"],
+      raw: true,
+      include: [model.family],
+      where: {
+        Status: { [Op.in]: OPEN_STATUSES },
+        Completed: 0,
+        DeferredUntil: { [Op.lt]: graceCutoff },
+        ...labFilter,
+      },
+    });
+    return closeAsRejected(
+      schedules.map((s) => s.id),
+      { Completed: 0, DeferredUntil: { [Op.lt]: graceCutoff } },
+      OPEN_STATUSES,
+      labFilter
+    );
+  };
+
+  // Outreach invitations (Interested / Left a message) after inactivity.
+  const closeOutreach = async (days, labFilter) => {
+    const cutoff = sweepTime.clone().subtract(days, "days").startOf("day").toDate();
+    const schedules = await model.schedule.findAll({
+      attributes: ["id"],
+      raw: true,
+      include: [model.family],
+      where: {
+        Status: { [Op.in]: OUTREACH_STATUSES },
+        Completed: 0,
+        updatedAt: { [Op.lt]: cutoff },
+        DeferredUntil: null,
+        ...labFilter,
+      },
+    });
+    return closeAsRejected(
+      schedules.map((s) => s.id),
+      { Completed: 0, updatedAt: { [Op.lt]: cutoff }, DeferredUntil: null },
+      OUTREACH_STATUSES,
+      labFilter
+    );
+  };
+
+  // Opt-out ceiling: an opted-out lab's stale rows still close past a hard
+  // ceiling it configured (opt-out otherwise stays absolute).
+  const closeOptOutCeiling = async (days, labFilter) => {
+    const cutoff = sweepTime.clone().subtract(days, "days").startOf("day").toDate();
+    const schedules = await model.schedule.findAll({
+      attributes: ["id"],
+      raw: true,
+      include: [model.family],
+      where: {
+        Status: { [Op.in]: STALE_STATUSES },
+        Completed: 0,
+        updatedAt: { [Op.lt]: cutoff },
+        DeferredUntil: null,
+        ...labFilter,
+      },
+    });
+    return closeAsRejected(
+      schedules.map((s) => s.id),
+      { Completed: 0, updatedAt: { [Op.lt]: cutoff }, DeferredUntil: null },
+      STALE_STATUSES,
+      labFilter
+    );
+  };
+
   try {
     let op1Completed = 0;
     let op2Closed = 0;
@@ -435,91 +598,98 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
         : {}
     );
 
+    // ── P2 opt-in sweeps (each a no-op unless a lab enabled its knob) ────────
+    const p2Enabled =
+      p2.deferral.length > 0 || p2.outreach.size > 0 || p2.ceiling.size > 0;
+    let deferralsClosed = 0;
+    let outreachClosed = 0;
+    let ceilingClosed = 0;
+    for (const { labId, graceDays } of p2.deferral) {
+      deferralsClosed += await closeExpiredDeferrals(labId, graceDays);
+    }
+    for (const [days, labIds] of p2.outreach) {
+      outreachClosed += await closeOutreach(days, specificLabFilter(labIds));
+    }
+    for (const [days, labIds] of p2.ceiling) {
+      ceilingClosed += await closeOptOutCeiling(days, specificLabFilter(labIds));
+    }
+
     const { confirmedNoTime, outreach } = await countReportOnlyBacklog();
 
-    await markRunSuccess();
+    await markRunSuccess(sweepTime.toDate());
 
     await log.createLog(
       "Auto Completion",
       {},
-      `run complete: ${op1Completed} confirmed→Completed, ${op2Closed} stale→Rejected, ${op3Completed} rejected→Completed. Report-only backlog: ${confirmedNoTime} Confirmed without appointment time, ${outreach} Interested/Left a message.`
+      `run complete: ${op1Completed} confirmed→Completed, ${op2Closed} stale→Rejected, ${op3Completed} rejected→Completed. Report-only backlog: ${confirmedNoTime} Confirmed without appointment time, ${outreach} Interested/Left a message.` +
+        (p2Enabled
+          ? ` P2 opt-in: ${deferralsClosed} expired deferrals, ${outreachClosed} outreach invitations, ${ceilingClosed} past opt-out ceiling.`
+          : "")
     );
 
-    if (res) {
-      res.status(200).json({ message: "Auto completion complete." });
-    }
   } catch (error) {
     console.error("Auto-completion error:", error);
     // Rethrow so the cron runner records the failure in the activity log.
     throw error;
   }
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// P1 — staleness guard shared by the nightly cron and a boot-time catch-up.
-//
-// A successful sweep sets AutoCompletionLastRun. Both the `past-appt-completion`
-// cron and the startup check call runIfStale(), so the sweep runs at most once
-// inside this window and self-heals after downtime (server down across the
-// nightly run, or restarted mid-day). Threshold defaults to 20h (< 24h) so a
-// normally-scheduled daily run always exceeds it, and is overridable via
-// AUTO_COMPLETION_CATCHUP_HOURS.
-// ─────────────────────────────────────────────────────────────────────────────
-
-const CATCHUP_MAX_AGE_HOURS =
-  Number(process.env.AUTO_COMPLETION_CATCHUP_HOURS) > 0
-    ? Number(process.env.AUTO_COMPLETION_CATCHUP_HOURS)
-    : 20;
-const CATCHUP_MAX_AGE_MS = CATCHUP_MAX_AGE_HOURS * 60 * 60 * 1000;
-
-/** Returns the last successful run time, or null if never recorded. */
-async function getLastRun() {
-  const rows = await model.systemSetting.findAll({
-    where: { SettingKey: LAST_RUN_KEY },
-  });
-  const row = Array.isArray(rows) ? rows[0] : rows;
-  if (!row || !row.SettingValue) return null;
-  const t = new Date(row.SettingValue);
-  return isNaN(t.getTime()) ? null : t;
 }
 
-// In-process guard so the cron and startup paths cannot run the sweep at once.
-let catchUpRunning = false;
-
-/**
- * Runs autoCompletion() only if the last successful sweep is missing or older
- * than the catch-up window. The sweep itself writes the success marker, so a
- * run started here re-arms the guard. Errors propagate to the caller (the cron
- * runner / startup catch-up records them in the activity log).
- */
-async function runIfStale(source = "manual") {
-  const last = await getLastRun();
-  const age = last ? Date.now() - last.getTime() : Infinity;
-
-  if (age < CATCHUP_MAX_AGE_MS) {
-    console.log(
-      `[Auto-completion] ${source}: skipped, last run ${Math.round(age / 3600000)}h ago.`
-    );
-    return { ran: false, reason: "recent", last };
+exports.autoCompletion = asyncHandler(async (req, res) => {
+  await sweep(moment());
+  if (res) {
+    res.status(200).json({ message: "Auto completion complete." });
   }
+});
 
-  if (catchUpRunning) {
-    console.log(`[Auto-completion] ${source}: skipped, a run is already in progress.`);
-    return { ran: false, reason: "in-progress" };
-  }
+const DAILY_RUN_HOUR = 0;
+const DAILY_RUN_MINUTE = 15;
+exports.DAILY_CRON = `${DAILY_RUN_MINUTE} ${DAILY_RUN_HOUR} * * *`;
 
-  catchUpRunning = true;
+async function getLastRun() {
+  const row = await model.systemSetting.findOne({
+    where: { SettingKey: LAST_RUN_KEY },
+    useMaster: true,
+  });
+  if (!row?.SettingValue) return null;
+  const last = new Date(row.SettingValue);
+  return Number.isNaN(last.getTime()) ? null : last;
+}
+
+// Sequelize 5 supports binding queries to a dedicated connection via
+// transaction.connection. Using a separate session keeps the named lock
+// outside the sweep's transactions and leaves the connection pool available.
+async function runIfStale(timezone) {
+  const { sequelize } = model;
+  const manager = sequelize.connectionManager;
+  const connection = await manager._connect(manager.config.replication?.write || manager.config);
   try {
-    console.log(
-      `[Auto-completion] ${source}: last run ${last ? new Date(last).toISOString() : "never"} — running sweep.`
+    const [{ acquired }] = await sequelize.query(
+      "SELECT GET_LOCK(CONCAT('drdb:auto-completion:', MD5(DATABASE())), 0) AS acquired",
+      { type: QueryTypes.SELECT, transaction: { connection } }
     );
-    await exports.autoCompletion();
+    if (Number(acquired) === 0 && acquired != null) {
+      return { ran: false, reason: "in-progress" };
+    }
+    if (Number(acquired) !== 1) {
+      throw new Error("Could not acquire the auto-completion database lock.");
+    }
+
+    const last = await getLastRun();
+    const now = moment.tz(timezone);
+    const dueAt = now.clone().startOf("day").hour(DAILY_RUN_HOUR).minute(DAILY_RUN_MINUTE);
+    if (dueAt.isAfter(now)) dueAt.subtract(1, "day");
+
+    if (last && last.getTime() >= dueAt.valueOf() && last.getTime() <= now.valueOf()) {
+      return { ran: false, reason: "recent", last };
+    }
+
+    await sweep(now);
     return { ran: true, last };
   } finally {
-    catchUpRunning = false;
+    // Closing the dedicated session releases its advisory lock even on failure.
+    await manager._disconnect(connection);
   }
 }
 
 exports.getLastRun = getLastRun;
 exports.runIfStale = runIfStale;
-exports.CATCHUP_MAX_AGE_MS = CATCHUP_MAX_AGE_MS;

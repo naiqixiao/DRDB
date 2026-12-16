@@ -598,6 +598,104 @@
 
         <v-card class="ds-card mb-6" variant="flat" v-if="canViewScheduledJobs">
           <v-toolbar color="transparent" density="compact" class="px-2">
+            <v-icon class="mr-2" color="warning">mdi-alert-circle-outline</v-icon>
+            <span
+              class="text-subtitle-1 font-weight-bold"
+              style="
+                font-family: var(--ds-font-family-heading);
+                color: rgb(var(--v-theme-primary));
+              "
+            >
+              Stale Appointment Backlog
+            </span>
+            <v-spacer></v-spacer>
+            <v-btn
+              variant="text"
+              size="small"
+              color="primary"
+              prepend-icon="mdi-refresh"
+              :loading="staleBacklogLoading"
+              @click="loadStaleBacklog"
+            >
+              Refresh
+            </v-btn>
+          </v-toolbar>
+          <v-card-text>
+            <p class="text-caption text-medium-emphasis mb-3">
+              Open appointments with no update in the last
+              {{ staleBacklog ? staleBacklog.maxAgeDays : 13 }} days — anything
+              auto-completion may not have closed yet. Read-only.
+            </p>
+            <v-alert
+              v-if="staleBacklogError"
+              type="error"
+              variant="tonal"
+              density="compact"
+              class="mb-3"
+              >{{ staleBacklogError }}</v-alert
+            >
+            <div v-if="staleBacklogLoading" class="py-3">
+              <v-progress-linear indeterminate />
+            </div>
+            <template v-else-if="staleBacklog">
+              <v-row dense>
+                <v-col cols="6" sm="3">
+                  <v-card variant="tonal" class="pa-3 text-center">
+                    <div class="text-h6">{{ staleBacklog.totalOpen }}</div>
+                    <div class="text-caption">open past threshold</div>
+                  </v-card>
+                </v-col>
+                <v-col cols="6" sm="3">
+                  <v-card variant="tonal" class="pa-3 text-center">
+                    <div class="text-h6">{{ staleBacklog.deferred }}</div>
+                    <div class="text-caption">deferred</div>
+                  </v-card>
+                </v-col>
+                <v-col cols="12" sm="6">
+                  <v-card variant="tonal" class="pa-3 text-center">
+                    <div class="text-h6">
+                      {{ staleBacklog.optedOutLabs.length }}
+                    </div>
+                    <div class="text-caption">opted-out labs</div>
+                  </v-card>
+                </v-col>
+              </v-row>
+              <v-table density="compact" class="mt-3">
+                <thead>
+                  <tr>
+                    <th>Status</th>
+                    <th class="text-right">Open</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="(count, status) in staleBacklog.byStatus"
+                    :key="status"
+                  >
+                    <td>{{ status }}</td>
+                    <td class="text-right">{{ count }}</td>
+                  </tr>
+                  <tr v-if="!staleBacklog.totalOpen">
+                    <td colspan="2" class="text-medium-emphasis">
+                      None older than the threshold.
+                    </td>
+                  </tr>
+                </tbody>
+              </v-table>
+              <div
+                v-if="staleBacklog.optedOutLabs.length"
+                class="text-caption mt-2"
+              >
+                Opted-out labs (not auto-closed): {{
+                  staleBacklog.optedOutLabs.join(", ")
+                }}
+              </div>
+            </template>
+          </v-card-text>
+        </v-card>
+
+        <v-card class="ds-card mb-6" variant="flat" v-if="canViewScheduledJobs">
+          <v-toolbar color="transparent" density="compact" class="px-2">
             <v-icon class="mr-2" color="primary">mdi-calendar-clock-outline</v-icon>
             <span
               class="text-subtitle-1 font-weight-bold"
@@ -1282,6 +1380,9 @@ export default {
       scheduledJobs: [],
       scheduledJobsLoading: false,
       scheduledJobsError: null,
+      staleBacklog: null,
+      staleBacklogLoading: false,
+      staleBacklogError: null,
       activityReportRecipient: '',
       activityReportEnabled: false,
       activityReportSavedEnabled: false,
@@ -2097,6 +2198,23 @@ export default {
     testingRoomsUpdated(testingRooms) {
       this.currentTestingRooms = testingRooms;
     },
+    async loadStaleBacklog() {
+      if (!this.canViewScheduledJobs) {
+        this.staleBacklog = null;
+        return;
+      }
+      this.staleBacklogLoading = true;
+      this.staleBacklogError = null;
+      try {
+        const response = await jobsService.getStaleBacklog();
+        this.staleBacklog = response.data;
+      } catch (error) {
+        this.staleBacklog = null;
+        this.staleBacklogError = "Failed to load the stale appointment backlog.";
+      } finally {
+        this.staleBacklogLoading = false;
+      }
+    },
     async loadScheduledJobs() {
       if (!this.canViewScheduledJobs) {
         this.scheduledJobs = [];
@@ -2474,6 +2592,7 @@ export default {
     this.currentTestingRooms = this.store.testingRooms || [];
     if (this.canViewScheduledJobs) {
       this.loadScheduledJobs();
+      this.loadStaleBacklog();
       this.loadLabSettings();
       this.loadReengagementPolicy();
     }
