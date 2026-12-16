@@ -245,7 +245,7 @@
       </v-toolbar>
       <v-divider></v-divider>
       <v-alert v-if="showScheduleRefineHint" type="warning" variant="tonal" density="compact" border="start" class="ma-4 mb-0">
-        This search returned {{ scheduleSearchTotal }} appointments. Refine the search filters if you need a narrower result set.
+        This search returned {{ $countLabel(scheduleSearchTotal, 'appointment') }}. Refine the search filters if you need a narrower result set.
       </v-alert>
       <v-card-text class="pa-0">
         <ScheduleTable 
@@ -253,6 +253,7 @@
           @rowSelected="updateFamily" 
           nofItems="6"
           @updatedSchedule="updatedSchedule"
+          @deferralSaved="deferralSaved"
           @showFamily="openFamilyDialog"
         ></ScheduleTable>
       </v-card-text>
@@ -287,7 +288,7 @@ import FamilyDetailsDialog from "@/components/FamilyDetailsDialog.vue";
 import scheduleDialog from "@/components/scheduleDialog.vue";
 import ConfirmDlg from "@/components/ConfirmDialog.vue";
 import schedule from "@/services/schedule";
-import moment from "moment";
+import moment from "moment-timezone";
 import { useMainStore } from "@/stores/mainStore";
 
 export default {
@@ -559,6 +560,25 @@ export default {
         if (error.response?.status !== 401) console.error(error);
       }
       setTimeout(() => this.store.setLoadingStatus(false), 1000);
+    },
+
+    async deferralSaved(deferral) {
+      const row = this.Schedules.find(({ id }) => id === deferral.id);
+      if (row) Object.assign(row, deferral);
+      if (this.scheduleResultsMode !== "followups") return;
+
+      const today = moment.tz(this.store.timeZone || "America/Toronto").format("YYYY-MM-DD");
+      if (!deferral.DeferredUntil || deferral.DeferredUntil <= today) return;
+      this.Schedules = this.Schedules.filter(({ id }) => id !== deferral.id);
+      this.scheduleSearchTotal = Math.max(0, this.scheduleSearchTotal - 1);
+      const offset = this.Schedules.length
+        ? this.scheduleSearchOffset
+        : Math.max(0, this.scheduleSearchOffset - this.scheduleSearchLimit);
+      try {
+        await this.loadScheduleResults("followups", offset);
+      } catch (error) {
+        if (error.response?.status !== 401) console.error(error);
+      }
     },
 
     updatedSchedule(schedule) {

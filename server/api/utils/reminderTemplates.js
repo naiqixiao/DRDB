@@ -517,10 +517,29 @@ function buildExperimenterReminderBody(experimenter, timeZone) {
   return body;
 }
 
+// Internal prompt: families that said "unavailable now, available after a date"
+// and whose availability window has now opened. Staff-side only — never sent to
+// families.
+function buildAvailabilityResumeBody(researcherName, scheduleList) {
+  const heading = "background:#245c54;color:white;padding:0.5rem;text-align:center;";
+  const headings = ["Study", "Parent", "Follow-up date"]
+    .map((label) => `<th style="${heading}">${label}</th>`).join("");
+  const rows = scheduleList.map((schedule, index) => {
+    const cell = rowStyle(index);
+    const values = [schedule.StudyName, schedule.Name, schedule.DeferredUntil];
+    return `<tr>${values.map((value) => `${cell}${escapeHtml(value)}</td>`).join("")}</tr>`;
+  }).join("");
+
+  return `<p>Hi ${escapeHtml(researcherName)},</p>
+    <p>Open Deferred Follow-ups for the study in DRDB to review contact preferences and notes. After you reach out, select Mark follow-up attempted to stop daily reminders.</p>
+    <table style="width:100%;border-collapse:collapse;"><tr>${headings}</tr>${rows}</table>`;
+}
+
 module.exports = {
   buildFamilyReminderBody,
   buildManualReminderBody,
   buildCompletionReminderBody,
   buildRejectionReminderBody,
+  buildAvailabilityResumeBody,
   buildExperimenterReminderBody,
 };

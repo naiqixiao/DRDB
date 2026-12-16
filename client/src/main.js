@@ -12,6 +12,8 @@ import '@mdi/font/css/materialdesignicons.css'
 
 // Global parameters plugin
 import parameters from './plugins/parameters'
+import smoothDialogs from './plugins/smoothDialogs'
+import { countLabel, pluralWord } from './utils/plural'
 
 const vuetify = createVuetify({
     components,
@@ -48,4 +50,8 @@ app.use(vuetify)
 app.use(router)
 app.use(pinia)
 app.use(parameters)
+// App-wide: dialogs animate their height when content changes; $countLabel(3, 'family', 'families').
+app.use(smoothDialogs)
+app.config.globalProperties.$countLabel = countLabel
+app.config.globalProperties.$plural = pluralWord
 app.mount('#app')

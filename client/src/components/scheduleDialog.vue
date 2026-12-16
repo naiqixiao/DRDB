@@ -769,7 +769,7 @@ export default {
         }
       }
       await this.syncScheduleCalendar(updatedSchedule);
-      return updatedSchedule;
+      return { ...updatedSchedule, DeferredUntil: saved.DeferredUntil, DeferredNote: saved.DeferredNote };
     },
 
     async createScheduleBackend(newSchedule) {

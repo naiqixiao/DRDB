@@ -85,6 +85,27 @@ module.exports = function(sequelize, DataTypes) {
 		StatusBeforeClosure: {
 			type: DataTypes.ENUM('Confirmed','TBD','Rescheduling','Rescheduled','No Show','Cancelled','Rejected','Interested','Left a message'),
 			allowNull: true
+		},
+		// Added by api/utils/scheduleSchemaPatch.js on startup.
+		DeferredUntil: {
+			type: DataTypes.DATEONLY,
+			allowNull: true
+		},
+		DeferredNote: {
+			type: DataTypes.TEXT,
+			allowNull: true
+		},
+		FollowUpAttemptedAt: {
+			type: DataTypes.DATE,
+			allowNull: true
+		},
+		FollowUpAttemptedBy: {
+			type: DataTypes.INTEGER,
+			allowNull: true
+		},
+		AvailabilityPromptedAt: {
+			type: DataTypes.DATE,
+			allowNull: true
 		}
 	}, {
 		sequelize,

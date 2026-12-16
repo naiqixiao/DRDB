@@ -50,6 +50,7 @@ const EDITABLE_JOB_IDS = new Set([
   "experimenter-reminders",
   "auto-completion-prompt",
   "auto-rejection-prompt",
+  "availability-resume-prompt",
 ]);
 const LAB_SCOPED_JOB_IDS = new Set([...EDITABLE_JOB_IDS, 'weekly-activity-report']);
 const WEEKLY_ACTIVITY_CRON = '0 5 * * 1';
@@ -116,6 +117,13 @@ const SCHEDULED_JOBS = [
     description: "Prompts follow-up on stale appointments that may need rejection.",
     cron: "35 9 * * *",
     task: (labId) => ReminderController.autoRejectionReminder({ labId }),
+  },
+  {
+    id: "availability-resume-prompt",
+    name: "Deferred Follow-ups",
+    description: "Reminds researchers daily about due deferred follow-ups.",
+    cron: "40 9 * * *",
+    task: (labId) => ReminderController.availabilityResumeReminder({ labId }),
   },
 
   // ─── Nightly Maintenance ────────────────────────────────────────

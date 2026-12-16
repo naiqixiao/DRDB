@@ -66,6 +66,13 @@ export default {
     schedule.lab = useMainStore().lab;
     return api().post("schedule/", schedule);
   },
+  // "Family unavailable now, available after this date" — staff-side only.
+  deferredFollowUps(params) {
+    return api().get("schedule/deferred-follow-ups", { params });
+  },
+  defer(deferral) {
+    return api().post("schedule/defer", deferral);
+  },
   complete(schedule) {
     schedule.User = {
       

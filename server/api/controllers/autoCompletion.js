@@ -1,3 +1,4 @@
+const { countLabel } = require("../utils/plural");
 const model = require("../models/DRDB");
 const { Op } = require("sequelize");
 const asyncHandler = require("express-async-handler");
@@ -129,6 +130,7 @@ async function closeStaleSchedules(ids, cutoff) {
             Status: status,
             Completed: 0,
             updatedAt: { [Op.lt]: cutoff },
+            DeferredUntil: null,
           },
           transaction,
         }
@@ -148,7 +150,8 @@ exports.closeStaleSchedules = closeStaleSchedules;
 //   Op1 — Confirmed schedules whose appointment time has passed by N days
 //          → mark Completed
 //   Op2 — Stale TBD / Rescheduling / No Show / Cancelled schedules not updated
-//          in N days → mark Rejected + Completed
+//          in N days → mark Rejected + Completed. Active deferrals are exempt
+//          until staff resolve them.
 //   Op3 — Any Rejected schedule still flagged as incomplete → mark Completed
 //          (cleanup sweep, no duration; respects opt-out only)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -203,7 +206,7 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
       await log.createLog(
         "Auto Completion",
         {},
-        `marked ${ids.length} schedule(s) as Completed (threshold: ${days} days after appointment).`
+        `marked ${countLabel(ids.length, "schedule")} as Completed (threshold: ${days} days after appointment).`
       );
     }
   };
@@ -219,6 +222,7 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
         Status: { [Op.in]: STALE_STATUSES },
         Completed: 0,
         updatedAt: { [Op.lt]: cutoff },
+        DeferredUntil: null,
         ...labFilter,
       },
     });
@@ -228,7 +232,7 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
       await log.createLog(
         "Auto Completion",
         {},
-        `closed ${closed} stale schedule(s) as Rejected (threshold: ${days} days inactive).`
+        `closed ${countLabel(closed, "stale schedule")} as Rejected (threshold: ${days} days inactive).`
       );
     }
   };
@@ -255,7 +259,7 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
       await log.createLog(
         "Auto Completion",
         {},
-        `marked ${ids.length} rejected schedule(s) as Completed (cleanup sweep).`
+        `marked ${countLabel(ids.length, "rejected schedule")} as Completed (cleanup sweep).`
       );
     }
   };

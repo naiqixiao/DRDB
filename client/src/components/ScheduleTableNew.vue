@@ -68,6 +68,17 @@
           size="default">
           {{ item.Status === "Confirmed" && item.Completed ? "Completed" : item.Status }}
         </v-chip>
+        <div v-if="isDeferred(item)">
+          <v-tooltip location="bottom" max-width="320">
+            <template #activator="{ props }">
+              <v-chip v-bind="props" size="x-small" variant="tonal"
+                :color="isDeferralDue(item) ? 'success' : 'warning'" class="mt-1 font-weight-bold">
+                {{ isDeferralDue(item) ? "Follow-up due" : `Follow up ${momentDateLabel(item.DeferredUntil)}` }}
+              </v-chip>
+            </template>
+            <span>{{ item.DeferredNote || "The family asked for follow-up on or after this date." }}</span>
+          </v-tooltip>
+        </div>
       </template>
 
       <template #item.actions="{ item }">
@@ -91,6 +102,17 @@
             </template>
             <span>Email the family regarding the current appointment</span>
           </v-tooltip>
+
+          <template v-if="isOpenSchedule(item)">
+            <v-divider vertical class="mx-3" style="height: 28px; align-self: center;"></v-divider>
+            <v-tooltip location="top">
+              <template v-slot:activator="{ props }">
+                <v-btn v-bind="props" variant="outlined" icon="mdi-clock-arrow-autoupdate-outline" size="default"
+                  :color="isDeferred(item) ? 'warning' : 'primary'" @click.stop="openDeferDialog(item)"></v-btn>
+              </template>
+              <span>{{ isDeferred(item) ? "Manage deferred follow-up" : "Defer follow-up" }}</span>
+            </v-tooltip>
+          </template>
         </div>
       </template>
 
@@ -133,24 +155,29 @@
       :dialogType="dialogType" :currentFamily="currentSchedule.Family" :scheduleType="scheduleType"
       @close-dialog="closeDialog" @newAppointment="addAppointment" @deleteCurrentAppointment="deleteCurrentAppointment"
       @newSchedule="addSchedule" @updatedSchedule="updatedSchedule" @completedSchedule="completedSchedule" />
+
+    <DeferredFollowUpDialog v-model="deferDialog" :target="deferTarget"
+      @saved="$emit('deferralSaved', $event)" />
   </div>
 </template>
 
 <script>
 import scheduleDialog from '@/components/scheduleDialog.vue';
 import DateDisplay from '@/components/DateDisplay.vue';
+import DeferredFollowUpDialog from '@/components/DeferredFollowUpDialog.vue';
 import { childAge, childStudyAge } from '@/assets/JS/displayFunctions.js';
 import { mapState } from 'pinia';
 import { useMainStore } from '@/stores/mainStore';
+import moment from 'moment-timezone';
 
 export default {
   name: "ScheduleTableNew",
-  components: { scheduleDialog, DateDisplay },
+  components: { scheduleDialog, DateDisplay, DeferredFollowUpDialog },
   props: {
     Schedules: Array,
     nofItems: { type: [String, Number], default: 10 }
   },
-  emits: ["rowSelected", "updatedSchedule", "showFamily"],
+  emits: ["rowSelected", "updatedSchedule", "deferralSaved", "showFamily"],
   data: () => ({
     dialog: false,
     dialogType: null,
@@ -165,16 +192,40 @@ export default {
       { title: "Participant Info", align: "start", key: "participantInfo", width: "42%" },
       { title: "Status", align: "center", key: "Status", width: "14%" },
       { title: "Actions", align: "center", key: "actions", sortable: false, width: "18%" },
-    ]
+    ],
+    // Availability deferral
+    deferDialog: false,
+    deferTarget: null,
   }),
   computed: {
-    ...mapState(useMainStore, ['labSettings']),
+    ...mapState(useMainStore, ['labSettings', 'timeZone']),
     allowUpdateCompleted() {
       return this.labSettings?.allowUpdateCompleted === true;
-    }
+    },
   },
   methods: {
     childAge, childStudyAge,
+
+    isOpenSchedule(item) {
+      return ["TBD", "Rescheduling"].includes(item.Status)
+        && !(item.Completed === true || Number(item.Completed) === 1);
+    },
+    isDeferred(item) {
+      return this.isOpenSchedule(item) && !!item.DeferredUntil;
+    },
+    momentDateLabel(day) {
+      return moment.utc(day, "YYYY-MM-DD").format("MMM D");
+    },
+    availabilityDate() {
+      return moment.tz(this.timeZone || "America/Toronto").format("YYYY-MM-DD");
+    },
+    isDeferralDue(item) {
+      return this.isDeferred(item) && item.DeferredUntil <= this.availabilityDate();
+    },
+    openDeferDialog(item) {
+      this.deferTarget = item;
+      this.deferDialog = true;
+    },
 
     showDialog(item, dialogType) {
       this.currentSchedule = item;

@@ -34,7 +34,7 @@
                         </div>
                         <div class="room-meta-row">
                             <v-icon size="14" class="mr-1" color="grey">mdi-flask-outline</v-icon>
-                            <span class="text-caption">{{ getStudyCount(room) }} {{ getStudyCount(room) === 1 ? 'study' : 'studies' }}</span>
+                            <span class="text-caption">{{ $countLabel(getStudyCount(room), 'study', 'studies') }}</span>
                         </div>
                         <div v-if="room.calendarId" class="room-meta-row">
                             <v-icon size="14" class="mr-1" color="grey">mdi-calendar-check-outline</v-icon>
