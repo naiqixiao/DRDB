@@ -415,6 +415,31 @@ exports.updateSetting = asyncHandler(async (req, res) => {
     return res.status(200).json(setting);
   }
 
+  if (normalizedKey.startsWith("labsettings_")) {
+    const labId = parsePositiveInt(SettingKey.slice("LabSettings_".length));
+    const requester = await reengagement.getRequester(req.userData?.id);
+    if (!labId || SettingKey !== `LabSettings_${labId}` ||
+        !reengagement.canApprove(requester) || Number(requester.FK_Lab) !== labId) {
+      return res.status(403).json({ message: "You do not have permission to change this lab’s preferences." });
+    }
+
+    let preferences;
+    try {
+      preferences = JSON.parse(SettingValue);
+    } catch {
+      return res.status(400).json({ message: "Invalid lab preferences." });
+    }
+    if (!preferences || typeof preferences !== "object" || Array.isArray(preferences)) {
+      return res.status(400).json({ message: "Invalid lab preferences." });
+    }
+    for (const key of ["deferralGraceDays", "outreachStaleDays", "staleCeilingDays"]) {
+      const days = preferences[key];
+      if (days !== undefined && (!Number.isInteger(days) || days < 0 || days > 365)) {
+        return res.status(400).json({ message: `${key} must be a whole number from 0 to 365.` });
+      }
+    }
+  }
+
   if (/^LabEmailBranding_/i.test(SettingKey)) {
     const labId = parsePositiveInt(SettingKey.slice("LabEmailBranding_".length));
     if (!labId || SettingKey !== emailBranding.settingKey(labId) || !await canWriteBranding(req, "lab", labId)) {
@@ -442,6 +467,10 @@ exports.updateSetting = asyncHandler(async (req, res) => {
     // collation can match the protected setting under an alternate spelling.
     if (setting.SettingKey.startsWith(approvalPrefix)) {
       return res.status(403).json({ message: "Use the lab’s re-engagement setting to change its policy." });
+    }
+    const storedKey = setting.SettingKey.normalize("NFKD").replace(/\p{Mark}/gu, "").trim().toLowerCase();
+    if (storedKey.startsWith("labsettings_") && setting.SettingKey !== SettingKey) {
+      return res.status(403).json({ message: "Use the canonical key to change lab preferences." });
     }
     await setting.update({ SettingValue });
   }

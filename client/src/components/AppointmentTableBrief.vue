@@ -1,28 +1,35 @@
 <template>
-  <v-data-table hide-default-footer items-per-page="-1" fixed-header
-    no-data-text="The family hasn't participated in any study or no family is selected."
-    :headers="$headersAppointmentsBrief" :items="Appointments || []" class="elevation-1" height="450px">
-    <!-- eslint-disable-next-line vue/valid-v-slot -->
+  <v-data-table hide-default-footer :items-per-page="-1" fixed-header density="compact" mobile-breakpoint="sm"
+    no-data-text="No participation records for this family."
+    :headers="headers" :items="Appointments || []" class="participation-table" height="450px">
     <template #item.Schedule.AppointmentTime="{ item }">
-      <DateDisplay v-if="item.Schedule && item.Schedule.AppointmentTime" :date="item.Schedule.AppointmentTime"
-        format="long" :status="item.Schedule?.Status" />
+      <div class="study-time">
+        <DateDisplay :date="item.Schedule?.AppointmentTime" format="long" :status="item.Schedule?.Status" compact />
+      </div>
     </template>
 
-    <!-- eslint-disable-next-line vue/valid-v-slot -->
-    <template #item.Schedule.updatedAt="{ item }">
-      <DateDisplay v-if="item.Schedule && item.Schedule.updatedAt" :date="item.Schedule.updatedAt" format="short"
-        :status="item.Schedule?.Status" />
+    <template #item.Child.Name="{ item }">
+      <div>
+        <strong class="record-name">{{ item.Child?.Name || 'Child name unavailable' }}</strong>
+        <div v-if="item.Child?.DoB && item.Schedule?.AppointmentTime" class="record-secondary">
+          <AgeByParticipation :item="item" />
+        </div>
+      </div>
     </template>
 
-    <!-- eslint-disable-next-line vue/valid-v-slot -->
-    <template #item.AgeByParticipation="{ item }">
-      <AgeByParticipation :item="item" />
+    <template #item.Study.StudyName="{ item }">
+      <div>
+        <strong class="record-name study-name">{{ item.Study?.StudyName || 'Study name unavailable' }}</strong>
+        <div v-if="item.Study?.Lab?.LabName" class="record-secondary">{{ item.Study.Lab.LabName }}</div>
+        <div v-if="item.PrimaryExperimenter?.[0]?.Name" class="record-secondary">
+          <strong>E1:</strong> {{ item.PrimaryExperimenter[0].Name }}
+        </div>
+      </div>
     </template>
 
-    <!-- eslint-disable-next-line vue/valid-v-slot -->
     <template #item.Schedule.Status="{ item }">
-      <v-chip v-if="item.Schedule" :color="getColor(item.Schedule.Status, item.Schedule.Completed)" variant="outlined"
-        class="font-weight-bold" size="default">
+      <v-chip v-if="item.Schedule?.Status" :color="getColor(item.Schedule.Status, item.Schedule.Completed)"
+        variant="tonal" class="font-weight-bold" size="small">
         {{
           item.Schedule.Status === "Confirmed" && (item.Schedule.Completed === true || item.Schedule.Completed === 1)
             ? "Completed"
@@ -31,9 +38,10 @@
       </v-chip>
     </template>
 
-    <!-- eslint-disable-next-line vue/valid-v-slot -->
-    <template #item.Study.StudyName="{ item }">
-      {{ item.Study ? "[ Lab: " + (item.Study.Lab?.PI || 'Unknown') + " ] " + item.Study.StudyName : '' }}
+    <template #item.Schedule.updatedAt="{ item }">
+      <div class="record-secondary">
+        <DateDisplay v-if="item.Schedule?.updatedAt" :date="item.Schedule.updatedAt" format="short" compact />
+      </div>
     </template>
   </v-data-table>
 </template>
@@ -81,14 +89,13 @@ export default {
     },
   },
   computed: {
-    $headersAppointmentsBrief() {
+    headers() {
       return [
-        { title: "Study Time", key: "Schedule.AppointmentTime", width: "15%" },
-        { title: "Study", key: "Study.StudyName", width: "40%" },
-        { title: "Child", key: "Child.Name", width: "15%" },
-        { title: "Age", key: "AgeByParticipation", width: "10%" },
-        { title: "Status", key: "Schedule.Status", width: "10%" },
-        { title: "Updated", key: "Schedule.updatedAt", width: "10%" }
+        { title: "Study Time", key: "Schedule.AppointmentTime", width: "8.5rem" },
+        { title: "Child", key: "Child.Name", width: "9rem" },
+        { title: "Study", key: "Study.StudyName" },
+        { title: "Status", key: "Schedule.Status", width: "7.5rem" },
+        { title: "Updated", key: "Schedule.updatedAt", width: "7rem" }
       ];
     }
   }
@@ -96,7 +103,55 @@ export default {
 </script>
 
 <style scoped>
-.v-data-table {
-  font-size: 14px;
+.participation-table {
+  --schedule-muted: #4b5e74;
+  color: #17283e;
+}
+
+.participation-table :deep(table) {
+  min-width: 40rem;
+  table-layout: fixed;
+}
+
+.participation-table :deep(.v-data-table__tr > td) {
+  padding-block: 0.625rem;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #dce5ef;
+}
+
+.study-time {
+  padding-inline-start: 0.625rem;
+  border-inline-start: 2px solid #dce5ef;
+}
+
+.record-name {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.25;
+}
+
+.study-name {
+  color: rgb(var(--v-theme-primary));
+}
+
+.record-secondary {
+  font-size: 0.8125rem;
+  color: var(--schedule-muted);
+}
+
+@media (max-width: 599px) {
+  .participation-table :deep(table) {
+    min-width: 0;
+  }
+
+  .participation-table :deep(.v-data-table__tr--mobile > td) {
+    grid-template-columns: minmax(0, 5rem) minmax(0, 1fr);
+    padding-block: 0.375rem;
+  }
+
+  .participation-table :deep(.v-data-table__td-value) {
+    text-align: start;
+  }
 }
 </style>

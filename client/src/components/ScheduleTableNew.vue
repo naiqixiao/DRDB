@@ -1,6 +1,6 @@
 <template>
-  <div style="margin: 0px">
-    <v-data-table :headers="headers" :items="Schedules" :items-per-page="parseInt(nofItems)" class="elevation-1"
+  <div>
+    <v-data-table :headers="headers" :items="Schedules" :items-per-page="parseInt(nofItems)" class="schedule-table" density="compact" mobile-breakpoint="sm"
       no-data-text="No study appointment to display." item-value="id" show-expand @click:row="rowSelected"
       :items-per-page-options="[
         { value: parseInt(nofItems), title: nofItems },
@@ -8,64 +8,83 @@
       ]">
 
       <template #item.participantInfo="{ item }">
-        <v-container class="pa-2">
-          <div v-for="(appt, idx) in item.Appointments" :key="idx" class="mb-1">
-            <strong>{{ idx + 1 }}.</strong>
-            <span class="text-subtitle-1 font-weight-bold ml-1">{{ appt.Child?.Name || 'Unknown' }}</span>
-            <span class="text-caption text-muted ml-1">
-              ({{ item.AppointmentTime ? childStudyAge(appt.Child, item.AppointmentTime) : childAge(appt.Child) }}, {{
-                appt.Child?.Sex }})
-            </span>
-            <v-icon size="small" color="primary" class="mx-2">mdi-arrow-right-thick</v-icon>
-            <span class="font-weight-bold text-primary">{{ appt.Study?.StudyName || 'Unknown' }}</span>
-          </div>
-
-          <v-divider class="my-2"></v-divider>
-
-          <div class="d-flex align-center justify-space-between">
-            <div>
-              <div class="text-body-2">
-                <strong>Parent:</strong> {{ item.Family?.NamePrimary || 'Unknown' }}
-              </div>
-              <div class="text-caption text-muted">
-                <strong>Phone:</strong> {{ PhoneFormated(item.Family?.Phone) }} &nbsp;|&nbsp;
-                <strong>Email:</strong> {{ item.Family?.Email }}
-              </div>
+        <div class="participant">
+          <div class="participant-family">
+            <div v-for="(appt, idx) in item.Appointments" :key="idx" class="study-line">
+              <strong class="child-name"><template v-if="item.Appointments.length > 1">{{ idx + 1 }}. </template>{{ appt.Child?.Name || 'Unknown' }}</strong>
+              <span class="secondary-text">
+                {{ formatChildAge(appt.Child, item.AppointmentTime) }}<template
+                  v-if="appt.Child?.Sex">, {{ appt.Child.Sex }}</template>
+              </span>
             </div>
 
-            <div class="d-flex align-center">
-              <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-identifier">
-                Family ID: {{ item.Family?.id }}
-              </v-chip>
-              <v-tooltip location="top">
-                <template v-slot:activator="{ props: copyProps }">
-                  <v-btn v-bind="copyProps" icon="mdi-content-copy" variant="text" size="x-small"
-                    density="compact" class="ml-1" @click.stop="copyToClipboard(String(item.Family?.id))"></v-btn>
-                </template>
-                <span>Copy Family ID</span>
-              </v-tooltip>
-              <v-tooltip location="top">
-                <template v-slot:activator="{ props }">
-                  <v-btn v-bind="props" icon="mdi-account-details-outline" variant="text" size="small" density="compact"
-                    color="primary" class="ml-2" @click.stop="$emit('showFamily', item.Family)"></v-btn>
-                </template>
-                <span>View Family Details</span>
-              </v-tooltip>
+            <div class="family-line">
+              <span><strong>Parent:</strong> {{ item.Family?.NamePrimary || 'Unknown' }}</span>
+              <div class="family-controls">
+                <span>Family ID {{ item.Family?.id }}</span>
+                <v-tooltip text="Copy Family ID" location="top">
+                  <template #activator="{ props }">
+                    <v-btn v-bind="props" icon="mdi-content-copy" variant="text" size="small" density="comfortable"
+                      aria-label="Copy Family ID" @click.stop="copyToClipboard(String(item.Family?.id))" />
+                  </template>
+                </v-tooltip>
+                <v-tooltip text="View Family Details" location="top">
+                  <template #activator="{ props }">
+                    <v-btn v-bind="props" icon="mdi-account-details-outline" variant="text" size="small"
+                      density="comfortable" color="primary" aria-label="View Family Details"
+                      @click.stop="$emit('showFamily', item.Family)" />
+                  </template>
+                </v-tooltip>
+              </div>
+            </div>
+            <div class="contact-line secondary-text">
+              <span><strong>Phone:</strong> {{ PhoneFormated(item.Family?.Phone) }}</span>
+              <span v-if="item.Family?.Email"><strong>Email:</strong> {{ item.Family.Email }}</span>
             </div>
           </div>
-        </v-container>
+
+          <div class="participant-studies">
+            <div v-for="(appt, idx) in item.Appointments" :key="idx" class="study-details">
+              <div class="study-name">
+                <template v-if="item.Appointments.length > 1">{{ idx + 1 }}. </template>{{ appt.Study?.StudyName || 'Study name unavailable' }}
+              </div>
+              <div class="lab-name">{{ studyLabName(appt.Study) }}</div>
+              <div v-if="appt.PrimaryExperimenter?.[0]" class="study-contact secondary-text">
+                <div v-if="appt.PrimaryExperimenter[0].Name"><strong>E1:</strong> {{ appt.PrimaryExperimenter[0].Name }}</div>
+                <div v-if="appt.PrimaryExperimenter[0].Email" class="study-contact-line">
+                  <a :href="'mailto:' + appt.PrimaryExperimenter[0].Email" @click.stop>{{ appt.PrimaryExperimenter[0].Email }}</a>
+                  <v-tooltip text="Copy E1 email" location="top">
+                    <template #activator="{ props }">
+                      <v-btn v-bind="props" icon="mdi-content-copy" variant="text" size="x-small" density="comfortable"
+                        aria-label="Copy E1 email" @click.stop="copyToClipboard(appt.PrimaryExperimenter[0].Email)" />
+                    </template>
+                  </v-tooltip>
+                </div>
+                <div v-if="appt.PrimaryExperimenter[0].Phone" class="study-contact-line">
+                  <span>{{ PhoneFormated(appt.PrimaryExperimenter[0].Phone) }}</span>
+                  <v-tooltip text="Copy E1 phone number" location="top">
+                    <template #activator="{ props }">
+                      <v-btn v-bind="props" icon="mdi-content-copy" variant="text" size="x-small" density="comfortable"
+                        aria-label="Copy E1 phone number"
+                        @click.stop="copyToClipboard(PhoneFormated(appt.PrimaryExperimenter[0].Phone))" />
+                    </template>
+                  </v-tooltip>
+                </div>
+              </div>
+              <div v-else class="secondary-text"><strong>E1:</strong> Not assigned</div>
+            </div>
+          </div>
+        </div>
       </template>
 
       <template #item.AppointmentTime="{ item }">
-        <DateDisplay :date="item.AppointmentTime" format="long" :status="item.Status" style="font-weight: 500;" />
-        <v-chip size="x-small" variant="outlined" color="primary" class="mt-1 font-weight-bold">
-          Lab: {{ item.Appointments?.[0]?.Study?.Lab?.PI || 'Unknown' }}
-        </v-chip>
+        <div class="study-time">
+          <DateDisplay :date="item.AppointmentTime" format="long" :status="item.Status" compact />
+        </div>
       </template>
 
       <template #item.Status="{ item }">
-        <v-chip :color="getColor(item.Status, item.Completed)" variant="outlined" class="font-weight-bold"
-          size="default">
+        <v-chip :color="getColor(item.Status, item.Completed)" variant="tonal" class="font-weight-bold" size="small">
           {{ item.Status === "Confirmed" && item.Completed ? "Completed" : item.Status }}
         </v-chip>
         <div v-if="isDeferred(item)">
@@ -82,10 +101,11 @@
       </template>
 
       <template #item.actions="{ item }">
-        <div class="d-flex flex-wrap align-center justify-center ga-2">
+        <div class="row-actions">
           <v-tooltip location="top">
             <template v-slot:activator="{ props }">
-              <v-btn v-bind="props" variant="outlined" icon="mdi-autorenew" size="default" color="primary"
+              <v-btn v-bind="props" variant="tonal" icon="mdi-calendar-edit-outline" size="small" rounded="lg" color="primary"
+                aria-label="Update appointment"
                 @click.stop="showDialog(item, 'schedule')"
                 :disabled="!allowUpdateCompleted && item.Status === 'Confirmed' && (item.Completed === true || item.Completed === 1)"></v-btn>
             </template>
@@ -94,14 +114,15 @@
 
           <v-tooltip location="top">
             <template v-slot:activator="{ props }">
-              <v-btn v-bind="props" variant="outlined" icon="mdi-email" size="default" color="secondary"
+              <v-btn v-bind="props" variant="text" icon="mdi-email-outline" size="small" rounded="lg" color="primary"
+                aria-label="Email family"
                 @click.stop="showDialog(item, 'email')"
                 :disabled="!allowUpdateCompleted && item.Status === 'Confirmed' && (item.Completed === true || item.Completed === 1)"></v-btn>
             </template>
             <span>Email the family regarding the current appointment</span>
           </v-tooltip>
 
-          <v-btn v-if="isOpenSchedule(item)" variant="outlined" size="small"
+          <v-btn v-if="isOpenSchedule(item)" class="follow-up-action" variant="text" size="small"
             prepend-icon="mdi-calendar-clock" :color="isDeferred(item) ? 'warning' : 'primary'"
             @click.stop="openDeferDialog(item)">
             {{ isDeferred(item) ? "Manage follow-up" : "Defer follow-up" }}
@@ -109,11 +130,16 @@
         </div>
       </template>
 
+      <template #item.data-table-expand="{ internalItem, isExpanded, props }">
+        <v-btn v-bind="props" :aria-expanded="isExpanded(internalItem)"
+          :aria-label="isExpanded(internalItem) ? 'Hide appointment details' : 'Show appointment details'" />
+      </template>
+
       <template #expanded-row="{ columns, item }">
         <tr>
-          <td :colspan="columns.length" class="bg-grey-lighten-4 pa-4">
+          <td :colspan="columns.length" class="schedule-details">
             <v-row>
-              <v-col cols="12" md="7">
+              <v-col cols="12" :md="item.Note ? 7 : 12">
                 <div v-for="(appt, idx) in item.Appointments" :key="idx" class="mb-3">
                   <div class="text-subtitle-2 font-weight-bold text-primary">
                     Appt {{ idx + 1 }}: {{ appt.Study?.StudyName || 'Unknown' }} ({{ appt.Study?.StudyType || 'Unknown'
@@ -134,8 +160,8 @@
                 </div>
               </v-col>
 
-              <v-col cols="12" md="5" v-if="item.Note" style="border-left: 2px solid #E2E8F0;">
-                <div class="text-caption font-weight-bold text-uppercase text-muted mb-1">Schedule Note</div>
+              <v-col cols="12" md="5" v-if="item.Note" class="schedule-note">
+                <div class="text-caption font-weight-bold secondary-text mb-1">Schedule Note</div>
                 <div class="text-body-2" style="white-space: pre-wrap;">{{ item.Note }}</div>
               </v-col>
             </v-row>
@@ -158,7 +184,6 @@
 import scheduleDialog from '@/components/scheduleDialog.vue';
 import DateDisplay from '@/components/DateDisplay.vue';
 import DeferredFollowUpDialog from '@/components/DeferredFollowUpDialog.vue';
-import { childAge, childStudyAge } from '@/assets/JS/displayFunctions.js';
 import { mapState } from 'pinia';
 import { useMainStore } from '@/stores/mainStore';
 import moment from 'moment-timezone';
@@ -181,23 +206,45 @@ export default {
       Appointments: [{ FK_Family: 1, Study: { EmailTemplate: "", Lab: { PI: "" } }, Family: { NamePrimary: "" }, Child: { Name: "" } }],
     },
     headers: [
-      { title: "Study Time", align: "center", key: "AppointmentTime", width: "18%" },
-      { title: "Participant Info", align: "start", key: "participantInfo", width: "42%" },
-      { title: "Status", align: "center", key: "Status", width: "14%" },
-      { title: "Actions", align: "center", key: "actions", sortable: false, width: "18%" },
+      { title: "Study time", key: "AppointmentTime", width: "9.5rem" },
+      { title: "Participant and study", key: "participantInfo" },
+      { title: "Status", key: "Status", width: "9rem", cellProps: { class: "schedule-cell-centered" } },
+      { title: "Actions", key: "actions", sortable: false, width: "10rem", cellProps: { class: "schedule-cell-centered" } },
+      { key: "data-table-expand", width: "2.75rem" },
     ],
     // Availability deferral
     deferDialog: false,
     deferTarget: null,
   }),
   computed: {
-    ...mapState(useMainStore, ['labSettings', 'timeZone']),
+    ...mapState(useMainStore, ['labSettings', 'timeZone', 'lab', 'labName']),
     allowUpdateCompleted() {
       return this.labSettings?.allowUpdateCompleted === true;
     },
   },
   methods: {
-    childAge, childStudyAge,
+    formatChildAge(child, appointmentTime) {
+      if (!child?.DoB) return 'Age unavailable';
+
+      const birthDate = moment.utc(child.DoB, 'YYYY-MM-DD', true);
+      const referenceDate = moment(appointmentTime || undefined).tz(this.timeZone || 'America/Toronto');
+      const referenceDay = moment.utc(referenceDate.format('YYYY-MM-DD'), 'YYYY-MM-DD', true);
+      if (!birthDate.isValid() || !referenceDay.isValid() || referenceDay.isBefore(birthDate)) {
+        return 'Age unavailable';
+      }
+
+      const totalMonths = referenceDay.diff(birthDate, 'months');
+      const years = Math.floor(totalMonths / 12);
+      const months = totalMonths % 12;
+      const age = years ? `${years}y ${months}m` : months ? `${months}m` : '<1m';
+      return appointmentTime ? `${age} at study` : age;
+    },
+
+    studyLabName(study) {
+      const labId = study?.Lab?.id ?? study?.FK_Lab;
+      const currentLabName = labId != null && String(labId) === String(this.lab) ? this.labName : null;
+      return study?.Lab?.LabName || currentLabName || 'Lab name unavailable';
+    },
 
     isOpenSchedule(item) {
       return ["TBD", "Rescheduling"].includes(item.Status)
@@ -297,3 +344,186 @@ export default {
   }
 };
 </script>
+
+<style scoped>
+.schedule-table {
+  --schedule-ink: #17283e;
+  --schedule-muted: #4b5e74;
+  --schedule-rule: #dce5ef;
+  --schedule-soft: #f2f6fb;
+  --schedule-hover: #edf4fd;
+  color: var(--schedule-ink);
+}
+
+.schedule-table :deep(table) {
+  min-width: 42rem;
+  table-layout: fixed;
+}
+
+.schedule-table :deep(.v-data-table__tr > td) {
+  padding-block: 0.625rem;
+  vertical-align: top;
+  border-bottom: 1px solid var(--schedule-rule);
+}
+
+.schedule-table :deep(.v-data-table__tr > td.schedule-cell-centered) {
+  vertical-align: middle;
+}
+
+.schedule-table :deep(.v-data-table__tr > td:last-child),
+.schedule-table :deep(thead th:last-child) {
+  padding-inline: 0.25rem;
+}
+
+.schedule-table :deep(tbody tr.v-data-table__tr:hover) {
+  background-color: var(--schedule-hover) !important;
+}
+
+.study-time {
+  padding-inline-start: 0.625rem;
+  border-inline-start: 2px solid var(--schedule-rule);
+}
+
+.participant {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.625rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.participant-family {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.participant-studies {
+  flex: 0 1 clamp(13rem, 40%, 22rem);
+  min-width: 0;
+}
+
+.study-contact-line {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.study-contact-line .v-btn {
+  flex-shrink: 0;
+}
+
+.study-contact a {
+  color: rgb(var(--v-theme-primary));
+}
+
+.lab-name {
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.study-line,
+.family-line,
+.contact-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.625rem;
+}
+
+.study-line + .study-line,
+.study-details + .study-details {
+  margin-top: 0.25rem;
+}
+
+.child-name {
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+
+.study-name {
+  color: rgb(var(--v-theme-primary));
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.family-line,
+.contact-line {
+  padding-inline-start: 0.75rem;
+}
+
+.family-line {
+  align-items: center;
+  margin-top: 0.25rem;
+}
+
+.family-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  color: var(--schedule-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.contact-line {
+  column-gap: 1rem;
+}
+
+.secondary-text {
+  color: var(--schedule-muted);
+  font-size: 0.8125rem;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.375rem;
+}
+
+.follow-up-action {
+  padding-inline: 0.25rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.schedule-table :deep(.v-table__wrapper > table > tbody > tr > .schedule-details) {
+  padding: 0.875rem 1.75rem;
+  background: var(--schedule-soft);
+}
+
+.schedule-note {
+  border-inline-start: 1px solid var(--schedule-rule);
+  overflow-wrap: anywhere;
+}
+
+.schedule-table :deep(button:focus-visible),
+.schedule-table :deep(a:focus-visible) {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 1px;
+}
+@media (max-width: 599px) {
+  .schedule-table :deep(table) {
+    min-width: 0;
+  }
+
+  .schedule-table :deep(.v-data-table__tr--mobile > td) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.375rem 1rem;
+  }
+
+  .schedule-table :deep(.v-data-table__td-title) {
+    display: none;
+  }
+
+  .schedule-table :deep(.v-data-table__td-value) {
+    text-align: start;
+  }
+
+  .schedule-table :deep(.v-data-table__tr--mobile > td:last-child) {
+    justify-items: end;
+    padding-inline: 1rem;
+  }
+}
+</style>
