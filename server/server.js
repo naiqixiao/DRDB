@@ -24,10 +24,16 @@ schemaReady
     server.listen(port, function () {
       console.log("Listening to port " + port);
     });
-    const { registerJobs } = require("./jobs/scheduler");
-    registerJobs().catch((error) => {
-      console.error("[Jobs] Failed to register scheduled tasks:", error);
-    });
+    const { registerJobs, runStartupCatchUp } = require("./jobs/scheduler");
+    registerJobs()
+      .then(() =>
+        // P1 self-heal: run once if the last successful sweep is stale
+        // (e.g. the server was down across the nightly 0:15 run).
+        runStartupCatchUp()
+      )
+      .catch((error) => {
+        console.error("[Jobs] Failed to register scheduled tasks:", error);
+      });
   })
   .catch((error) => {
     console.error("[Startup] Database initialization failed; backend was not started:", error);

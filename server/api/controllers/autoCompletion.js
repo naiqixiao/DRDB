@@ -454,3 +454,72 @@ exports.autoCompletion = asyncHandler(async (req, res) => {
     throw error;
   }
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// P1 — staleness guard shared by the nightly cron and a boot-time catch-up.
+//
+// A successful sweep sets AutoCompletionLastRun. Both the `past-appt-completion`
+// cron and the startup check call runIfStale(), so the sweep runs at most once
+// inside this window and self-heals after downtime (server down across the
+// nightly run, or restarted mid-day). Threshold defaults to 20h (< 24h) so a
+// normally-scheduled daily run always exceeds it, and is overridable via
+// AUTO_COMPLETION_CATCHUP_HOURS.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const CATCHUP_MAX_AGE_HOURS =
+  Number(process.env.AUTO_COMPLETION_CATCHUP_HOURS) > 0
+    ? Number(process.env.AUTO_COMPLETION_CATCHUP_HOURS)
+    : 20;
+const CATCHUP_MAX_AGE_MS = CATCHUP_MAX_AGE_HOURS * 60 * 60 * 1000;
+
+/** Returns the last successful run time, or null if never recorded. */
+async function getLastRun() {
+  const rows = await model.systemSetting.findAll({
+    where: { SettingKey: LAST_RUN_KEY },
+  });
+  const row = Array.isArray(rows) ? rows[0] : rows;
+  if (!row || !row.SettingValue) return null;
+  const t = new Date(row.SettingValue);
+  return isNaN(t.getTime()) ? null : t;
+}
+
+// In-process guard so the cron and startup paths cannot run the sweep at once.
+let catchUpRunning = false;
+
+/**
+ * Runs autoCompletion() only if the last successful sweep is missing or older
+ * than the catch-up window. The sweep itself writes the success marker, so a
+ * run started here re-arms the guard. Errors propagate to the caller (the cron
+ * runner / startup catch-up records them in the activity log).
+ */
+async function runIfStale(source = "manual") {
+  const last = await getLastRun();
+  const age = last ? Date.now() - last.getTime() : Infinity;
+
+  if (age < CATCHUP_MAX_AGE_MS) {
+    console.log(
+      `[Auto-completion] ${source}: skipped, last run ${Math.round(age / 3600000)}h ago.`
+    );
+    return { ran: false, reason: "recent", last };
+  }
+
+  if (catchUpRunning) {
+    console.log(`[Auto-completion] ${source}: skipped, a run is already in progress.`);
+    return { ran: false, reason: "in-progress" };
+  }
+
+  catchUpRunning = true;
+  try {
+    console.log(
+      `[Auto-completion] ${source}: last run ${last ? new Date(last).toISOString() : "never"} — running sweep.`
+    );
+    await exports.autoCompletion();
+    return { ran: true, last };
+  } finally {
+    catchUpRunning = false;
+  }
+}
+
+exports.getLastRun = getLastRun;
+exports.runIfStale = runIfStale;
+exports.CATCHUP_MAX_AGE_MS = CATCHUP_MAX_AGE_MS;
