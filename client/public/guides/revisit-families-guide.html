@@ -72,7 +72,7 @@
     .step h3 { font-family: var(--font-mono); font-size: 1.15rem; font-weight: 500; margin-bottom: 0.75rem; }
     .step p, .step li { color: var(--color-muted); font-size: 0.9rem; line-height: 1.6; }
     .step p + p { margin-top: 0.6rem; }
-    .step ul { padding-left: 1.1rem; margin-top: 0.5rem; }
+    .step ul, .step ol { padding-left: 1.1rem; margin-top: 0.5rem; }
     .step li { margin-bottom: 0.35rem; }
     .tip { margin-top: 0.85rem; padding: 0.65rem 0.85rem; background: var(--color-warn-bg); border-radius: 8px; color: #78350F !important; font-size: 0.84rem !important; }
 
@@ -90,6 +90,7 @@
     .ui .field small { position: absolute; top: -7px; left: 8px; background: #fff; padding: 0 4px; font-size: 9px; font-weight: 500; color: #374151; }
     .ui .field.plain { font-weight: 400; color: #111827; }
     .ui .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 6px 12px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; border: none; position: relative; }
+    .ui .btn-outline { background: #fff; color: #1E40AF; border: 1px solid currentColor; }
     .ui .btn-tonal { background: #E0E7FF; color: #1E40AF; }
     .ui .btn-flat { background: #1E40AF; color: #fff; }
     .ui .btn-text { background: transparent; color: #1E40AF; }
@@ -172,7 +173,7 @@
         <div class="context">
           <span class="tag">The caregiver said "later"</span>
           <h3>Deferred follow-ups</h3>
-          <p>Use this while the invitation is still open and the caregiver has told you <strong>when</strong> they could take part. You record the date, and DRDB reminds you when it arrives. Until then the invitation isn't closed for silence, and no other lab can book the family.</p>
+          <p>Families often tell us they would like to participate once travel, illness, or a busy stretch has passed. When a caregiver asks you to reach out later, agree on a follow-up date and record it with <strong>Defer follow-up</strong>. DRDB keeps the invitation open with your lab and reminds staff when it’s time to reach out.</p>
           <ul class="quotes">
             <li><em>"We just had our second baby. Could you call us after the new year?"</em><span>New sibling · defer to early January</span></li>
             <li><em>"Leo has an ear infection this week, and then we're away until the 20th."</em><span>Illness, then travel · defer to the 21st</span></li>
@@ -207,7 +208,7 @@
     <section class="part" id="deferred">
       <p class="eyebrow">Part 1</p>
       <h2>Deferred follow-ups: "not now, but later"</h2>
-      <p>Normally an open invitation with no update for 13 days closes on its own and counts as "No response recorded". That's wrong for a family who said yes, just not this month. A deferral records the caregiver's answer on the invitation. The invitation then stays open, waits for the date you set, and reminds you when it's time to call back.</p>
+      <p>A caregiver might say, “We’d love to take part. Could you text us after the holidays?” You can reply, “Of course. Would January 4 work for a text?” Once they agree, use <strong>Defer follow-up</strong> to save January 4 and note that they prefer a text. The invitation stays open, and DRDB reminds staff to follow up on the agreed date.</p>
     </section>
 
     <div class="diagram-container">
@@ -294,20 +295,37 @@
       <div>
         <p class="step-num">Step 1</p>
         <h3>Record the caregiver's "later"</h3>
-        <p>Open <strong>Study appointments</strong> and find the invitation, for example under <strong>Follow-ups</strong>. Open invitations (TBD or Rescheduling) have a clock button at the end of the row (<span class="num">1</span>).</p>
-        <p>In <strong>Defer follow-up</strong>, set the <strong>Follow-up date</strong>, the first day the family said you can contact them, up to a year ahead (<span class="num">2</span>). In the note, write what the caregiver told you, in their words where possible (<span class="num">3</span>). Whoever calls them back will read it first.</p>
+        <ol>
+          <li>Open <strong>Study appointments</strong>, select <strong>TBD</strong> under <strong>Status</strong>, and click <strong>Search</strong>. Add the study name or family ID if you need to narrow the results. Choose <strong>Rescheduling</strong> if the family is arranging a new time for an existing visit.</li>
+          <li>On the open invitation, click <strong>Defer follow-up</strong> in the <strong>Actions</strong> column (<span class="num">1</span>). The <strong>Follow-ups</strong> shortcut can also surface open invitations with this action.</li>
+          <li>Enter the agreed <strong>Follow-up date</strong>, up to a year ahead (<span class="num">2</span>). Add any useful details, such as the caregiver’s preferred contact method or time of day (<span class="num">3</span>), then click <strong>Save</strong>.</li>
+        </ol>
         <p class="tip">For age-window timing, use the day the infant enters the study's age group, not the day you'd like to test them. That leaves time to schedule a visit inside the window.</p>
       </div>
       <div class="shot ui" style="padding: 30px 22px 22px;">
-        <span class="shot-label">Study appointments · Follow-ups</span>
+        <span class="shot-label">Study appointments · Status = TBD</span>
         <div class="card" style="overflow: hidden;">
           <table>
-            <tr class="grid-head"><th style="width: 46%;">Participant info</th><th>Study time</th><th style="text-align: center;">Status</th><th style="text-align: center;">Actions</th></tr>
+            <tr class="grid-head"><th>Study time</th><th>Participant info</th><th style="text-align: center;">Status</th><th style="text-align: center;">Actions</th></tr>
             <tr class="row">
-              <td><div><b>1.</b> <span class="name">Nora Ahmadi</span> <span class="sub">(10 weeks, F)</span> → <b style="color: #1E40AF;">Baby Faces</b></div><div class="sub" style="margin-top: 4px;">Parent: Leila Ahmadi · (905) 555-0142</div></td>
               <td class="sub">Not scheduled</td>
+              <td><div><b>1.</b> <span class="name">Nora Ahmadi</span> <span class="sub">(10 weeks, F)</span> → <b style="color: #1E40AF;">Baby Faces</b></div><div class="sub" style="margin-top: 4px;">Parent: Leila Ahmadi · (905) 555-0142</div></td>
               <td><div class="status-cell"><span class="chip chip-tbd">TBD</span></div></td>
-              <td style="text-align: center; white-space: nowrap;"><span class="icon-btn" style="color: #1E40AF;">↻</span> <span class="icon-btn" style="color: #3B82F6;">✉</span> <span class="icon-btn ring" style="color: #1E40AF;">◷</span><span class="callout inline">1</span></td>
+              <td>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px;">
+                  <span class="icon-btn" style="color: #1E40AF;">↻</span>
+                  <span class="icon-btn" style="color: #3B82F6;">✉</span>
+                  <span style="display: inline-flex; align-items: center; white-space: nowrap;">
+                    <span class="btn btn-outline btn-small ring">
+                      <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M3 7h13M6 2v4m7-4v4M9 16H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4"/>
+                        <circle cx="14" cy="14" r="4.5"/><path d="M14 11.5V14l1.7 1"/>
+                      </svg>
+                      Defer follow-up
+                    </span><span class="callout inline">1</span>
+                  </span>
+                </div>
+              </td>
             </tr>
           </table>
         </div>
@@ -334,7 +352,7 @@
           <li><strong>The family stays with your lab</strong>, so another lab can't book them in the meantime.</li>
           <li><strong>It drops out of the Follow-ups list</strong> until the date, so nobody calls too early. It comes back on the date.</li>
         </ul>
-        <p>To change your mind, click the clock button again: <strong>Manage deferred follow-up</strong> lets you change the date or remove the deferral.</p>
+        <p>Use <strong>Manage follow-up</strong> in the appointment row to change the date or remove the deferral.</p>
       </div>
       <div class="shot ui">
         <span class="shot-label">Status cell</span>
