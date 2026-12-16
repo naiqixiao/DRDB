@@ -16,6 +16,7 @@ services:
       - ./MySQL/migrate_age_groups.sql:/docker-entrypoint-initdb.d/02-age-groups.sql:ro
       - ./docker/db-init/03-current-tables.sql:/docker-entrypoint-initdb.d/03-current-tables.sql:ro
       - ./MySQL/databasePatch1.03.sql:/docker-entrypoint-initdb.d/04-personnel-history.sql:ro
+      - ./MySQL/migrate_schedule_deferred.sql:/docker-entrypoint-initdb.d/05-deferred-follow-ups.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mariadb-admin ping -h localhost -u$$MARIADB_USER -p$$MARIADB_PASSWORD --silent"]
       interval: 10s
@@ -26,6 +27,8 @@ services:
   backend:
     build:
       context: ./server
+      args:
+        DRDB_REVISION: ${DRDB_REVISION:-unknown}
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -79,6 +82,8 @@ services:
   frontend:
     build:
       context: ./client
+      args:
+        DRDB_REVISION: ${DRDB_REVISION:-unknown}
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-8080}:80"

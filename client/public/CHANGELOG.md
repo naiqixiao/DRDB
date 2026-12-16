@@ -9,6 +9,12 @@
 * Admins, PIs, and Lab managers can require approval before re-engagement in **Settings → Family re-engagement**. Approval needs a reason and an end date, and is only possible while the child is still eligible.
 * The server enforces these rules when schedules and appointments are created or changed.
 
+#### Deferred Follow-ups
+* Use **Defer follow-up** in the Schedule table to record when a family asked to be contacted again. The invitation stays open and the family stays assigned to the lab until the deferral is resolved.
+* The **Deferred follow-ups** tab in **Revisit families** shows the selected study's queue, with the earliest follow-ups first. Staff can book a visit, change the date, remove the deferral, or mark a follow-up attempted.
+* Starting on the follow-up date, staff receive a daily digest for due follow-ups. Recording an attempt stops those reminders and restarts the usual inactivity clock.
+* The **Guide** button opens the illustrated HTML guide in a floating window at the section for the active tab. If the browser blocks the popup, the full guide opens in a dialog over the current workflow.
+
 #### Schedule Closure Tracking
 * Schedules now record how and when they were closed (automatically after no update, or by staff) and their status before closure. Existing schedules are unchanged.
 * Nightly auto-completion closes stale schedules in a single transaction and logs how many it closed.
@@ -25,7 +31,7 @@
 * GIF login logos have rounded corners, a thin outline, and a soft shadow.
 
 #### Upgrading
-* Back up the database first. On startup the server adds the new `Schedule` closure columns and creates the `ReengagementException` table. If it cannot, apply `MySQL/migrate_schedule_closure.sql`, `MySQL/migrate_reengagement_exception.sql` and `MySQL/migrate_direct_reengagement.sql`.
+* Back up the database first. On startup the server adds the `Schedule` closure and deferred follow-up columns and creates the `ReengagementException` table. If startup reports a schema error, apply the SQL file named in that error. The deferred follow-up migration is `MySQL/migrate_schedule_deferred.sql`, which also runs when Docker initializes a fresh database volume.
 
 ### Release v3.2.4
 
