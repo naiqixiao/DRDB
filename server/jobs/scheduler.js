@@ -139,7 +139,9 @@ const SCHEDULED_JOBS = [
     name: "Past Appt Completion",
     description: "Marks old appointments as completed or rejected when needed.",
     cron: "15 0 * * *",
-    task: () => autoCompletionController.autoCompletion(),
+    // Guarded by staleness (shared with the startup catch-up) so the sweep
+    // self-heals after downtime and never overlaps itself.
+    task: () => autoCompletionController.runIfStale("cron"),
   },
   {
     id: "reset-rtu-counters",
@@ -511,9 +513,24 @@ async function registerJobs() {
   console.log("[Jobs] All scheduled tasks registered.");
 }
 
+/**
+ * P1 boot-time self-heal. Runs the auto-completion sweep once if the last
+ * successful run is stale (e.g. the server was down across the nightly
+ * 0:15 run). Shares the runIfStale guard with the cron, so a recent run is a
+ * no-op. runJobTask never throws; a failure is recorded in the activity log.
+ * Called from server.js after registerJobs(), not from registerJobs() itself,
+ * so reloading jobs (e.g. resumeJobsAfterMigration) does not re-trigger it.
+ */
+async function runStartupCatchUp() {
+  await runJobTask("Past Appt Completion", " (startup catch-up)", () =>
+    autoCompletionController.runIfStale("startup")
+  );
+}
+
 module.exports = {
   WEEKLY_ACTIVITY_CRON,
   registerJobs,
+  runStartupCatchUp,
   runJobTask,
   listScheduledJobs,
   updateScheduledJob,
