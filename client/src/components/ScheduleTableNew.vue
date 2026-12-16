@@ -82,7 +82,7 @@
       </template>
 
       <template #item.actions="{ item }">
-        <div class="d-flex align-center justify-center">
+        <div class="d-flex flex-wrap align-center justify-center ga-2">
           <v-tooltip location="top">
             <template v-slot:activator="{ props }">
               <v-btn v-bind="props" variant="outlined" icon="mdi-autorenew" size="default" color="primary"
@@ -91,8 +91,6 @@
             </template>
             <span>Update the current appointment</span>
           </v-tooltip>
-
-          <v-divider vertical class="mx-3" style="height: 28px; align-self: center;"></v-divider>
 
           <v-tooltip location="top">
             <template v-slot:activator="{ props }">
@@ -103,16 +101,11 @@
             <span>Email the family regarding the current appointment</span>
           </v-tooltip>
 
-          <template v-if="isOpenSchedule(item)">
-            <v-divider vertical class="mx-3" style="height: 28px; align-self: center;"></v-divider>
-            <v-tooltip location="top">
-              <template v-slot:activator="{ props }">
-                <v-btn v-bind="props" variant="outlined" icon="mdi-clock-arrow-autoupdate-outline" size="default"
-                  :color="isDeferred(item) ? 'warning' : 'primary'" @click.stop="openDeferDialog(item)"></v-btn>
-              </template>
-              <span>{{ isDeferred(item) ? "Manage deferred follow-up" : "Defer follow-up" }}</span>
-            </v-tooltip>
-          </template>
+          <v-btn v-if="isOpenSchedule(item)" variant="outlined" size="small"
+            prepend-icon="mdi-calendar-clock" :color="isDeferred(item) ? 'warning' : 'primary'"
+            @click.stop="openDeferDialog(item)">
+            {{ isDeferred(item) ? "Manage follow-up" : "Defer follow-up" }}
+          </v-btn>
         </div>
       </template>
 
