@@ -143,7 +143,7 @@
         border="start"
         class="mx-4 mb-3"
       >
-        This search returned {{ familySearchTotal }} families. Refine the search filters
+        This search returned {{ $countLabel(familySearchTotal, 'family', 'families') }}. Refine the search filters
         if you need a narrower result set.
       </v-alert>
     </v-card>
@@ -249,8 +249,7 @@
                     prepend-icon="mdi-human-male-child"
                     v-if="currentFamily.Children && currentFamily.Children.length > 0"
                   >
-                    {{ currentFamily.Children.length }}
-                    {{ currentFamily.Children.length === 1 ? "Child" : "Children" }}
+                    {{ $countLabel(currentFamily.Children.length, "Child", "Children") }}
                   </v-chip>
                 </div>
               </v-col>
@@ -366,7 +365,7 @@
                 <span class="text-body-2">
                   <strong
                     >{{ duplicateChildren.length }} possible duplicate
-                    {{ duplicateChildren.length === 1 ? "child" : "children" }}</strong
+                    {{ $plural(duplicateChildren.length, "child", "children") }}</strong
                   >
                   detected in this family.
                 </span>
@@ -1145,7 +1144,7 @@
               <v-expansion-panel-title class="font-weight-bold text-primary">
                 {{ group.matchReason }}
                 <v-chip size="x-small" color="error" class="ml-3"
-                  >{{ group.families.length }} Records Found</v-chip
+                  >{{ $countLabel(group.families.length, "Record") }} Found</v-chip
                 >
               </v-expansion-panel-title>
 
@@ -1193,8 +1192,7 @@
                             variant="tonal"
                             prepend-icon="mdi-human-child"
                           >
-                            {{ fam.Children?.length || 0 }}
-                            {{ fam.Children?.length === 1 ? "Child" : "Children" }}
+                            {{ $countLabel(fam.Children?.length || 0, "Child", "Children") }}
                             <span
                               v-if="fam.Children && fam.Children.length > 0"
                               class="ml-1"
@@ -1213,8 +1211,7 @@
                             variant="tonal"
                             prepend-icon="mdi-flask-outline"
                           >
-                            {{ fam.Schedules?.length || 0 }}
-                            {{ fam.Schedules?.length === 1 ? "Study" : "Studies" }}
+                            {{ $countLabel(fam.Schedules?.length || 0, "Study", "Studies") }}
                           </v-chip>
                         </div>
                       </div>
@@ -1701,7 +1698,7 @@ export default {
       const childNote = mergeChildren
         ? "Children from all records will be combined."
         : "Children will stay in their own records.";
-      const confirmMsg = `Merge ${secondaryIds.length} record(s) into Master Record ${primaryLabel}?\n\n${childNote}\n\nThis cannot be undone.`;
+      const confirmMsg = `Merge ${this.$countLabel(secondaryIds.length, "record")} into Master Record ${primaryLabel}?\n\n${childNote}\n\nThis cannot be undone.`;
 
       if (
         await this.$refs.confirmD.open("Confirm Merge", confirmMsg, { color: "warning" })

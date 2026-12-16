@@ -189,10 +189,10 @@
             </p>
 
             <div v-if="summaryResult.stats" class="ai-summary-stats text-caption text-muted">
-              {{ summaryResult.stats.completedSessionCount }} completed session(s) ·
-              {{ summaryResult.stats.recentNoShowCount }} recent no-show(s) ·
-              {{ summaryResult.stats.recentCancellationCount }} recent cancellation(s) ·
-              {{ summaryResult.stats.contactAttemptCount }} contact attempt(s)
+              {{ $countLabel(summaryResult.stats.completedSessionCount, 'completed session') }} ·
+              {{ $countLabel(summaryResult.stats.recentNoShowCount, 'recent no-show') }} ·
+              {{ $countLabel(summaryResult.stats.recentCancellationCount, 'recent cancellation') }} ·
+              {{ $countLabel(summaryResult.stats.contactAttemptCount, 'contact attempt') }}
               <span v-if="summaryResult.stats.studyTypes && summaryResult.stats.studyTypes.length">
                 · Study types: {{ summaryResult.stats.studyTypes.join(', ') }}
               </span>

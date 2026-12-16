@@ -1,3 +1,4 @@
+const { OPEN_STATUSES } = require("../utils/deferredFollowUp");
 /**
  * Reminder Service
  *
@@ -58,13 +59,18 @@ function getExperimenterHasAppointmentsLiteral(labId) {
 
 const REMINDER_BATCH_SIZE = 200;
 
-async function fetchSchedulesInBatches({ where, include, order = [["id", "ASC"]] }) {
+async function fetchSchedulesInBatches({
+  where,
+  include,
+  order = [["id", "ASC"]],
+  attributes = ["id", "AppointmentTime", "Status", "updatedAt"],
+}) {
   const schedules = [];
   let offset = 0;
 
   while (true) {
     const batch = await model.schedule.findAll({
-      attributes: ["id", "AppointmentTime", "Status", "updatedAt"],
+      attributes,
       where,
       include,
       order,
@@ -220,6 +226,7 @@ async function getRejectionReminderData(labId) {
   const queryString = {
     Status: { [Op.in]: ["TBD", "Rescheduling", "No Show", "Cancelled"] },
     Completed: false,
+    DeferredUntil: null,
     updatedAt: {
       [Op.between]: [
         moment()
@@ -562,9 +569,79 @@ async function getExperimenterReminderData(labId) {
   });
 }
 
+async function getAvailabilityResumeData(labId, today, dayStart) {
+  const labExists = getLabExistsLiteral(labId);
+  if (!labExists) throw new Error("A lab is required for availability reminders.");
+
+  const schedules = await fetchSchedulesInBatches({
+    where: {
+      Status: { [Op.in]: OPEN_STATUSES },
+      Completed: false,
+      DeferredUntil: { [Op.lte]: today },
+      AvailabilityPromptedAt: { [Op.or]: [null, { [Op.lt]: dayStart }] },
+      [Op.and]: [
+        labExists,
+        literal(`NOT EXISTS (SELECT 1 FROM Appointment a INNER JOIN Study s ON s.id = a.FK_Study
+          WHERE a.FK_Schedule = Schedule.id AND (s.FK_Lab IS NULL OR s.FK_Lab <> ${labId}))`),
+      ],
+    },
+    attributes: ["id", "Status", "DeferredUntil", "DeferredNote", "ScheduledBy"],
+    include: [
+      {
+        model: model.appointment,
+        separate: true,
+        attributes: ["id", "FK_Study"],
+        include: [{
+          model: model.study,
+          attributes: ["StudyName"],
+          where: { FK_Lab: labId },
+        }],
+      },
+      {
+        model: model.family,
+        attributes: ["NamePrimary"],
+        where: {
+          TrainingSet: false,
+          NoMoreContact: false,
+          [Op.or]: [{ NextContactDate: null }, { NextContactDate: { [Op.lte]: today } }],
+        },
+      },
+      {
+        // Optional: a deferral whose researcher left the lab (or has no email)
+        // goes to the lab account instead, since active deferrals never auto-close.
+        model: model.personnel,
+        required: false,
+        attributes: ["id", "Name", "Email"],
+        where: { FK_Lab: labId, Retired: false, Active: true, Email: { [Op.ne]: "" } },
+      },
+    ],
+  });
+
+  const byResearcher = new Map();
+  for (const schedule of schedules) {
+    const researcher = schedule.Personnel || null;
+    const key = researcher ? researcher.id : null;
+    const studyNames = [...new Set(schedule.Appointments.map((appointment) => appointment.Study.StudyName))];
+    if (!studyNames.length) continue;
+    if (!byResearcher.has(key)) {
+      byResearcher.set(key, { researcher, schedules: [] });
+    }
+    byResearcher.get(key).schedules.push({
+      id: schedule.id,
+      Name: schedule.Family.NamePrimary,
+      StudyName: studyNames.join(", "),
+      DeferredUntil: schedule.DeferredUntil,
+      DeferredNote: schedule.DeferredNote,
+      ScheduledBy: schedule.ScheduledBy,
+    });
+  }
+  return [...byResearcher.values()];
+}
+
 module.exports = {
   getCompletionReminderData,
   getRejectionReminderData,
+  getAvailabilityResumeData,
   getFamilyReminderSchedules,
   getExperimenterReminderData,
 };

@@ -299,7 +299,7 @@ function canRevisitSchedules(schedules) {
   return schedules.every((schedule) => Number(schedule?.Completed) === 1 && schedule.Status !== "Confirmed");
 }
 
-const SCHEDULE_FIELDS = ["id", "Status", "Completed", "AppointmentTime", "createdAt", "updatedAt", "ClosedBy", "ClosedAt", "StatusBeforeClosure"];
+const SCHEDULE_FIELDS = ["id", "Status", "Completed", "AppointmentTime", "createdAt", "updatedAt", "ClosedBy", "ClosedAt", "StatusBeforeClosure", "DeferredUntil", "DeferredNote", "FollowUpAttemptedAt"];
 
 /**
  * Children who had an earlier appointment for the study, whose schedules for it

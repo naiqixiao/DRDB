@@ -1,6 +1,8 @@
-const { Op } = require("sequelize");
+const { OPEN_STATUSES, withoutDeferredFollowUp } = require("../utils/deferredFollowUp");
+const { Op, literal } = require("sequelize");
 const moment = require("moment");
 const log = require("../controllers/log");
+const { getRequester, appointmentTransaction } = require("../services/reengagementService");
 const scheduleService = require("../services/scheduleService");
 const momentTz = require("moment-timezone");
 const { getEffectiveTimezone, getGeneralTimezone } = require("../services/timezoneService");
@@ -29,9 +31,10 @@ async function canUpdateCompletedConfirmedSchedules(labId) {
 }
 
 // Closure fields are set only by the server (scheduleService, autoCompletion).
+// Deferral fields are set only by POST /api/schedule/defer.
 function withoutClosureFields(body) {
   const { ClosedBy, ClosedAt, StatusBeforeClosure, ...changes } = body;
-  return changes;
+  return scheduleService.applyDeferralFields(changes);
 }
 
 function isCompletedConfirmed(schedule) {
@@ -109,6 +112,180 @@ exports.update = asyncHandler(async (req, res) => {
   
   await log.createLog("Appointment Updated", req.body.User, `updated a study appointment (${schedule.id})`);
   res.status(200).send(schedule);
+});
+
+// ─── Deferred follow-ups ─────────────────────────────────────────────────
+const DEFERRAL_MAX_DAYS = 365;
+const DEFERRAL_MAX_NOTE_LENGTH = 2000;
+
+exports.defer = asyncHandler(async (req, res) => {
+  const scheduleId = Number(req.body?.id);
+  if (!Number.isInteger(scheduleId) || scheduleId <= 0) {
+    return res.status(400).json({ message: "A valid schedule id is required." });
+  }
+
+  const requester = await getRequester(req.userData?.id);
+  if (!requester) return res.status(403).json({ message: "An active lab member is required." });
+
+  const attempted = req.body.Attempted === true;
+  const rawUntil = req.body.DeferredUntil;
+  if (attempted && rawUntil !== null) {
+    return res.status(400).json({ message: "Marking an attempt requires clearing the follow-up date." });
+  }
+  const clearing = rawUntil === null || rawUntil === "";
+
+  let DeferredUntil = null;
+  if (!clearing) {
+    if (typeof rawUntil !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(rawUntil.trim())) {
+      return res.status(400).json({ message: "DeferredUntil must be a YYYY-MM-DD date, or empty to clear." });
+    }
+    const day = moment(rawUntil.trim(), "YYYY-MM-DD", true);
+    if (!day.isValid()) {
+      return res.status(400).json({ message: "DeferredUntil is not a real date." });
+    }
+    const today = momentTz.tz(await getEffectiveTimezone(requester.FK_Lab)).format("YYYY-MM-DD");
+    if (day.format("YYYY-MM-DD") < today) {
+      return res.status(400).json({ message: "DeferredUntil cannot be in the past." });
+    }
+    if (day.format("YYYY-MM-DD") > moment.utc(today).add(DEFERRAL_MAX_DAYS, "days").format("YYYY-MM-DD")) {
+      return res.status(400).json({ message: `DeferredUntil must be within ${DEFERRAL_MAX_DAYS} days.` });
+    }
+    DeferredUntil = day.format("YYYY-MM-DD");
+  }
+
+  const rawNote = req.body.DeferredNote;
+  const DeferredNote =
+    DeferredUntil === null
+      ? null
+      : typeof rawNote === "string" && rawNote.trim()
+        ? rawNote.trim().slice(0, DEFERRAL_MAX_NOTE_LENGTH)
+        : null;
+
+  const result = await appointmentTransaction(async (transaction) => {
+    const existing = await model.schedule.findByPk(scheduleId, { lock: true, transaction });
+    if (!existing) return 404;
+
+    const appointments = await model.appointment.findAll({
+      where: { FK_Schedule: scheduleId },
+      attributes: ["id"],
+      include: [{ model: model.study, attributes: ["FK_Lab"], required: true }],
+      transaction,
+    });
+    if (!appointments.length || appointments.some(
+      (appointment) => Number(appointment.Study.FK_Lab) !== Number(requester.FK_Lab)
+    )) return 404;
+    if (Number(existing.Completed) === 1 || !OPEN_STATUSES.includes(existing.Status)) return 409;
+
+    const expectedDate = req.body.ExpectedDeferredUntil;
+    const expectedNote = req.body.ExpectedDeferredNote;
+    if ((attempted && !existing.DeferredUntil) ||
+        (expectedDate !== undefined && existing.DeferredUntil !== expectedDate) ||
+        (expectedNote !== undefined && existing.DeferredNote !== expectedNote)) return 409;
+
+    if (DeferredUntil) {
+      const family = await model.family.findByPk(existing.FK_Family, { lock: true, transaction });
+      if (!family || (family.AssignedLab != null && Number(family.AssignedLab) !== Number(requester.FK_Lab))) return 409;
+      await family.update({ AssignedLab: requester.FK_Lab }, { transaction });
+    }
+
+    const changes = { DeferredUntil, DeferredNote };
+    if (attempted) {
+      changes.FollowUpAttemptedAt = new Date();
+      changes.FollowUpAttemptedBy = requester.id;
+    }
+    if (existing.DeferredUntil !== DeferredUntil) changes.AvailabilityPromptedAt = null;
+    await existing.update(changes, { transaction });
+    return 200;
+  });
+  if (result === 404) return res.status(404).json({ message: "Schedule not found in your lab." });
+  if (result === 409) {
+    return res.status(409).json({ message: "The schedule or family assignment has changed. Reload it and try again." });
+  }
+
+  try {
+    const lab = await model.lab.findByPk(requester.FK_Lab, { attributes: ["LabName"] });
+    const labName = (lab?.LabName || "").replace(/[\\/]/g, "_");
+    await log.createLog(
+      attempted ? "Deferred follow-up attempted" : "Schedule Deferral",
+      { Name: requester.Name, Email: requester.Email, LabName: labName },
+      attempted ? `marked follow-up attempted for schedule (${scheduleId}).`
+        : DeferredUntil ? `deferred follow-up for schedule (${scheduleId}) until ${DeferredUntil}.`
+          : `removed the follow-up deferral from schedule (${scheduleId}).`
+    );
+  } catch (error) {
+    console.error("Could not write the deferred follow-up activity log:", error.message);
+  }
+
+  res.status(200).send({ id: scheduleId, DeferredUntil, DeferredNote });
+});
+
+exports.deferredFollowUps = asyncHandler(async (req, res) => {
+  const requester = await getRequester(req.userData?.id);
+  if (!requester) return res.status(403).json({ message: "An active lab member is required." });
+
+  const studyId = Number(req.query.study);
+  const labId = Number(requester.FK_Lab);
+  if (!Number.isSafeInteger(studyId) || studyId <= 0) {
+    return res.status(400).json({ message: "A valid study id is required." });
+  }
+  const study = await model.study.findOne({ where: { id: studyId, FK_Lab: labId }, attributes: ["id"] });
+  if (!study) return res.status(404).json({ message: "Study not found in your lab." });
+
+  const { limit, offset } = parsePagination(req.query);
+  const today = momentTz.tz(await getEffectiveTimezone(labId)).format("YYYY-MM-DD");
+  const where = {
+    Status: { [Op.in]: OPEN_STATUSES },
+    Completed: false,
+    DeferredUntil: { [Op.ne]: null },
+    [Op.and]: [
+      literal(`EXISTS (SELECT 1 FROM Appointment a WHERE a.FK_Schedule = Schedule.id AND a.FK_Study = ${studyId})`),
+      literal(`NOT EXISTS (SELECT 1 FROM Appointment a INNER JOIN Study s ON s.id = a.FK_Study
+        WHERE a.FK_Schedule = Schedule.id AND (s.FK_Lab IS NULL OR s.FK_Lab <> ${labId}))`),
+    ],
+  };
+  const familyWhere = { TrainingSet: req.query.trainingMode === "true" };
+  const { rows, count } = await model.schedule.findAndCountAll({
+    attributes: ["id", "DeferredUntil", "DeferredNote"],
+    where,
+    include: [
+      {
+        model: model.family,
+        attributes: ["id", "NamePrimary", "Email", "Phone", "NoMoreContact", "NextContactDate"],
+        where: familyWhere,
+      },
+      {
+        model: model.personnel,
+        required: false,
+        attributes: ["id", "Name"],
+        where: { FK_Lab: labId, Retired: false, Active: true },
+      },
+    ],
+    order: [["DeferredUntil", "ASC"], ["id", "ASC"]],
+    limit,
+    offset,
+  });
+
+  // Whole-queue summary for the tab title and the "due" badge on Revisit families.
+  // Due = follow-up date reached and the family may be contacted today.
+  const queue = await model.schedule.findAll({
+    attributes: ["FK_Family", "DeferredUntil"],
+    where,
+    include: [{
+      model: model.family,
+      attributes: ["NoMoreContact", "NextContactDate"],
+      where: familyWhere,
+    }],
+    raw: true,
+    nest: true,
+  });
+  const summary = {
+    families: new Set(queue.map((row) => row.FK_Family)).size,
+    due: queue.filter((row) => row.DeferredUntil <= today && !Number(row.Family?.NoMoreContact) &&
+      (!row.Family?.NextContactDate || row.Family.NextContactDate <= today)).length,
+  };
+
+  res.set("Cache-Control", "no-store");
+  return res.json({ schedules: rows, today, pagination: { total: count }, summary });
 });
 
 // ─── SEARCH ─────────────────────────────────────────────────────────────
@@ -207,10 +384,14 @@ exports.week = asyncHandler(async (req, res) => {
 
 exports.searchFollowUps = asyncHandler(async (req, res) => {
   const pagination = parsePagination(req.query);
+  const today = momentTz.tz(await getEffectiveTimezone(req.query.lab)).format("YYYY-MM-DD");
   const queryString = {
-    "$Family.NextContactDate$": { [Op.or]: [{ [Op.lte]: moment().startOf("day").toDate() }, { [Op.eq]: null }] },
+    "$Family.NextContactDate$": { [Op.or]: [{ [Op.lte]: today }, { [Op.eq]: null }] },
     "$Family.NoMoreContact$": 0,
     Status: { [Op.in]: ["TBD", "Rescheduling", "No Show"] },
+    // Families deferred as "unavailable until a future date" must not be contacted
+    // before that date; they re-appear in the list on it.
+    DeferredUntil: { [Op.or]: [{ [Op.eq]: null }, { [Op.lte]: today }] },
     "$Family.TrainingSet$": req.query.trainingMode === "true",
   };
   // OnlineStudyOnly is intentionally not filtered here: these families already have a
@@ -219,7 +400,7 @@ exports.searchFollowUps = asyncHandler(async (req, res) => {
   // Families that "No Showed" have AssignedLab cleared by updateSchedule,
   // so using AssignedLab here would exclude all the families that need follow-up.
   if (req.query.lab) queryString["$Appointments.Study.FK_Lab$"] = req.query.lab;
-  const result = await scheduleService.searchSchedulesWithPagination(queryString, pagination);
+  const result = await scheduleService.searchFollowUpsWithPagination(queryString, pagination);
   res.status(200).send(result);
 });
 
@@ -390,7 +571,7 @@ exports.tyEmail = asyncHandler(async (req, res) => {
 
 exports.complete = asyncHandler(async (req, res) => {
   await model.schedule.update(withoutClosureFields(req.body), { where: { id: req.body.id } });
-  await model.family.update({ AssignedLab: null }, { where: { id: req.body.FK_Family } });
+  await model.family.update({ AssignedLab: null }, { where: withoutDeferredFollowUp({ id: req.body.FK_Family }) });
   
   await log.createLog("Appointment Complete", req.body.User, `marked the study appointment (${req.body.id}) as completed`);
   res.status(200).send(await model.schedule.findOne({ where: { id: req.body.id } }));

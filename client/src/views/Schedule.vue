@@ -66,14 +66,23 @@
               class="schedule-controls__filter"
               @update:model-value="onContactFilterChange"
             ></v-switch>
-            <v-btn
-              variant="tonal"
-              color="primary"
-              size="small"
-              prepend-icon="mdi-account-reactivate"
-              :disabled="!selectedStudy.id || selectedStudy.Completed || isSearchingEligibleParticipants"
-              @click="revisitDialog = true"
-            >Revisit families</v-btn>
+            <v-badge
+              :model-value="!!deferredSummary?.due && !selectedStudy.Completed"
+              dot
+              color="error"
+              offset-x="4"
+              offset-y="4"
+              :title="deferredSummary?.due ? `${$countLabel(deferredSummary.due, 'deferred follow-up')} due` : undefined"
+            >
+              <v-btn
+                variant="tonal"
+                color="primary"
+                size="small"
+                prepend-icon="mdi-account-reactivate"
+                :disabled="!selectedStudy.id || selectedStudy.Completed || isSearchingEligibleParticipants"
+                @click="revisitDialog = true"
+              >Revisit families</v-btn>
+            </v-badge>
             <Page :page="page" :NofPages="Children ? Children.length : 0" @nextPage="nextPage" @previousPage="previousPage"></Page>
           </div>
 
@@ -96,7 +105,7 @@
         </div>
 
         <!-- <v-alert v-if="showEligibleChildRefineHint" type="warning" variant="tonal" density="compact" border="start" class="mb-2" style="align-items: center;">
-          This search returned {{ eligibleChildSearchTotal }} eligible children. Refine the study filters if you need a narrower result set.
+          This search returned {{ eligibleChildSearchTotal }} eligible {{ $plural(eligibleChildSearchTotal, 'child', 'children') }}. Refine the study filters if you need a narrower result set.
         </v-alert> -->
 
         <v-spacer></v-spacer>
@@ -131,7 +140,7 @@
                       Family ID: {{ currentFamily.id || '—' }}
                       <v-btn v-if="currentFamily.id" icon="mdi-content-copy" variant="text" size="x-small"
                         density="compact" @click="copyToClipboard(String(currentFamily.id))"></v-btn>
-                      <span v-if="familyChildrenCount > 0" class="ml-1">· {{ familyChildrenCount }} {{ familyChildrenCount === 1 ? 'Child' : 'Children' }}</span>
+                      <span v-if="familyChildrenCount > 0" class="ml-1">· {{ $countLabel(familyChildrenCount, 'Child', 'Children') }}</span>
                     </div>
                   </div>
                 </div>
@@ -661,7 +670,8 @@
       </v-card>
     </v-dialog>
 
-    <RevisitFamiliesDialog v-model="revisitDialog" :study="selectedStudy" @recruit="recruitReengagedChild" />
+    <RevisitFamiliesDialog v-model="revisitDialog" :study="selectedStudy" :deferred-summary="deferredSummary"
+      @deferred-summary="deferredSummary = $event" @recruit="recruitReengagedChild" />
 
     <!-- Schedule Dialog Component -->
     <scheduleDialog 
@@ -728,6 +738,8 @@ export default {
       dialogUnifiedEdit: false,
       dialogAddChild: false,
       revisitDialog: false,
+      deferredSummary: null,
+      deferredSummaryVersion: 0,
       reengagementFollowUp: false,
       dialogSchedule: false,
       deleteFamilyDialog: false,
@@ -951,6 +963,25 @@ export default {
   },
 
   methods: {
+    // Deferred follow-up queue size and due count for the selected study:
+    // drives the red dot on "Revisit families" and the tab title.
+    async loadDeferredSummary() {
+      const version = ++this.deferredSummaryVersion;
+      const studyId = this.selectedStudy?.id;
+      if (!studyId) {
+        this.deferredSummary = null;
+        return;
+      }
+      try {
+        const { data } = await scheduleService.deferredFollowUps({
+          study: studyId, trainingMode: this.store.trainingMode, limit: 1, offset: 0,
+        });
+        if (version === this.deferredSummaryVersion) this.deferredSummary = data.summary || null;
+      } catch (error) {
+        if (version === this.deferredSummaryVersion) this.deferredSummary = null;
+      }
+    },
+
     confirmDeleteTimelineSchedule(schedule) {
       this.scheduleToDelete = schedule;
       this.deleteDialog = true;
@@ -1497,7 +1528,7 @@ export default {
         let months = moment().diff(DoB, "months", true);
         months = (months - years * 12).toFixed(1);
         const Y = years > 0 ? years + (years > 1 ? " years " : " year ") : "";
-        const M = months > 0 ? months + (months == 1 ? " month " : " months ") : "";
+        const M = months > 0 ? months + (months <= 1 ? " month " : " months ") : "";
         return Y + M;
       }
       return "Not born yet.";
@@ -1657,7 +1688,10 @@ export default {
   watch: {
     dialogUnifiedEdit(val) { val || this.closeUnifiedEdit(); },
     dialogSchedule(val) { val || this.closeDialog(); },
+    "selectedStudy.id"() { this.loadDeferredSummary(); },
+    revisitDialog(open) { if (!open) this.loadDeferredSummary(); },
     training() {
+      this.loadDeferredSummary();
       this.revisitDialog = false;
       this.currentChild = Object.assign({}, this.defaultItem);
       this.editedIndex = -1;

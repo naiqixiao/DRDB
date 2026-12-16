@@ -1,3 +1,4 @@
+const { OPEN_STATUSES, withoutDeferredFollowUp } = require("../utils/deferredFollowUp");
 const model = require("../models/DRDB");
 const { Op } = require("sequelize");
 const asyncHandler = require("express-async-handler");
@@ -482,21 +483,30 @@ exports.releaseFamilyNew = asyncHandler(async (req, res) => {
   queryString.Completed = 1;
 
   // 2. The families have been contacted within the past 2 weeks, yet the appointment is tentative. These appointments are regarded as onGoing.
+  // Keep the family assigned while an open deferral is awaiting follow-up.
   var queryString2 = {};
 
   // queryString2.Status = ["TBD", "Rescheduling", "Rescheduled", "No Show", ];
   queryString2.Completed = 0;
-  queryString2.updatedAt = {
-    [Op.between]: [
-      moment()
-        .subtract(2, "w")
-        .startOf("day")
-        .toDate(),
-      moment()
-        .startOf("day")
-        .toDate(),
-    ],
-  };
+  queryString2[Op.or] = [
+    {
+      updatedAt: {
+        [Op.between]: [
+          moment()
+            .subtract(2, "w")
+            .startOf("day")
+            .toDate(),
+          moment()
+            .startOf("day")
+            .toDate(),
+        ],
+      },
+    },
+    {
+      Status: { [Op.in]: OPEN_STATUSES },
+      DeferredUntil: { [Op.ne]: null },
+    },
+  ];
 
   try {
     const schedules = await model.schedule.findAll({
@@ -546,7 +556,7 @@ exports.releaseFamilyNew = asyncHandler(async (req, res) => {
       queryString.id = { [Op.in]: IDs };
 
       await model.family.update(updateFamilyInfo, {
-        where: queryString,
+        where: withoutDeferredFollowUp(queryString),
       });
 
       // Log
@@ -771,7 +781,7 @@ exports.releaseFamily = asyncHandler(async (req, res) => {
       const updateFamilyInfo = { AssignedLab: null };
 
       await model.family.update(updateFamilyInfo, {
-        where: { id: IDs },
+        where: withoutDeferredFollowUp({ id: IDs }),
       });
 
       // Log

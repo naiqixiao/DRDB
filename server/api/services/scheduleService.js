@@ -1,3 +1,4 @@
+const { OPEN_STATUSES, withoutDeferredFollowUp } = require("../utils/deferredFollowUp");
 const model = require("../models/DRDB");
 const { Op } = require("sequelize");
 const Sequelize = require("sequelize");
@@ -150,6 +151,36 @@ async function searchSchedulesWithPagination(queryString, options = {}) {
 
 exports.searchSchedulesWithPagination = searchSchedulesWithPagination;
 
+async function searchFollowUpsWithPagination(where, options) {
+  const { limit, offset } = normalizePagination(options);
+  const page = await model.schedule.findAll({
+    attributes: ["id", "DeferredUntil"],
+    where,
+    include: buildScheduleCountInclude(),
+    group: ["Schedule.id", "Schedule.DeferredUntil"],
+    order: [
+      [Sequelize.literal("`Schedule`.`DeferredUntil` IS NULL"), "ASC"],
+      ["DeferredUntil", "ASC"],
+      ["id", "ASC"],
+    ],
+    subQuery: false,
+    raw: true,
+    limit,
+    offset,
+  });
+  const ids = page.map(({ id }) => id);
+  const rows = ids.length ? await model.schedule.findAll({
+    where: { ...where, id: { [Op.in]: ids } },
+    include: buildScheduleSearchInclude(),
+  }) : [];
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const schedules = ids.map((id) => byId.get(id)).filter(Boolean);
+  const total = await countSchedules(where);
+  return { schedules, pagination: { limit, offset, total, hasMore: offset + ids.length < total } };
+}
+
+exports.searchFollowUpsWithPagination = searchFollowUpsWithPagination;
+
 /**
  * Sets the closure fields (ClosedBy, ClosedAt, StatusBeforeClosure) from the
  * schedule's status; values sent by the client are ignored.
@@ -174,6 +205,30 @@ function applyClosureFields(scheduleInfo, { creating, previousStatus }) {
 }
 
 exports.applyClosureFields = applyClosureFields;
+
+/**
+ * Only the dedicated deferral and reminder paths set these fields. Clear them
+ * when an invitation leaves the open follow-up workflow.
+ */
+
+function applyDeferralFields(scheduleInfo, { creating = false } = {}) {
+  delete scheduleInfo.DeferredUntil;
+  delete scheduleInfo.DeferredNote;
+
+  delete scheduleInfo.AvailabilityPromptedAt;
+  delete scheduleInfo.FollowUpAttemptedAt;
+  delete scheduleInfo.FollowUpAttemptedBy;
+
+  if (!creating && (Number(scheduleInfo.Completed) === 1 ||
+      (scheduleInfo.Status && !OPEN_STATUSES.includes(scheduleInfo.Status)))) {
+    scheduleInfo.DeferredUntil = null;
+    scheduleInfo.DeferredNote = null;
+    scheduleInfo.AvailabilityPromptedAt = null;
+  }
+  return scheduleInfo;
+}
+
+exports.applyDeferralFields = applyDeferralFields;
 
 /**
  * Splits a new schedule's appointments into ones that already exist for the
@@ -229,6 +284,7 @@ exports.createSchedule = async (newScheduleInfo, oAuth2Client, labId, timeZone, 
     ? normalizeAppointmentTime(newScheduleInfo.AppointmentTime, timeZone)
     : null;
   applyClosureFields(newScheduleInfo, { creating: true });
+  applyDeferralFields(newScheduleInfo, { creating: true });
 
   return reengagement.appointmentTransaction(async (transaction) => {
     for (const app of newScheduleInfo.Appointments) app.FK_Family = newScheduleInfo.FK_Family;
@@ -286,7 +342,11 @@ exports.createSchedule = async (newScheduleInfo, oAuth2Client, labId, timeZone, 
     // 4. Update Family's Assigned Lab
     if (newScheduleInfo.FK_Family) {
       const assignedLab = newScheduleInfo.Status === "Rejected" ? null : labId;
-      await model.family.update({ AssignedLab: assignedLab }, { where: { id: newScheduleInfo.FK_Family }, transaction });
+      const where = { id: newScheduleInfo.FK_Family };
+      await model.family.update({ AssignedLab: assignedLab }, {
+        // Only clearing the lab must respect an open deferral; assigning it never conflicts.
+        where: assignedLab === null ? withoutDeferredFollowUp(where) : where, transaction,
+      });
     }
 
     // Return the created schedule with appointment IDs (frontend already has full data)
@@ -311,6 +371,7 @@ exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZo
     });
     if (!parent) throw Object.assign(new Error("Schedule not found."), { status: 404 });
     applyClosureFields(updatedScheduleInfo, { creating: false, previousStatus: parent.Status });
+    applyDeferralFields(updatedScheduleInfo);
     // Appointments added in this update, or existing ones moved to another child
     // or study, are new attempts and may need a re-engagement exception.
     for (const app of updatedScheduleInfo.Appointments) {
@@ -370,7 +431,9 @@ exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZo
       case "TBD":
         updatedScheduleInfo.Completed = false;
         if (updatedScheduleInfo.FK_Family) {
-          await model.family.update({ AssignedLab: labId }, { where: { id: updatedScheduleInfo.FK_Family }, transaction });
+          await model.family.update({ AssignedLab: labId }, {
+            where: { id: updatedScheduleInfo.FK_Family }, transaction,
+          });
         }
         break;
 
@@ -378,13 +441,17 @@ exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZo
       case "Rejected":
       case "No Show":
         updatedScheduleInfo.Completed = true;
-        // Free up the family so they can be recruited by other labs
-        await model.family.update({ AssignedLab: null }, { where: { id: updatedScheduleInfo.FK_Family }, transaction });
         break;
     }
 
     // 4. Update the Schedule Record itself
     await model.schedule.update(updatedScheduleInfo, { where: { id: updatedScheduleInfo.id }, transaction });
+    if (["Cancelled", "Rejected", "No Show"].includes(updatedScheduleInfo.Status)) {
+      await model.family.update({ AssignedLab: null }, {
+        where: withoutDeferredFollowUp({ id: updatedScheduleInfo.FK_Family }),
+        transaction,
+      });
+    }
   });
 
   // 5. Return the fully populated updated Schedule

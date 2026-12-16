@@ -1,3 +1,7 @@
+const { countLabel } = require("../utils/plural");
+const { OPEN_STATUSES } = require("../utils/deferredFollowUp");
+const momentTz = require("moment-timezone");
+const { Op } = require("sequelize");
 /**
  * Reminder Controller
  *
@@ -16,11 +20,13 @@ const {
   buildManualReminderBody,
   buildCompletionReminderBody,
   buildRejectionReminderBody,
+  buildAvailabilityResumeBody,
   buildExperimenterReminderBody,
 } = require("../utils/reminderTemplates");
 const {
   getCompletionReminderData,
   getRejectionReminderData,
+  getAvailabilityResumeData,
   getFamilyReminderSchedules,
   getExperimenterReminderData,
 } = require("../services/reminderService");
@@ -148,6 +154,104 @@ exports.autoRejectionReminder = asyncHandler(async (req, res) => {
     return handleReminderError("Auto-rejection reminder error:", error, res);
   }
 });
+
+// Daily staff digest for open follow-ups whose contact date has arrived.
+exports.availabilityResumeReminder = async ({ labId }) => {
+  const lab = await model.lab.findByPk(labId, { attributes: ["id", "LabName", "Email"] });
+  if (!lab) throw new Error("Lab not found.");
+  const localNow = momentTz.tz(await getEffectiveTimezone(labId));
+  const today = localNow.format("YYYY-MM-DD");
+  const dayStart = localNow.startOf("day").toDate();
+  const reminders = await getAvailabilityResumeData(labId, today, dayStart);
+  if (!reminders.length) return;
+
+  const oAuth2Client = getLabOAuth2Client(labId);
+  const errors = [];
+  for (const { researcher, schedules } of reminders) {
+    try {
+      const sent = await model.sequelize.transaction(async (transaction) => {
+        // Serialize deliveries for this researcher even when overlapping runs see different schedules.
+        // Unowned deferrals (researcher left the lab or has no email) go to the lab account.
+        const recipient = researcher
+          ? await model.personnel.findOne({
+            where: { id: researcher.id, FK_Lab: labId, Active: true, Retired: false },
+            attributes: ["id", "Name", "Email"],
+            lock: true,
+            transaction,
+          })
+          : await model.lab.findByPk(labId, { attributes: ["id", "LabName", "Email"], lock: true, transaction })
+            .then((row) => row && { id: null, Name: row.LabName, Email: row.Email });
+        if (!recipient?.Email) return 0;
+        const settingKey = `DeferredFollowUpDigest_${labId}_${researcher ? recipient.id : "lab"}`;
+        const delivery = await model.systemSetting.findOne({
+          where: { SettingKey: settingKey }, lock: true, transaction,
+        });
+        if (delivery?.SettingValue === today) return 0;
+
+        const pending = await model.schedule.findAll({
+          attributes: ["id", "DeferredUntil", "DeferredNote", "ScheduledBy"],
+          where: {
+            id: { [Op.in]: schedules.map(({ id }) => id) },
+            Status: { [Op.in]: OPEN_STATUSES },
+            Completed: false,
+            ...(researcher ? { ScheduledBy: researcher.id } : {}),
+            DeferredUntil: { [Op.lte]: today },
+            AvailabilityPromptedAt: { [Op.or]: [null, { [Op.lt]: dayStart }] },
+          },
+          include: [{
+            model: model.family,
+            attributes: [],
+            where: {
+              TrainingSet: false,
+              NoMoreContact: false,
+              [Op.or]: [{ NextContactDate: null }, { NextContactDate: { [Op.lte]: today } }],
+            },
+          }],
+          order: [["id", "ASC"]],
+          lock: true,
+          transaction,
+        });
+        const byId = new Map(pending.map((schedule) => [schedule.id, schedule]));
+        const current = schedules.filter((schedule) => {
+          const row = byId.get(schedule.id);
+          return row && row.DeferredUntil === schedule.DeferredUntil && row.DeferredNote === schedule.DeferredNote &&
+            (researcher || row.ScheduledBy === schedule.ScheduledBy);
+        });
+        if (!current.length) return 0;
+
+        await sendLabEmail(oAuth2Client, {
+          from: `${lab.LabName}<${lab.Email}>`,
+          to: `${recipient.Name}<${recipient.Email}>`,
+          subject: "Deferred follow-ups due",
+          htmlBody: buildAvailabilityResumeBody(recipient.Name, current),
+          lab,
+          layout: { wide: true, category: "Staff reminder" },
+        });
+        await model.schedule.update(
+          { AvailabilityPromptedAt: new Date() },
+          { where: { id: current.map(({ id }) => id) }, silent: true, transaction }
+        );
+        if (delivery) {
+          await delivery.update({ SettingValue: today }, { transaction });
+        } else {
+          await model.systemSetting.create({ SettingKey: settingKey, SettingValue: today }, { transaction });
+        }
+        return current.length;
+      });
+
+      if (sent) {
+        await log.createLog(
+          "Deferred follow-up digest sent",
+          { LabName: lab.LabName },
+          `Deferred follow-up digest sent to ${researcher ? researcher.Name : "the lab account"} for ${countLabel(sent, "schedule")}.`
+        );
+      }
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length) throw new AggregateError(errors, `${countLabel(errors.length, "availability digest")} failed for lab ${labId}.`);
+};
 
 // ─── Family reminder ───────────────────────────────────────────────
 // Sends to parents the day before a confirmed study appointment.

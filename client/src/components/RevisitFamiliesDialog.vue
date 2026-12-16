@@ -11,7 +11,19 @@
         <v-btn icon="mdi-close" variant="text" density="comfortable" @click="$emit('update:modelValue', false)"></v-btn>
       </v-card-title>
 
+      <v-tabs v-model="tab">
+        <v-tab value="revisit">Revisit candidates</v-tab>
+        <v-tab value="deferred">
+          Deferred follow-ups{{ deferredSummary ? ` (${$countLabel(deferredSummary.families, "family", "families")})` : "" }}
+          <v-badge v-if="deferredSummary?.due" dot inline color="error" class="ml-1"></v-badge>
+        </v-tab>
+      </v-tabs>
+      <!-- One scroll area for both tabs (the dialog height change is animated app-wide). -->
       <v-card-text class="pt-4">
+        <div v-if="modelValue && tab === 'deferred' && study?.id">
+          <DeferredFollowUps :study-id="study.id" @summary="$emit('deferred-summary', $event)" />
+        </div>
+        <div v-show="tab === 'revisit'">
         <div class="d-flex align-center flex-wrap mb-3" style="gap: 12px;">
           <v-select
             v-model="outcome"
@@ -64,7 +76,7 @@
               <template #activator="{ props }">
                 <v-chip v-bind="props" color="warning" size="small" variant="tonal" prepend-icon="mdi-alert-outline"
                   :disabled="loading" @click="openReview(item)">
-                  {{ item.blockers.length === 1 ? item.blockers[0] : `${item.blockers.length} blockers` }}
+                  {{ item.blockers.length === 1 ? item.blockers[0] : $countLabel(item.blockers.length, "blocker") }}
                 </v-chip>
               </template>
               <div v-for="blocker in item.blockers" :key="blocker">{{ blocker }}</div>
@@ -77,6 +89,7 @@
               :disabled="loading" @click="openReview(item)">Approval required</v-chip>
           </template>
         </v-data-table-server>
+        </div>
       </v-card-text>
     </v-card>
 
@@ -95,15 +108,18 @@
 <script>
 import moment from "moment-timezone";
 import reengagementService from "@/services/reengagement";
+import DeferredFollowUps from "@/components/DeferredFollowUps.vue";
 import ReengagementReviewDialog from "@/components/ReengagementReviewDialog.vue";
 import { useMainStore } from "@/stores/mainStore";
 
 export default {
   name: "RevisitFamiliesDialog",
-  components: { ReengagementReviewDialog },
+  components: { ReengagementReviewDialog, DeferredFollowUps },
   props: {
     modelValue: Boolean,
     study: Object,
+    // { families, due } for the selected study's deferred follow-up queue (owned by the Schedule page).
+    deferredSummary: Object,
   },
   emits: ["update:modelValue", "recruit"],
   setup() {
@@ -111,10 +127,12 @@ export default {
   },
   data() {
     return {
+      tab: "revisit",
       outcome: "",
       requestVersion: 0,
       outcomeOptions: [
         { title: "No response recorded", value: "no-response" },
+        { title: "Deferred — lapsed", value: "deferred" },
         { title: "Declined", value: "declined" },
         { title: "Other outcomes", value: "other" },
         { title: "Unknown (historical)", value: "unknown" },
@@ -142,6 +160,8 @@ export default {
   watch: {
     modelValue(open) {
       if (open) {
+        // Due follow-ups are what the red dot on the button points at: show them first.
+        this.tab = this.deferredSummary?.due ? "deferred" : "revisit";
         this.page = 1;
         this.load();
       } else {
@@ -225,10 +245,10 @@ export default {
     ageLabel(child) {
       if (!child.DoB) return "No date of birth";
       const months = moment().diff(moment(child.DoB), "days") / 30.5;
-      return `${months.toFixed(1)} months`;
+      return this.$countLabel(months.toFixed(1), "month");
     },
     outcomeColor(outcome) {
-      return { "no-response": "primary", declined: "error", unknown: "grey" }[outcome] || "secondary";
+      return { "no-response": "primary", deferred: "warning", declined: "error", unknown: "grey" }[outcome] || "secondary";
     },
   },
 };

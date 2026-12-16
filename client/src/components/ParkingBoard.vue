@@ -68,7 +68,7 @@
                 variant="tonal"
                 prepend-icon="mdi-car"
               >
-                {{ slot.parkingCount }} / {{ spots }} spots
+                {{ slot.parkingCount }} / {{ $countLabel(spots, 'spot') }}
                 <v-tooltip activator="parent" location="top">
                   Families arriving at this time across all labs (excluding labs with their own parking)
                 </v-tooltip>

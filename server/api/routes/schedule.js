@@ -267,6 +267,59 @@ router.post("/complete", checkAuth, oAuth2, ScheduleController.complete);
 
 /**
  * @swagger
+ * /api/schedule/defer:
+ *   post:
+ *     summary: Defer follow-up, remove a deferral, or record a follow-up attempt
+ *     description: Active deferrals are exempt from inactivity auto-close until resolved.
+ *     tags: [Schedule]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [id, DeferredUntil]
+ *             properties:
+ *               id: { type: integer }
+ *               DeferredUntil: { type: string, format: date, nullable: true }
+ *               DeferredNote: { type: string, nullable: true }
+ *               Attempted: { type: boolean }
+ *               ExpectedDeferredUntil: { type: string, format: date, nullable: true }
+ *               ExpectedDeferredNote: { type: string, nullable: true }
+ *     responses:
+ *       200:
+ *         description: Deferral saved
+ *       403:
+ *         description: Active lab membership required
+ *       404:
+ *         description: Schedule not found in the requesting lab
+ *       409:
+ *         description: Schedule is no longer open for deferral
+ */
+router.post("/defer", checkAuth, ScheduleController.defer);
+/**
+ * @swagger
+ * /api/schedule/deferred-follow-ups:
+ *   get:
+ *     summary: List open deferred follow-ups for a study in the requesting lab
+ *     tags: [Schedule]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: study
+ *         in: query
+ *         required: true
+ *         schema: { type: integer }
+ *     responses:
+ *       200:
+ *         description: Deferred follow-ups ordered by date
+ */
+router.get("/deferred-follow-ups", checkAuth, ScheduleController.deferredFollowUps);
+
+/**
+ * @swagger
  * /api/schedule:
  *   delete:
  *     summary: Delete a schedule and its calendar events
