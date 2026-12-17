@@ -85,6 +85,7 @@ app.use("/api/reengagement", reengagementRoutes);
 
 app.use("/api/cal", calRoutes);
 app.use("/api/gmail", gmailRoutes);
+app.use("/api/family-email-replies", require("./api/routes/familyEmailReplies"));
 
 app.use("/api/extAPIs", extAPIRoutes);
 

@@ -5,6 +5,11 @@ const oAuth2 = require("../middleware/oAuth");
 
 const ScheduleController = require("../controllers/schedule");
 const AutoCompletionController = require("../controllers/autoCompletion");
+const GoogleFormsOfferPrototype = require("../controllers/googleFormsOfferPrototype");
+
+router.post("/:id/google-form-offer", checkAuth, GoogleFormsOfferPrototype.authorize,
+  oAuth2.withFailureStatus(424), GoogleFormsOfferPrototype.create);
+
 
 /**
  * @swagger

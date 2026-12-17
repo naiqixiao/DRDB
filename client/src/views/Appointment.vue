@@ -9,6 +9,7 @@
 
     <AlertBanner :showAdminEmail="true" />
     <ConfirmDlg ref="confirmD" />
+    <FamilyEmailReplies @open-appointment="openScheduleDialog" />
 
     <!-- SECTION 1: Upcoming Appointments (Collapsible) -->
     <v-card class="ds-card mb-6" variant="flat">
@@ -281,6 +282,7 @@
 </template>
 
 <script>
+import FamilyEmailReplies from "@/components/FamilyEmailReplies.vue";
 import ScheduleTable from "@/components/ScheduleTableNew.vue";
 import UpcomingAppointments from "@/components/UpcomingAppointments.vue";
 import AlertBanner from "@/components/AlertBanner.vue";
@@ -299,6 +301,7 @@ export default {
     AlertBanner,
     FamilyDetailsDialog,
     scheduleDialog,
+    FamilyEmailReplies,
     ConfirmDlg,
   },
   setup() {

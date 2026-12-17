@@ -279,14 +279,26 @@ exports.reminderEmail = asyncHandler(async (req, res) => {
 
           const emailContent = buildFamilyReminderBody(schedule, timeZone);
 
-          await sendLabEmail(oAuth2Client, {
-            to: emailContent.to,
-            from: emailContent.from,
-            subject: emailContent.subject,
-            htmlBody: emailContent.body,
-            lab: schedule.Appointments[0].Study.Lab,
-            labelNames: labels,
-          });
+          try {
+            await sendLabEmail(oAuth2Client, {
+              to: emailContent.to,
+              from: emailContent.from,
+              subject: emailContent.subject,
+              htmlBody: emailContent.body,
+              lab: schedule.Appointments[0].Study.Lab,
+              labelNames: labels,
+              tracking: {
+                appointmentIds: schedule.Appointments.map(appointment => appointment.id),
+                reminderTime: schedule.AppointmentTime,
+              },
+            });
+          } catch (error) {
+            if (["REMINDER_PENDING_VERIFICATION", "EMAIL_ACCEPTANCE_UNCERTAIN"].includes(error.code)) {
+              console.warn("Family reminder awaiting verification for schedule", schedule.id);
+              continue;
+            }
+            throw error;
+          }
 
           // Bookkeeping write: silent so sending a reminder does not bump
           // updatedAt and reset the auto-completion inactivity window

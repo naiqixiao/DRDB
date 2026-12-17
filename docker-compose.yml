@@ -34,6 +34,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       JWT_KEY: ${JWT_KEY:?Set JWT_KEY in .env}
+      FAMILY_EMAIL_TRACKING_LABS: ${FAMILY_EMAIL_TRACKING_LABS:-}
       DB_HOST: database
       DB_NAME: DRDB
       DB_DIALECT: mariadb

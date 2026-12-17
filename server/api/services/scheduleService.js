@@ -29,7 +29,14 @@ function normalizePagination(options = {}) {
   return { limit, offset };
 }
 
-function buildScheduleSearchInclude() {
+function buildScheduleSearchInclude(labId) {
+  const history = {
+    model: model.appointment, separate: true, attributes: ["FK_Study", "FK_Schedule"],
+    include: [
+      { model: model.schedule, attributes: ["Status", "Completed"] },
+      ...(labId ? [{ model: model.study, required: true, attributes: [], where: { FK_Lab: labId } }] : []),
+    ],
+  };
   return [
     {
       model: model.appointment,
@@ -39,7 +46,7 @@ function buildScheduleSearchInclude() {
           model: model.child,
           attributes: ["id", "Name", "DoB", "Age", "Sex", "FK_Family", "IdWithinFamily"],
           include: [
-            { model: model.appointment, separate: true, attributes: ["FK_Study", "FK_Schedule"], include: [{ model: model.schedule, attributes: ["Status", "Completed"] }] },
+            { ...history },
             { model: model.family, attributes: ["AutismHistory"] },
           ],
         },
@@ -70,7 +77,7 @@ function buildScheduleSearchInclude() {
           model: model.child,
           separate: true,
           include: [
-            { model: model.appointment, separate: true, attributes: ["FK_Study", "FK_Schedule"], include: [{ model: model.schedule, attributes: ["Status", "Completed"] }] },
+            { ...history },
             { model: model.family, attributes: ["AutismHistory"] },
           ],
         },
@@ -78,9 +85,20 @@ function buildScheduleSearchInclude() {
     },
     {
       model: model.personnel,
+      attributes: ["id", "Name", "Initial", "Email"],
     },
   ];
 }
+
+exports.findScheduleForLab = async (id, labId) => {
+  const schedule = await model.schedule.findOne({
+    where: { id },
+    include: buildScheduleSearchInclude(labId),
+  });
+  if (!schedule?.Family || schedule.Family.TrainingSet || !schedule.Appointments?.length ||
+      schedule.Appointments.some(row => Number(row.Study?.FK_Lab) !== labId)) return null;
+  return schedule;
+};
 
 function buildScheduleCountInclude() {
   return [

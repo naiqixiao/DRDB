@@ -261,6 +261,41 @@ FRONTEND_URL=https://yourdomain.com
 URL=https://yourdomain.com
 ```
 
+### Family reply tracking pilot
+
+Set `FAMILY_EMAIL_TRACKING_LABS` to the numeric ID of a pilot lab (or a
+comma-separated list of IDs) in the backend environment and restart the
+backend. The default is empty. Record the date you add a lab: tracking starts
+then. DRDB creates the tracking tables and columns at startup; if that fails,
+apply `MySQL/migrate_family_email_tracking.sql`. Every five minutes DRDB checks
+each enabled lab's connected Gmail mailbox. Verify that the lab's Gmail
+authorization allows reading mail and that pilot staff can open the mailbox in
+Gmail.
+
+**Study appointments** lists each booking with open parent replies once, showing
+the latest reply time and status. Waiting bookings stay visible until resolved.
+Use **Family replies** to match unlinked messages, claim replies, open the
+original email and linked booking, and record the outcome. Admins, PIs, and
+lab managers can also assign a reply to a lab member. When a parent writes
+again, the reply joins the existing item; a waiting item returns to **New**,
+and a reply after a resolved item is flagged as a follow-up. For an ambiguous
+match, search for the family and choose the booking while the reply is
+assigned to you. Delivery failures and automatic replies are listed under
+their own filter. Until a delivery failure is resolved there, its booking shows
+**Email bounced** in **Study appointments**.
+
+If Gmail did not confirm an outgoing email within an hour, the queue lists it.
+Check the lab's Sent mail, then choose **Found in Sent mail** or **Not sent**.
+**Not sent** lets a pending reminder send again.
+
+The pilot covers appointment confirmations, schedule updates, and reminders
+sent after enablement. Introduction emails and replies that start a separate
+Gmail thread are handled in the mailbox. DRDB stores message identifiers,
+booking links, and queue history. Reply bodies stay in Gmail.
+
+**Applies to every lab:** sending email from DRDB (`/api/gmail/send`) now
+requires the sender to be a member of that lab. Admins can send for any lab.
+
 DRDB includes two optional, human-reviewed AI assistants — email
 personalization/polishing and a family participation summary — both opt-in
 and both requiring an explicit accept before anything changes. See
