@@ -80,4 +80,9 @@ router.post("/:offerId/booking-check", handle((req) => offers.bookingCheck({
   offerId: req.params.offerId, labId: req.offerLab, auth: googleAuth(req),
 })));
 
+// Evidence for version 2 holds: how often chosen room times were taken.
+router.get("/booking-checks/summary", handle((req) => offers.bookingCheckSummary({
+  labId: req.offerLab, days: req.query.days,
+})));
+
 module.exports = router;

@@ -69,6 +69,12 @@
           <v-alert v-if="bookingState" :type="bookingState.state === 'full' || bookingState.state === 'skipped' ? 'success' : 'warning'"
             variant="tonal" density="compact" class="mb-4">
             {{ bookingMessage }}
+            <ul v-if="bookingState.conflicts?.length" class="conflict-list">
+              <li v-for="(conflict, i) in bookingState.conflicts" :key="i">
+                <v-icon size="16" :color="conflictKinds[conflict.kind].color">{{ conflictKinds[conflict.kind].icon }}</v-icon>
+                {{ conflictText(conflict) }}
+              </li>
+            </ul>
           </v-alert>
 
           <v-alert v-if="offer.current && !offer.prefilled" type="warning" variant="tonal" density="compact" class="mb-4">
@@ -143,11 +149,17 @@
               hide-details style="max-width: 90px" :disabled="busy" @update:model-value="scheduleCheck" />
             <v-chip v-if="rowProblem(row)" size="small" color="error" variant="tonal">{{ rowProblem(row) }}</v-chip>
             <v-chip v-else-if="row.checking" size="small" variant="tonal">Checking…</v-chip>
-            <v-chip v-else-if="row.state" size="small" :color="availability[row.state].color" variant="tonal"
-              :prepend-icon="availability[row.state].icon">{{ availability[row.state].label }}</v-chip>
+            <v-chip v-else-if="row.state" size="small" :color="rowChip(row).color" variant="tonal"
+              :prepend-icon="rowChip(row).icon">{{ rowChip(row).label }}</v-chip>
             <v-spacer />
             <v-btn v-if="rows.length > 1" icon="mdi-close" variant="text" size="small" :disabled="busy"
               :aria-label="`Remove time ${index + 1}`" @click="removeRow(index)" />
+            <ul v-if="row.state && !row.checking && row.conflicts.length" class="conflict-list">
+              <li v-for="(conflict, i) in row.conflicts" :key="i">
+                <v-icon size="16" :color="conflictKinds[conflict.kind].color">{{ conflictKinds[conflict.kind].icon }}</v-icon>
+                {{ conflictText(conflict) }}
+              </li>
+            </ul>
           </div>
           <v-btn v-if="rows.length < 3" variant="text" color="primary" prepend-icon="mdi-plus" class="mt-2"
             :disabled="busy" @click="addRow">Add another time</v-btn>
@@ -189,7 +201,20 @@
     <v-dialog v-model="confirmRoom" max-width="460">
       <v-card>
         <v-card-title>Room availability changed</v-card-title>
-        <v-card-text>Some times are no longer fully available. Create the form with these times anyway?</v-card-text>
+        <v-card-text>
+          Some times are no longer fully available. Create the form with these times anyway?
+          <template v-for="row in rows" :key="row.key">
+            <div v-if="row.conflicts.length" class="mt-3">
+              <strong>{{ rowLabel(row) }}</strong>
+              <ul class="conflict-list">
+                <li v-for="(conflict, i) in row.conflicts" :key="i">
+                  <v-icon size="16" :color="conflictKinds[conflict.kind].color">{{ conflictKinds[conflict.kind].icon }}</v-icon>
+                  {{ conflictText(conflict) }}
+                </li>
+              </ul>
+            </div>
+          </template>
+        </v-card-text>
         <v-card-actions>
           <v-spacer />
           <v-btn variant="text" @click="confirmRoom = false">Review times</v-btn>
@@ -205,10 +230,11 @@
 <script>
 import moment from 'moment-timezone';
 import offers from '@/services/scheduleOffers';
+import { conflictRange } from '@/utils/conflictRange';
 import emailComponent from '@/components/emailComponent.vue';
 
 let rowKey = 0;
-const newRow = () => ({ key: ++rowKey, date: '', hour: 9, minute: '00', menu: false, state: null, checking: false });
+const newRow = () => ({ key: ++rowKey, date: '', hour: 9, minute: '00', menu: false, state: null, conflicts: [], checking: false });
 
 export default {
   components: { emailComponent },
@@ -236,6 +262,11 @@ export default {
       unavailable: { label: 'Unavailable', color: 'error', icon: 'mdi-close-circle-outline' },
       unknown: { label: 'Availability unknown', color: 'grey', icon: 'mdi-help-circle-outline' },
       skipped: { label: 'Online study', color: 'primary', icon: 'mdi-laptop' },
+    },
+    conflictKinds: {
+      appointment: { icon: 'mdi-calendar-check', color: 'error' },
+      offer: { icon: 'mdi-account-clock-outline', color: 'warning' },
+      calendar: { icon: 'mdi-calendar-blank-outline', color: 'grey-darken-1' },
     },
     checkTimer: null,
     checkSeq: 0,
@@ -345,7 +376,7 @@ export default {
     },
     scheduleCheck() {
       clearTimeout(this.checkTimer);
-      this.rows.forEach((row) => { row.state = null; });
+      this.rows.forEach((row) => { row.state = null; row.conflicts = []; });
       this.checkTimer = setTimeout(() => this.checkAvailability(), 500);
     },
     async checkAvailability() {
@@ -366,8 +397,38 @@ export default {
       }
     },
     applyAvailability(slots = []) {
-      const byInput = Object.fromEntries(slots.map((slot) => [slot.input, slot.state]));
-      this.rows.forEach((row) => { row.state = byInput[this.slotValue(row)] || row.state; });
+      const byInput = Object.fromEntries(slots.map((slot) => [slot.input, slot]));
+      this.rows.forEach((row) => {
+        const result = byInput[this.slotValue(row)];
+        if (!result) return;
+        row.state = result.state;
+        row.conflicts = result.conflicts || [];
+      });
+    },
+    rowChip(row) {
+      // The room calendar is free, but the time is already offered to another family.
+      if (row.state === 'full' && row.conflicts.some((conflict) => conflict.kind === 'offer')) {
+        return { label: 'Free, but offered to another family', color: 'warning', icon: 'mdi-account-clock-outline' };
+      }
+      return this.availability[row.state];
+    },
+    rowLabel(row) {
+      const value = this.slotValue(row);
+      return value ? moment.tz(value, 'YYYY-MM-DDTHH:mm', this.state.timeZone).format('ddd, MMM D [at] h:mm A') : '';
+    },
+    conflictText(conflict) {
+      const zone = this.state.timeZone;
+      const range = conflictRange(conflict, zone);
+      const studies = conflict.studies?.length ? conflict.studies.join(', ') : '';
+      if (conflict.kind === 'appointment') {
+        return `Booked study appointment${studies ? `: ${studies}` : ''}, ${range}`;
+      }
+      if (conflict.kind === 'offer') {
+        return conflict.status === 'chosen'
+          ? `Chosen by another family${studies ? ` (${studies})` : ''}, ${range}; not booked yet`
+          : `Offered to another family${studies ? ` (${studies})` : ''}, ${range}; reply due ${moment(conflict.expiresAt).tz(zone).format('MMM D')}`;
+      }
+      return `Other event on the room calendar, ${range}`;
     },
     startReplace() {
       this.replacing = Boolean(this.offer?.current);
@@ -520,6 +581,19 @@ export default {
 .offer-row {
   padding-block: 8px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+.conflict-list {
+  flex-basis: 100%;
+  list-style: none;
+  padding: 0;
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+}
+.conflict-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.6;
 }
 .time-colon {
   font-size: 1.2rem;
