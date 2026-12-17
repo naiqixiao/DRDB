@@ -1,20 +1,38 @@
 const { DataTypes } = require("sequelize");
+const { hasColumn, isDuplicateColumn } = require("./schemaColumns");
+
+// The mysql dialect returns table names as strings; the mariadb dialect returns
+// { tableName, schema } for every database the user can see. Names may also
+// differ in case (lower_case_table_names=1 on Linux).
+function tableNames(tables, database) {
+  const db = database && String(database).toLowerCase();
+  return new Set(tables
+    .filter((t) => !db || typeof t !== "object" || !t.schema || String(t.schema).toLowerCase() === db)
+    .map((t) => String(t?.tableName ?? t).toLowerCase()));
+}
 
 // Sync adds missing indexes but cannot add columns to existing tables.
 // Install their prerequisites before sync. Fresh installs use the models.
 module.exports = async function patchOfferSchema(qi) {
-  const tables = await qi.showAllTables();
+  const tables = tableNames(await qi.showAllTables(), qi.sequelize?.config?.database);
+  const exists = (table) => tables.has(table.toLowerCase());
   for (const [table, name, type] of [
     ["Schedule", "BookedDurationMinutes", DataTypes.INTEGER],
     ["ScheduleTimeOffer", "requestId", DataTypes.STRING(64)],
     ["ScheduleTimeOfferBookingCheck", "firstKnownState", DataTypes.STRING(16)],
     ["ScheduleTimeOfferBookingCheck", "everTaken", DataTypes.BOOLEAN],
   ]) {
-    if (!tables.includes(table)) continue;
+    if (!exists(table)) continue;
     const columns = await qi.describeTable(table);
-    if (!columns[name]) await qi.addColumn(table, name, { type, allowNull: true });
+    if (hasColumn(columns, name)) continue;
+    try {
+      await qi.addColumn(table, name, { type, allowNull: true });
+      console.log(`Patched ${table} table: added ${name}.`);
+    } catch (error) {
+      if (!isDuplicateColumn(error)) throw error;
+    }
   }
-  if (!tables.includes("ScheduleTimeOffer")) return;
+  if (!exists("ScheduleTimeOffer")) return;
   const indexes = await qi.showIndex("ScheduleTimeOffer");
   for (const index of indexes) {
     if (index.unique && index.fields.length === 1 && index.fields[0].attribute === "responseId") {
