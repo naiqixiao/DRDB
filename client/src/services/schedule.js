@@ -2,6 +2,9 @@ import api from "./api";
 import { useMainStore } from "@/stores/mainStore";
 
 export default {
+  createGoogleFormOffer(scheduleId, slots) {
+    return api().post(`schedule/${scheduleId}/google-form-offer`, { slots });
+  },
   create(schedule) {
     schedule.lab = useMainStore().lab;
     schedule.User = {

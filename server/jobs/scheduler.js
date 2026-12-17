@@ -81,6 +81,13 @@ function toHumanSchedule(cronExpression) {
 
 const SCHEDULED_JOBS = [
   {
+    id: "family-email-replies",
+    name: "Family email replies",
+    description: "Checks the enabled pilot labs for replies to tracked appointment emails.",
+    cron: "*/5 * * * *",
+    task: () => require("../api/services/familyEmailTracking").syncEnabledLabs(),
+  },
+  {
     id: 'weekly-activity-report',
     name: 'Weekly Lab Activity Report',
     description: 'Sends enabled lab activity reports.',

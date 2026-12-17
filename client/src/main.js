@@ -41,17 +41,26 @@ import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 
 import router from './router'
 
-const app = createApp(App)
+const isGoogleCallback = /^\/oauth\/callback(?:\/index\.html|\/)?$/.test(window.location.pathname)
 
-const pinia = createPinia()
-pinia.use(piniaPluginPersistedstate)
+if (isGoogleCallback) {
+    document.title = 'Connect Google Account · DRDB'
+    import('./components/GoogleOAuthCallback.vue').then(({ default: GoogleOAuthCallback }) => {
+        createApp(GoogleOAuthCallback).use(vuetify).mount('#app')
+    })
+} else {
+    const app = createApp(App)
 
-app.use(vuetify)
-app.use(router)
-app.use(pinia)
-app.use(parameters)
-// App-wide: dialogs animate their height when content changes; $countLabel(3, 'family', 'families').
-app.use(smoothDialogs)
-app.config.globalProperties.$countLabel = countLabel
-app.config.globalProperties.$plural = pluralWord
-app.mount('#app')
+    const pinia = createPinia()
+    pinia.use(piniaPluginPersistedstate)
+
+    app.use(vuetify)
+    app.use(router)
+    app.use(pinia)
+    app.use(parameters)
+    // App-wide: dialogs animate their height when content changes; $countLabel(3, 'family', 'families').
+    app.use(smoothDialogs)
+    app.config.globalProperties.$countLabel = countLabel
+    app.config.globalProperties.$plural = pluralWord
+    app.mount('#app')
+}

@@ -38,7 +38,7 @@ function addressHeader(value) {
  * Encode an email message into a base64url string for the Gmail API.
  * Supports optional cc and bcc fields.
  */
-function encodeMessage({ to, from, cc, bcc, subject, body, inlineImages = [] }) {
+function encodeMessage({ to, from, cc, bcc, subject, body, inlineImages = [], reference }) {
   const boundary = "drdb-" + crypto.randomBytes(16).toString("hex");
   const relatedBoundary = "related-" + crypto.randomBytes(16).toString("hex");
   const parts = [
@@ -47,6 +47,7 @@ function encodeMessage({ to, from, cc, bcc, subject, body, inlineImages = [] }) 
     `To: ${addressHeader(to)}\r\n`,
     `From: ${addressHeader(from)}\r\n`,
   ];
+  if (reference) parts.push(`Message-ID: ${reference}\r\nX-DRDB-Reference: ${reference}\r\n`);
   if (cc) parts.push(`Cc: ${header(cc)}\r\n`);
   if (bcc) parts.push(`Bcc: ${header(bcc)}\r\n`);
   parts.push(`Subject: ${encodedWords(header(subject))}\r\n\r\n`);
@@ -141,11 +142,10 @@ async function sendAdminEmail({ to, cc, bcc, subject, htmlBody, lab, layout = {}
  * @param {string[]} [options.labelNames] - Gmail label names to attach
  * @returns {Promise} Gmail API send result
  */
-async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody, labelNames, lab, layout = {} }) {
+async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody, labelNames, lab, layout = {}, tracking }) {
   const gmail = google.gmail({ version: "v1", auth: oAuth2Client });
 
   const prepared = await prepareEmail({ htmlBody, subject, lab, ...layout });
-  const raw = encodeMessage({ to, from, cc, bcc, subject, body: prepared.htmlBody, inlineImages: prepared.inlineImages });
 
   const labelIds = [];
 
@@ -172,21 +172,53 @@ async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody
     }
   }
 
-  const result = await gmail.users.messages.send({
-    userId: "me",
-    requestBody: {
-      raw,
-      labelIds,
-    },
+  const tracker = tracking && require("../services/familyEmailTracking");
+  const { send, alreadySent } = (tracker && await tracker.prepareSend(
+    gmail, lab.id, { ...tracking, recipient: to }
+  )) || {};
+  if (alreadySent) return { data: { id: alreadySent.messageId, threadId: alreadySent.threadId } };
+  const raw = encodeMessage({
+    to, from, cc, bcc, subject, body: prepared.htmlBody,
+    inlineImages: prepared.inlineImages, reference: send?.reference,
   });
 
-  // Apply labels after sending (ensures they stick on the sent message)
+  let result;
+  try {
+    result = await gmail.users.messages.send({
+      userId: "me", requestBody: { raw, labelIds },
+    }, { retry: false });
+  } catch (error) {
+    const status = Number(error.response?.status ?? error.code);
+    if (send && status >= 400 && status < 500 && status !== 408) {
+      await send.update({ state: "failed", operationKey: null });
+    } else if (send) {
+      const uncertain = new Error("Gmail did not confirm whether the email was accepted. Check Sent mail before trying again.");
+      uncertain.status = 502;
+      uncertain.code = "EMAIL_ACCEPTANCE_UNCERTAIN";
+      throw uncertain;
+    }
+    throw error;
+  }
+
+  // Gmail has accepted the message. A bookkeeping failure must not prompt a resend.
+  if (send) {
+    try {
+      await tracker.accept(send, result.data, gmail);
+    } catch (error) {
+      console.warn("Family email acceptance will be reconciled", send.id, error.name);
+    }
+  }
+
   if (labelIds.length > 0) {
-    await gmail.users.messages.modify({
-      userId: "me",
-      id: result.data.id,
-      resource: { addLabelIds: labelIds },
-    });
+    try {
+      await gmail.users.messages.modify({
+        userId: "me",
+        id: result.data.id,
+        resource: { addLabelIds: labelIds },
+      });
+    } catch (error) {
+      console.warn("Gmail accepted the email but labeling failed", error.code || error.name);
+    }
   }
 
   return result;

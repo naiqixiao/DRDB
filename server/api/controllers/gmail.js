@@ -20,13 +20,14 @@ exports.send = asyncHandler(async (req, res) => {
       subject: emailContent.subject,
       htmlBody: emailContent.body,
       labelNames: emailContent.labelNames,
+      tracking: { appointmentIds: emailContent.appointmentIds, actorId: req.userData?.id },
       ...(options.details ? { layout: { details: options.details } } : {}),
     });
 
-    res.status(200).send(result);
+    res.status(200).send({ data: result.data });
   } catch (error) {
     console.error("Gmail send error:", error);
-    res.status(error.status || 500).json({ error: error.message });
+    res.status(error.status || 500).json({ error: error.message, code: error.code === "EMAIL_ACCEPTANCE_UNCERTAIN" ? error.code : undefined });
   }
 });
 
@@ -42,8 +43,8 @@ exports.preview = asyncHandler(async (req, res) => {
 // Test sends use only the explicitly entered recipient, never participant routing.
 exports.authorizeTest = asyncHandler(async (req, res, next) => {
   const requester = await model.personnel.findOne({ where: { id: req.userData.id } });
-  if (!requester || requester.Retired || (requester.Role !== "Admin" && Number(requester.FK_Lab) !== Number(req.body.lab))) {
-    return res.status(403).json({ message: "You can only send test emails for your own lab." });
+  if (!requester || requester.Retired || requester.Active === false || requester.Active === 0 || (requester.Role !== "Admin" && Number(requester.FK_Lab) !== Number(req.body.lab))) {
+    return res.status(403).json({ message: "You can only send emails for your own lab." });
   }
   next();
 });

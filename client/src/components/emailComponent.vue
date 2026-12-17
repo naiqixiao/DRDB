@@ -670,6 +670,9 @@ export default {
         body: formattedEmail,
         labelNames: gmailLabels,
         ...(["Confirmation", "ScheduleUpdate", "Reminder"].includes(this.emailType) && this.appointmentTime ? {
+          ...(this.appointments.some(appointment => appointment.id) ? {
+            appointmentIds: this.appointments.map(appointment => appointment.id).filter(Boolean),
+          } : {}),
           appointment: {
             time: this.appointmentTime,
             studies: this.appointments.map(appointment => appointment.Study?.StudyName).filter(Boolean),
@@ -688,14 +691,21 @@ export default {
         if (this.emailUpdate) {
           let editedFamilyInfo = JSON.parse(JSON.stringify(this.familyInfo));
           editedFamilyInfo.UpdatedBy = this.store.userID;
-          await family.update(editedFamilyInfo);
-          this.emailUpdate = false;
+          try {
+            await family.update(editedFamilyInfo);
+            this.emailUpdate = false;
+          } catch {
+            await this.$refs.confirmD.open('Email sent', 'The family record could not be updated. Save the address separately. The email was already sent.', { color: 'warning', noconfirm: true });
+          }
         }
         
         return true; // Used by parent to know it succeeded
       } catch (error) {
         console.error(error);
-        this.$refs.confirmD.open('Email Error', 'Email was not sent successfully. Please send it again manually!', { color: 'error', noconfirm: true });
+        const message = error.response?.data?.code === 'EMAIL_ACCEPTANCE_UNCERTAIN'
+          ? error.response.data.error
+          : 'Email delivery could not be confirmed. Check Sent mail before trying again.';
+        this.$refs.confirmD.open('Email Error', message, { color: 'error', noconfirm: true });
         return false;
       }
     },

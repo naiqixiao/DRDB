@@ -98,6 +98,21 @@
             <span>{{ item.DeferredNote || "The family asked for follow-up on or after this date." }}</span>
           </v-tooltip>
         </div>
+        <div v-if="deliveryFailure(item)">
+          <v-tooltip location="bottom" max-width="320">
+            <template #activator="{ props }">
+              <v-chip v-bind="props" size="x-small" variant="tonal" color="error" prepend-icon="mdi-email-alert-outline"
+                class="mt-1 font-weight-bold">
+                Email bounced
+              </v-chip>
+            </template>
+            <span>
+              The email sent for this booking could not be delivered
+              ({{ bounceDate(deliveryFailure(item).receivedAt) }}). Check the family's email address or contact
+              them another way, then resolve it in Family replies.
+            </span>
+          </v-tooltip>
+        </div>
       </template>
 
       <template #item.actions="{ item }">
@@ -121,6 +136,11 @@
             </template>
             <span>Email the family regarding the current appointment</span>
           </v-tooltip>
+
+          <v-btn v-if="item.Status === 'TBD' && isOpenSchedule(item)" class="follow-up-action" variant="text"
+            size="small" prepend-icon="mdi-calendar-multiple" color="primary" @click.stop="offerTarget = item">
+            Offer times
+          </v-btn>
 
           <v-btn v-if="isOpenSchedule(item)" class="follow-up-action" variant="text" size="small"
             prepend-icon="mdi-calendar-clock" :color="isDeferred(item) ? 'warning' : 'primary'"
@@ -170,6 +190,9 @@
       </template>
     </v-data-table>
 
+    <GoogleFormsOfferPrototype v-if="offerTarget" :schedule-id="offerTarget.id"
+      :time-zone="timeZone || 'America/Toronto'" @close="offerTarget = null" />
+
     <scheduleDialog ref="scheduleDialogComponent" :dialog="dialog" :currentSchedule="currentSchedule"
       :dialogType="dialogType" :currentFamily="currentSchedule.Family" :scheduleType="scheduleType"
       @close-dialog="closeDialog" @newAppointment="addAppointment" @deleteCurrentAppointment="deleteCurrentAppointment"
@@ -182,15 +205,17 @@
 
 <script>
 import scheduleDialog from '@/components/scheduleDialog.vue';
+import GoogleFormsOfferPrototype from '@/components/GoogleFormsOfferPrototype.vue';
 import DateDisplay from '@/components/DateDisplay.vue';
 import DeferredFollowUpDialog from '@/components/DeferredFollowUpDialog.vue';
 import { mapState } from 'pinia';
 import { useMainStore } from '@/stores/mainStore';
 import moment from 'moment-timezone';
+import { deliveryFailures, refreshDeliveryFailures } from '@/utils/deliveryFailures';
 
 export default {
   name: "ScheduleTableNew",
-  components: { scheduleDialog, DateDisplay, DeferredFollowUpDialog },
+  components: { scheduleDialog, DateDisplay, DeferredFollowUpDialog, GoogleFormsOfferPrototype },
   props: {
     Schedules: Array,
     nofItems: { type: [String, Number], default: 10 }
@@ -215,14 +240,23 @@ export default {
     // Availability deferral
     deferDialog: false,
     deferTarget: null,
+    offerTarget: null,
   }),
   computed: {
-    ...mapState(useMainStore, ['labSettings', 'timeZone', 'lab', 'labName']),
+    ...mapState(useMainStore, ['labSettings', 'timeZone', 'lab', 'labName', 'trainingMode']),
     allowUpdateCompleted() {
       return this.labSettings?.allowUpdateCompleted === true;
     },
   },
+  watch: {
+    lab: { handler() { refreshDeliveryFailures(this.lab, this.trainingMode); }, immediate: true },
+    trainingMode() { refreshDeliveryFailures(this.lab, this.trainingMode); },
+  },
   methods: {
+    deliveryFailure(item) {
+      return String(deliveryFailures.lab) === String(this.lab) ? deliveryFailures.bySchedule[item.id] : null;
+    },
+
     formatChildAge(child, appointmentTime) {
       if (!child?.DoB) return 'Age unavailable';
 
@@ -252,6 +286,9 @@ export default {
     },
     isDeferred(item) {
       return this.isOpenSchedule(item) && !!item.DeferredUntil;
+    },
+    bounceDate(time) {
+      return moment(time).tz(this.timeZone || "America/Toronto").format("MMM D, h:mm A");
     },
     momentDateLabel(day) {
       return moment.utc(day, "YYYY-MM-DD").format("MMM D");

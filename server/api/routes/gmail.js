@@ -70,6 +70,10 @@ router.post("/send-test", checkAuth, [
   body("body").isString().bail().isLength({ min: 1, max: 50000 }).withMessage("A test message is required (up to 50,000 characters)."),
 ], validate, GmailController.authorizeTest, GmailController.sendTest);
 router.post("/preview", checkAuth, GmailController.preview);
-router.post("/send", checkAuth, oAuth2, GmailController.send);
+router.post("/send", checkAuth, [
+  labValidation(),
+  body("appointmentIds").optional().isArray({ min: 1, max: 100 }),
+  body("appointmentIds.*").isInt({ min: 1 }).toInt(),
+], validate, GmailController.authorizeTest, oAuth2.withFailureStatus(502), GmailController.send);
 
 module.exports = router;
