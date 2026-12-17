@@ -23,7 +23,7 @@
 
     <!-- SECTION 1: Upcoming Appointments (Collapsible) -->
     <v-card class="ds-card mb-6" variant="flat">
-      <v-toolbar color="transparent" density="compact" class="px-2" style="cursor: pointer" @click="upcomingExpanded = true">
+      <v-toolbar color="transparent" density="compact" class="px-2" style="cursor: pointer" @click="upcomingExpanded = !upcomingExpanded">
         <v-icon class="mr-2" color="primary">mdi-calendar-clock</v-icon>
         <span class="text-subtitle-1 font-weight-bold" style="font-family: var(--ds-font-family-heading); color: rgb(var(--v-theme-primary))">
           Upcoming Appointments
@@ -40,7 +40,8 @@
           :icon="upcomingExpanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
           variant="text"
           size="small"
-          @click="upcomingExpanded = !upcomingExpanded"
+          aria-label="Upcoming Appointments"
+          :aria-expanded="upcomingExpanded"
         ></v-btn>
       </v-toolbar>
       <v-expand-transition>
