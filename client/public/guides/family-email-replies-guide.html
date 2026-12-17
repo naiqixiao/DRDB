@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Family Replies · DRDB</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #F8FAFC;
+      --color-paper-2: #FFFFFF;
+      --color-ink:     #1E3A8A;
+      --color-muted:   #475569;
+      --color-soft:    #64748B;
+      --color-rule:    #E2E8F0;
+      --color-accent:  #B45309;
+      --color-link:    #2563EB;
+      --color-ok:      #15803D;
+      --color-ok-bg:   #DCFCE7;
+      --color-warn:    #B45309;
+      --color-warn-bg: #FEF3C7;
+      --color-alert:   #DC2626;
+      --font-sans:     'Fira Sans', system-ui, sans-serif;
+      --font-mono:     'Fira Code', ui-monospace, monospace;
+      --app-header:    linear-gradient(100deg, #1E3A8A 0%, #4C1D95 55%, #9F1239 100%);
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); padding: 3rem 2rem; }
+    .frame { max-width: 1280px; margin: 0 auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-mono); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; margin-bottom: 0.75rem; }
+    .lede { color: var(--color-muted); font-size: 0.95rem; max-width: 80ch; line-height: 1.55; margin-bottom: 1.5rem; }
+    .note { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.04em; color: var(--color-soft); margin-bottom: 2rem; }
+    code { font-family: var(--font-mono); font-size: 0.8em; color: var(--color-ink); background: rgba(30,58,138,0.06); padding: 0.05em 0.35em; border-radius: 4px; }
+    strong { color: var(--color-ink); }
+
+    /* ---------- table of contents ---------- */
+    .toc { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-bottom: 2.5rem; font-family: var(--font-mono); font-size: 0.72rem; }
+    .toc a { color: var(--color-link); text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    /* ---------- part headings ---------- */
+    .part { margin: 3rem 0 0.5rem; padding-top: 2.25rem; border-top: 2px solid var(--color-ink); }
+    .part .eyebrow { color: var(--color-accent); }
+    .part h2 { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 500; margin-bottom: 0.6rem; }
+    .part p { color: var(--color-muted); font-size: 0.92rem; line-height: 1.6; max-width: 82ch; }
+
+    /* ---------- context ---------- */
+    .contexts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin: 1.25rem 0 1.5rem; }
+    .context { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: 12px; padding: 1.25rem 1.35rem; box-shadow: 0 1px 3px rgba(30,58,138,0.08); }
+    .context h3 { font-family: var(--font-mono); font-size: 1rem; font-weight: 500; margin-bottom: 0.25rem; }
+    .context .tag { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.6rem; display: block; }
+    .context p { color: var(--color-muted); font-size: 0.88rem; line-height: 1.55; margin-bottom: 0.6rem; }
+    .quotes { list-style: none; display: grid; gap: 0.5rem; }
+    .quotes li { font-size: 0.86rem; line-height: 1.5; color: var(--color-muted); padding: 0.55rem 0.75rem; background: var(--color-paper); border-left: 3px solid var(--color-rule); border-radius: 0 8px 8px 0; }
+    .quotes li em { color: var(--color-ink); font-style: italic; }
+    .quotes li span { display: block; font-family: var(--font-mono); font-size: 0.66rem; color: var(--color-soft); margin-top: 0.2rem; letter-spacing: 0.02em; }
+
+    .decide { width: 100%; border-collapse: collapse; background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: 12px; overflow: hidden; font-size: 0.86rem; }
+    .decide th { text-align: left; font-family: var(--font-mono); font-size: 0.64rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted); background: #F1F5F9; padding: 0.7rem 1rem; }
+    .decide td { padding: 0.7rem 1rem; border-top: 1px solid var(--color-rule); color: var(--color-muted); line-height: 1.5; vertical-align: top; }
+    .decide td:last-child { color: var(--color-ink); font-weight: 600; white-space: nowrap; }
+
+    /* ---------- flowchart ---------- */
+    .diagram-container { width: 100%; overflow-x: auto; margin: 1.5rem 0 1rem; }
+    svg.flow { width: 100%; min-width: 1100px; display: block; }
+
+    /* ---------- steps ---------- */
+    .step { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.55fr); gap: 2rem; align-items: start; padding: 2rem 0; border-top: 1px solid var(--color-rule); }
+    @media (max-width: 900px) { .step { grid-template-columns: 1fr; } }
+    .step-num { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.4rem; }
+    .step h3 { font-family: var(--font-mono); font-size: 1.15rem; font-weight: 500; margin-bottom: 0.75rem; }
+    .step p, .step li { color: var(--color-muted); font-size: 0.9rem; line-height: 1.6; }
+    .step p + p { margin-top: 0.6rem; }
+    .step ul, .step ol { padding-left: 1.1rem; margin-top: 0.5rem; }
+    .step li { margin-bottom: 0.35rem; }
+    .tip { margin-top: 0.85rem; padding: 0.65rem 0.85rem; background: var(--color-warn-bg); border-radius: 8px; color: #78350F !important; font-size: 0.84rem !important; }
+
+    /* ---------- illustrated screens (mock app UI) ---------- */
+    .shot { position: relative; background: #FFFDF5; border: 1px solid var(--color-rule); border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(30,58,138,0.10); overflow: hidden; }
+    .shot-label { position: absolute; top: 10px; right: 14px; font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-soft); }
+    .callout { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: var(--color-accent); color: #fff; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(180,83,9,0.35); z-index: 3; }
+    .callout.inline { position: static; display: inline-flex; width: 18px; height: 18px; font-size: 0.62rem; margin-left: 6px; vertical-align: middle; box-shadow: none; }
+    .ring { outline: 2.5px solid var(--color-accent); outline-offset: 3px; border-radius: 8px; }
+    .num { color: var(--color-accent); font-weight: 600; }
+
+    .ui { font-family: var(--font-sans); color: #1F2937; font-size: 12px; }
+    .ui .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; }
+    .ui .field { border: 1px solid #9CA3AF; border-radius: 6px; padding: 9px 10px; position: relative; background: #fff; font-weight: 600; color: #1E3A8A; display: flex; justify-content: space-between; }
+    .ui .field small { position: absolute; top: -7px; left: 8px; background: #fff; padding: 0 4px; font-size: 9px; font-weight: 500; color: #374151; }
+    .ui .field.plain { font-weight: 400; color: #111827; }
+    .ui .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 6px 12px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; border: none; position: relative; }
+    .ui .btn-outline { background: #fff; color: #1E40AF; border: 1px solid currentColor; }
+    .ui .btn-tonal { background: #E0E7FF; color: #1E40AF; }
+    .ui .btn-flat { background: #1E40AF; color: #fff; }
+    .ui .btn-text { background: transparent; color: #1E40AF; }
+    .ui .btn-grey { background: transparent; color: #374151; }
+    .ui .btn-danger { background: transparent; color: #DC2626; }
+    .ui .btn-small { padding: 4px 9px; font-size: 9.5px; }
+    .ui .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid currentColor; }
+    .ui .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-size: 10.5px; font-weight: 500; white-space: nowrap; }
+    .ui .chip-ok { background: #16A34A; color: #fff; }
+    .ui .chip-warn { background: var(--color-warn-bg); color: #92400E; }
+    .ui .chip-grey { background: #F3F4F6; color: #9CA3AF; border: 1px solid #E5E7EB; }
+    .ui .chip-info { background: #DBEAFE; color: #1E40AF; }
+    .ui .chip-status { background: #EEF0F3; color: #374151; }
+    .ui .chip-tbd { background: #E0E8E6; color: #003D33; font-weight: 600; }
+    .ui .chip-due { background: #DCFCE7; color: #166534; font-weight: 700; font-size: 9.5px; }
+    .ui .chip-later { background: #FEF3C7; color: #92400E; font-weight: 700; font-size: 9.5px; }
+    .ui .dlg { background: #fff; border-radius: 10px; box-shadow: 0 12px 32px rgba(15,23,42,0.28); overflow: hidden; }
+    .ui .dlg-head { background: var(--app-header); color: #fff; padding: 12px 16px; font-family: var(--font-mono); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .ui .dlg-head.plain { background: #fff; color: #111827; font-family: var(--font-sans); font-size: 15px; padding: 14px 16px 4px; }
+    .ui .dlg-head .x { margin-left: auto; opacity: 0.85; }
+    .ui .dlg-body { padding: 14px 16px; }
+    .ui .label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #4B5563; margin: 10px 0 4px; }
+    .ui table { width: 100%; border-collapse: collapse; }
+    .ui td { padding: 6px 8px; border-bottom: 1px solid #F1F5F9; font-size: 11px; vertical-align: top; }
+    .ui td:first-child { color: #4B5563; }
+    .ui .grid-head { background: linear-gradient(100deg, #1E3A8A, #6D28D9 60%, #1F2937); color: #fff; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+    .ui .grid-head th { padding: 9px 8px; text-align: left; font-weight: 600; }
+    .ui .row td { padding: 7px 8px; }
+    .ui .name { font-weight: 600; color: #111827; }
+    .ui .sub { font-size: 9.5px; color: #6B7280; }
+    .ui .menu { position: absolute; background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,0.25); padding: 6px 0; width: 290px; z-index: 2; }
+    .ui .menu-item { padding: 7px 14px; display: flex; gap: 10px; align-items: flex-start; }
+    .ui .menu-item b { display: block; font-size: 11.5px; font-weight: 500; color: #111827; }
+    .ui .menu-item span { font-size: 9.5px; color: #6B7280; }
+    .ui .caption { font-size: 10px; color: #6B7280; line-height: 1.45; }
+    .ui .ico { width: 14px; height: 14px; flex: none; }
+    .ui .email { border: 1px solid #E5E7EB; border-radius: 8px; padding: 14px 16px; font-size: 11.5px; line-height: 1.55; background: #fff; }
+    .ui .email p { margin-bottom: 8px; }
+    .ui .email .subj { font-size: 10px; color: #6B7280; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #F1F5F9; }
+    .ui .email .subj b { color: #111827; font-weight: 600; }
+    .ui .email .staff { display: inline-block; font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B7280; background: #F1F5F9; border-radius: 4px; padding: 2px 6px; margin-bottom: 8px; }
+    .ui .email table th { background: #245c54; color: #fff; padding: 6px 8px; font-size: 10px; font-weight: 600; text-align: center; }
+    .ui .email table td { text-align: center; color: #1F2937; }
+    .ui .desc { background: #F8FAFC; border-left: 3px solid #CBD5E1; padding: 6px 10px; color: #64748B; font-style: italic; margin-bottom: 8px; }
+    .ui .tabs { display: flex; border-bottom: 1px solid #E5E7EB; padding: 0 8px; }
+    .ui .tab { padding: 10px 14px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6B7280; display: inline-flex; align-items: center; gap: 6px; }
+    .ui .tab.on { color: #111827; border-bottom: 2px solid #1E40AF; }
+    .ui .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-alert); }
+    .ui .dot.corner { position: absolute; top: -3px; right: -3px; box-shadow: 0 0 0 2px #FFFDF5; }
+    .ui .mini { font-size: 10px; color: #6B7280; line-height: 1.5; margin-bottom: 10px; }
+    .ui .status-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+    .schedule-shot .table-scroll { overflow-x: auto; }
+    .schedule-shot table { min-width: 530px; color: #17283E; }
+    .schedule-shot .grid-head { background: linear-gradient(135deg, #01579B 0%, #7A003C 45%, #263238 100%); }
+    .schedule-shot td { padding: 9px 8px; white-space: nowrap; }
+    .schedule-shot .study-time { border-inline-start: 2px solid #DCE5EF; padding-inline-start: 6px; }
+    .schedule-shot .participant-study { display: flex; gap: 12px; }
+    .schedule-shot .family-details { flex: 1; }
+    .schedule-shot .study-details { flex: 0 0 36%; }
+    .schedule-shot .child-name, .schedule-shot .study-name { font-size: 12.5px; }
+    .schedule-shot .study-name, .schedule-shot .contact-email { color: #1E40AF; }
+    .schedule-shot .parent-details { margin: 3px 0 0 6px; }
+    .schedule-shot .detail-icon { margin-inline-start: 2px; color: #1E40AF; }
+    .schedule-shot .status, .schedule-shot .actions, .schedule-shot .expand { vertical-align: middle; }
+    .schedule-shot .action-row { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+    .schedule-shot .icon-btn { width: 24px; height: 24px; border: 0; border-radius: 6px; color: #1E40AF; }
+    .schedule-shot .icon-btn.tonal { background: #E0E7FF; }
+    .schedule-shot .follow-up { padding-inline: 2px; letter-spacing: normal; text-transform: none; }
+    .schedule-shot .expand { text-align: center; }
+    .schedule-shot .callout.inline { flex: none; }
+
+    /* ---------- reference cards ---------- */
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .ref { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-left: 3px solid var(--color-accent); border-radius: 10px; padding: 1rem 1.1rem; box-shadow: 0 1px 3px rgba(30,58,138,0.08); }
+    .ref h4 { font-family: var(--font-mono); font-size: 0.62rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.5rem; }
+    .ref p, .ref ul { color: var(--color-muted); font-size: 0.85rem; line-height: 1.55; }
+    .ref ul { padding-left: 1.1rem; }
+    .ref li { margin-bottom: 0.35rem; }
+    .section-title { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin: 2.5rem 0 0.25rem; padding-top: 2rem; border-top: 1px solid var(--color-rule); }
+    footer { margin-top: 1.5rem; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--color-soft); line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Guide · DRDB · Researcher view</p>
+    <h1>Answering Families Back: The Family Replies Queue</h1>
+    <p class="lede">When a parent answers a confirmation or asks to move a visit, that reply <em>is</em> the scheduling work — and the lab mailbox is where replies go to hide. <strong>Family replies</strong> watches the lab’s Gmail account, matches a parent’s answer to the family and booking it belongs to, and keeps it on a queue the whole lab can see until someone records what happened. Nobody has to ask “did anyone ever reply to the Okonkwo family?” again.</p>
+    <p class="note">The screens below are illustrations of the real pages. Every family, child, researcher and study in them is made up.</p>
+
+    <nav class="toc">
+      <a href="#context">When this helps</a>
+      <a href="#detect">Part 1 · Replies come to you</a>
+      <a href="#queue">Part 2 · Closing the loop</a>
+      <a href="#reference">Good to know</a>
+    </nav>
+
+    <!-- ================= CONTEXT ================= -->
+    <section id="context">
+      <div class="contexts">
+        <div class="context">
+          <span class="tag">The parent answered</span>
+          <h3>A reply you can’t afford to lose</h3>
+          <p>Replies are how visits actually get made — and how plans quietly fall apart. A missed “Tuesday is impossible” is discovered on the visit day, when the family never shows. DRDB turns a parent’s answer into a visible work item that the whole lab can see and hand off.</p>
+          <ul class="quotes">
+            <li><em>"Saturday mornings work for us — should we still bring the consent form?"</em><span>Answered a confirmation · needs a reply and a note</span></li>
+            <li><em>"Something came up. Can we push Mia to next week?"</em><span>Answered a schedule update · the booking has to move</span></li>
+            <li><em>"My husband says yes too — does he need to sign anything?"</em><span>Second parent · answering from a different address</span></li>
+            <li><em>"All set for Thursday, thanks again!"</em><span>Arrives after you already handled the first reply · shows as a follow-up</span></li>
+          </ul>
+        </div>
+        <div class="context">
+          <span class="tag">What this fixes</span>
+          <h3>Working from one lab mailbox</h3>
+          <p>The lab mailbox carries meeting plans, receipts, and department notices — and the occasional parent email, read by whoever checks it that day. The queue separates the parent replies that need action from everything else, and gives each one an owner and a status.</p>
+          <ul class="quotes">
+            <li>A parent’s reply sits under forty other emails; nobody touches it until the visit day.<span>Now: it stays in the queue until someone records an outcome</span></li>
+            <li>“Did anyone check on the Okonkwo family before you left?”<span>Now: every item shows who claimed it and how far it got</span></li>
+            <li>“I’ll ask my partner and get back to you.” Two weeks later, nobody remembers who is waiting on whom.<span>Now: Waiting for parent · their reply moves it back to New</span></li>
+            <li>A confirmation bounces, and the family never sees the visit details.<span>Now: the bounce surfaces, and the booking is marked Email bounced</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <table class="decide">
+        <tr><th>Situation</th><th>Does it reach the queue?</th><th>Where you act</th></tr>
+        <tr><td>A parent replies to a DRDB confirmation, schedule update, or reminder.</td><td>Yes — automatically linked to the booking</td><td>Family replies</td></tr>
+        <tr><td>A second parent answers from their own address.</td><td>Yes — listed as <em>Needs appointment match</em></td><td>Family replies, a researcher links it</td></tr>
+        <tr><td>A delivery failure (bounce) or out-of-office auto-reply.</td><td>Yes — in the <em>Delivery and automatic</em> view</td><td>Family replies, then fix the contact</td></tr>
+        <tr><td>The parent starts a brand-new thread, or writes about another study or family.</td><td>Not yet (pilot)</td><td>Gmail, as before</td></tr>
+        <tr><td>A reply to an introduction or availability email.</td><td>Not yet (pilot counts these)</td><td>Gmail, as before</td></tr>
+      </table>
+    </section>
+
+    <!-- ================= PART 1 ================= -->
+    <section class="part" id="detect">
+      <p class="eyebrow">Part 1</p>
+      <h2>Replies come to you</h2>
+      <p>You no longer check the mailbox and hope. DRDB writes down every tracked email before it sends, then reads Gmail about every five minutes looking for answers. A reply that clearly belongs to a booking shows up already linked to the family and appointment, with the original message one click away.</p>
+    </section>
+<div class="diagram-container">
+      <svg class="flow" viewBox="0 0 1280 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="d1-title d1-desc">
+        <title id="d1-title">Family reply detection and matching flow</title>
+        <desc id="d1-desc">DRDB logs a pending record before emailing the family; a five-minute sync reads Gmail history in tracked threads; a reply from the exact address sent to lands in the queue linked to its booking, a reply from another sender goes to a researcher to link, and anything untracked stays in Gmail.</desc>
+        <defs>
+          <marker id="d1-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#475569"/></marker>
+          <marker id="d1-arrow-accent" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#B45309"/></marker>
+          <pattern id="d1-dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="rgba(30,58,138,0.08)"/></pattern>
+          <filter id="d1-lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#1E3A8A" flood-opacity="0.16"/></filter>
+          <filter id="d1-lift-strong" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#1E3A8A" flood-opacity="0.22"/></filter>
+        </defs>
+        <rect width="100%" height="100%" fill="#F8FAFC"/>
+        <rect width="100%" height="100%" fill="url(#d1-dots)" opacity="0.55"/>
+
+        <!-- gmail zone -->
+        <rect x="616" y="16" width="392" height="104" rx="16" fill="rgba(245,158,11,0.06)" stroke="rgba(180,83,9,0.25)" stroke-dasharray="5,4"/>
+        <text x="812" y="34" fill="rgba(180,83,9,0.75)" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.16em" text-anchor="middle">GMAIL · READ ONLY · TRACKED THREADS ONLY</text>
+
+        <!-- connectors -->
+        <path d="M280 72 L332 72" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#d1-arrow)"/>
+        <path d="M540 72 L632 72" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#d1-arrow)"/>
+        <path d="M800 72 L816 72" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#d1-arrow)"/>
+        <path d="M904 104 L904 172" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#d1-arrow)"/>
+        <path d="M844 260 L844 300 L420 300 L420 342" fill="none" stroke="#B45309" stroke-width="2.2" marker-end="url(#d1-arrow-accent)"/>
+        <path d="M924 260 L924 382 L890 382" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#d1-arrow)"/>
+        <path d="M1024 220 L1116 220 L1116 342" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#d1-arrow)"/>
+        <path d="M660 382 L588 382" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#d1-arrow)"/>
+
+        <!-- chips -->
+        <rect x="552" y="278" width="104" height="20" rx="10" fill="#FFFFFF" stroke="rgba(180,83,9,0.45)" stroke-width="1.2"/><text x="604" y="292" fill="#B45309" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">EXACT MATCH</text>
+        <rect x="936" y="286" width="96" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="984" y="300" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">OTHER SENDER</text>
+        <rect x="1012" y="240" width="96" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="1060" y="254" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">NOT TRACKED</text>
+
+        <!-- row 1 -->
+        <rect x="40" y="40" width="200" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#d1-lift)"/>
+        <text x="140" y="68" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Send logged first</text>
+        <text x="140" y="86" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">pending record · before send</text>
+
+        <rect x="340" y="36" width="240" height="72" rx="36" fill="#1E3A8A" filter="url(#d1-lift-strong)"/>
+        <text x="460" y="68" fill="#FFFFFF" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">DRDB emails the family</text>
+        <text x="460" y="86" fill="rgba(255,255,255,0.72)" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">confirmation · update · reminder</text>
+
+        <rect x="640" y="40" width="160" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#d1-lift)"/>
+        <text x="720" y="68" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Parent replies</text>
+        <text x="720" y="86" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">in the same thread</text>
+
+        <rect x="824" y="40" width="160" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#d1-lift)"/>
+        <text x="904" y="68" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Sync reads mail</text>
+        <text x="904" y="86" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">every 5 min</text>
+
+        <!-- decision -->
+        <polygon points="784,220 824,180 984,180 1024,220 984,260 824,260" fill="#FFFFFF" filter="url(#d1-lift)"/>
+        <polygon points="784,220 824,180 984,180 1024,220 984,260 824,260" fill="#FFFFFF" stroke="rgba(30,58,138,0.40)" stroke-width="1.6"/>
+        <text x="904" y="216" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Reply from the</text>
+        <text x="904" y="232" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">address we wrote to?</text>
+
+        <!-- row 3 -->
+        <rect x="260" y="350" width="320" height="64" rx="14" fill="rgba(245,158,11,0.10)" stroke="#B45309" stroke-width="2.2" filter="url(#d1-lift-strong)"/>
+        <text x="420" y="378" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Lands in the family replies queue</text>
+        <text x="420" y="396" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">exact match · booking linked</text>
+        <text x="420" y="434" fill="#64748B" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">→ worked in the queue (Part 2)</text>
+
+        <rect x="660" y="350" width="220" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#d1-lift)"/>
+        <text x="770" y="378" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Researcher links the reply</text>
+        <text x="770" y="396" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">search family · pick schedule</text>
+
+        <rect x="1008" y="350" width="216" height="64" rx="14" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.6" stroke-dasharray="6,4"/>
+        <text x="1116" y="372" fill="#475569" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Stays in Gmail</text>
+        <text x="1116" y="390" fill="#64748B" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">new thread or</text>
+        <text x="1116" y="404" fill="#64748B" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">untracked email</text>
+      </svg>
+    </div>
+    <!-- F1 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 1</p>
+        <h3>Open the queue from Study appointments</h3>
+        <ol>
+          <li>On the <strong>Study appointments</strong> page, next to <strong>Family replies</strong> (<span class="num">1</span>), a short list shows each booking with an open parent reply — family, appointment, latest reply, status (<span class="num">2</span>) — so you can jump straight to <strong>Open in Gmail</strong> or <strong>Open appointment</strong> without opening the queue. Replies that still need an appointment match aren’t in this list; find them in the queue.</li>
+          <li>Click <strong>Family replies</strong> for the full dialog. Three views split the work: <strong>Open</strong> (parent replies still needing action), <strong>Delivery and automatic</strong> (bounces and auto-replies, with a count), and <strong>Resolved</strong> (the history).</li>
+          <li>Inside the dialog, <strong>Last synced</strong> tells you how fresh the list is. If syncing is more than 15 minutes behind or the mailbox can’t be read, a warning appears — on the page and in the dialog — telling you to check Gmail directly until it recovers.</li>
+        </ol>
+        <p class="tip">The queue is your lab’s only. Replies and bookings from another lab can’t be opened in DRDB, even by direct link — access is enforced on the server, not just in the menu. Admins are the exception: they can open any lab’s queue.</p>
+      </div>
+      <div class="shot ui" style="padding: 30px 18px 22px;">
+        <span class="shot-label">Study appointments</span>
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+          <span class="btn btn-tonal ring">↩ Family replies</span><span class="callout inline">1</span>
+          <span class="icon-btn" style="color:#6B7280;">⟳</span>
+        </div>
+        <div class="card">
+          <table>
+            <thead>
+              <tr class="grid-head"><th>Family</th><th>Appointment</th><th>Latest parent reply</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              <tr class="row"><td class="name">Leila Ahmadi</td><td>#4471 · 2027-01-21 10:00</td><td>Jan 12, 10:42 AM</td><td>New</td><td><span class="btn btn-text btn-small">Open in Gmail</span> <span class="btn btn-tonal btn-small">Open appointment</span></td></tr>
+              <tr class="row"><td class="name">Daniel Okonkwo</td><td>#3925 · No time set</td><td>Jan 11, 4:18 PM</td><td>In progress</td><td><span class="btn btn-text btn-small">Open in Gmail</span> <span class="btn btn-tonal btn-small">Open appointment</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 10px;"><span class="callout inline">2</span><span class="caption">One row per booking with an open parent reply. “Last synced” appears inside the dialog.</span></div>
+      </div>
+    </section>
+
+    <!-- F2 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 2</p>
+        <h3>Claim it before you start</h3>
+        <p>Every student on every shift sees the same queue. Before you answer a parent, take the item so nobody doubles up:</p>
+        <ul>
+          <li><strong>Claim</strong> (<span class="num">4</span>) puts your name on the item and marks it <em>In progress</em> (an item already <em>Waiting for parent</em> stays waiting). <strong>Release</strong> hands it back to the pool; an Admin, PI, or lab manager can also release someone else’s item.</li>
+          <li>An <strong>Admin, PI, or lab manager</strong> can <strong>Assign</strong> an item to a named lab member — handy when you’re setting the day’s plan or leaving a shift.</li>
+          <li>Only the person who holds the item can set <em>Waiting for parent</em>, link a booking, or resolve it. Everyone sees the same live list.</li>
+        </ul>
+        <p>A reply from the exact address DRDB wrote to is linked to its booking automatically. When a <strong>second parent</strong> answers from their own address, DRDB keeps the item but can’t be sure which appointment it’s about — it opens as <strong>Needs appointment match</strong>. The same happens when one thread covers two bookings and DRDB can’t tell which one the reply is about. Claim the item first — the search box appears only for the person holding it. Type at least two letters of the family’s name or email (<span class="num">5</span>), pick their booking from the suggestions, and click <strong>Link booking</strong>. You never type appointment IDs.</p>
+        <p class="tip">One item per booking conversation. When the parent writes again about a booking that already has an open item, that item updates — <em>“Jan 15, 9:03 AM (first reply Jan 12, 10:42 AM)”</em> — instead of crowding the list with copies. Replies DRDB can’t match to a booking each get their own item, so each one is checked.</p>
+      </div>
+      <div class="shot ui" style="padding: 30px 18px 22px;">
+        <span class="shot-label">Family replies · Open</span>
+        <div class="dlg">
+          <div class="dlg-head">↩ Family replies <span class="x">⟳ ✕</span></div>
+          <div class="dlg-body">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+              <span style="display: inline-flex; border: 1px solid #C7D2FE; border-radius: 6px; overflow: hidden;"><span class="btn btn-tonal btn-small ring" style="border-radius: 0;">Open</span><span class="btn btn-grey btn-small" style="border-radius: 0;">Delivery and automatic (2)</span><span class="btn btn-grey btn-small" style="border-radius: 0;">Resolved</span></span><span class="callout inline">3</span>
+              <span class="caption">Last synced 8:35 AM</span>
+            </div>
+            <div class="card" style="padding: 12px 14px; margin-bottom: 12px;">
+              <div style="display: flex; align-items: center; gap: 8px;"><b style="font-size: 12.5px;">Leila Ahmadi</b><span class="chip chip-status" style="font-size: 9.5px;">New</span></div>
+              <div class="sub" style="margin: 3px 0 8px;">Jan 12, 10:42 AM · Booking #4471 · Jan 21, 10:00 AM</div>
+              <div style="display: flex; gap: 6px;"><span class="btn btn-tonal btn-small">Open in Gmail</span><span class="btn btn-tonal btn-small">Open appointment</span><span class="btn btn-flat btn-small ring">Claim</span><span class="callout inline">4</span></div>
+            </div>
+            <div class="card" style="padding: 12px 14px;">
+              <div style="display: flex; align-items: center; gap: 8px;"><b style="font-size: 12.5px;">Needs appointment match</b><span class="chip chip-status" style="font-size: 9.5px;">In progress</span></div>
+              <div class="sub" style="margin: 3px 0 8px;">Jan 12, 9:58 AM · Priya Raman</div>
+              <div style="display: flex; gap: 6px; margin-bottom: 10px;"><span class="btn btn-tonal btn-small">Open in Gmail</span><span class="btn btn-grey btn-small">Release</span><span class="btn btn-grey btn-small">Waiting for parent</span></div>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <div class="field plain ring" style="flex: 1; font-size: 11px;"><small>Find the family’s booking</small>Ahmadi <span>▾</span></div><span class="callout inline">5</span>
+                <span class="btn btn-flat btn-small">Link booking</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PART 2 ================= -->
+    <section class="part" id="queue">
+      <p class="eyebrow">Part 2</p>
+      <h2>Closing the loop: outcomes, waiting, and follow-ups</h2>
+      <p>An item leaves the queue only when a person records what happened. Booking changes happen where they always have — the schedule dialog — and the queue captures how it ended, so the next shift reads the story instead of guessing it.</p>
+    </section>
+<div class="diagram-container">
+      <svg class="flow" viewBox="0 0 1280 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="d2-title d2-desc">
+        <title id="d2-title">Family reply queue lifecycle</title>
+        <desc id="d2-desc">A reply enters the queue as New, is claimed or assigned to In progress, may move to Waiting for parent and returns to New when the parent replies, and ends Resolved once the student records an outcome; a reply arriving after resolution creates a new item flagged as a follow-up.</desc>
+        <defs>
+          <marker id="d2-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#475569"/></marker>
+          <marker id="d2-arrow-accent" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#B45309"/></marker>
+          <pattern id="d2-dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="rgba(30,58,138,0.08)"/></pattern>
+          <filter id="d2-lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#1E3A8A" flood-opacity="0.16"/></filter>
+          <filter id="d2-lift-strong" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#1E3A8A" flood-opacity="0.22"/></filter>
+        </defs>
+        <rect width="100%" height="100%" fill="#F8FAFC"/>
+        <rect width="100%" height="100%" fill="url(#d2-dots)" opacity="0.55"/>
+
+        <!-- queue zone -->
+        <rect x="300" y="140" width="940" height="300" rx="16" fill="#FFFFFF"/>
+        <rect x="300" y="140" width="940" height="40" rx="16" fill="rgba(30,58,138,0.05)"/>
+        <rect x="300" y="168" width="940" height="12" fill="rgba(30,58,138,0.05)"/>
+        <line x1="300" y1="180" x2="1240" y2="180" stroke="rgba(30,58,138,0.10)"/>
+        <rect x="300" y="140" width="940" height="300" rx="16" fill="none" stroke="#E2E8F0" stroke-width="1.2"/>
+        <text x="324" y="165" fill="#1E3A8A" font-size="11" font-weight="500" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.18em">FAMILY REPLIES QUEUE</text>
+        <text x="1216" y="165" fill="rgba(30,58,138,0.55)" font-size="11" font-weight="500" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.18em" text-anchor="end">EVERY CLAIM AND STATUS CHANGE IS AUDITED</text>
+
+        <!-- connectors -->
+        <path d="M280 232 L352 232" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#d2-arrow)"/>
+        <path d="M520 232 L612 232" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#d2-arrow)"/>
+        <path d="M800 232 L892 232" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#d2-arrow)"/>
+        <path d="M710 264 L710 322" fill="none" stroke="#B45309" stroke-width="2.2" marker-end="url(#d2-arrow-accent)"/>
+        <path d="M990 264 L990 415 L440 415 L440 266" fill="none" stroke="#94A3B8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#d2-arrow)"/>
+        <path d="M780 394 L780 415" fill="none" stroke="#94A3B8" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#d2-arrow)"/>
+
+        <!-- chips -->
+        <rect x="536" y="206" width="56" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="564" y="220" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">CLAIM</text>
+        <rect x="816" y="206" width="80" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="856" y="220" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">NEEDS TIME</text>
+        <rect x="720" y="272" width="88" height="20" rx="10" fill="#FFFFFF" stroke="rgba(180,83,9,0.45)" stroke-width="1.2"/><text x="764" y="286" fill="#B45309" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">OUTCOME</text>
+        <rect x="1000" y="300" width="84" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="1042" y="314" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">NEW REPLY</text>
+
+        <!-- start -->
+        <rect x="40" y="196" width="240" height="72" rx="36" fill="#1E3A8A" filter="url(#d2-lift-strong)"/>
+        <text x="160" y="228" fill="#FFFFFF" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Reply lands in the queue</text>
+        <text x="160" y="246" fill="rgba(255,255,255,0.72)" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">family + booking when matched</text>
+
+        <!-- states row 1 -->
+        <rect x="360" y="200" width="160" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#d2-lift)"/>
+        <text x="440" y="228" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">New</text>
+        <text x="440" y="246" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">arrived · unhandled</text>
+
+        <rect x="620" y="200" width="180" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#d2-lift)"/>
+        <text x="710" y="228" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">In progress</text>
+        <text x="710" y="246" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">someone is on it</text>
+
+        <rect x="900" y="200" width="180" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#d2-lift)"/>
+        <text x="990" y="228" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Waiting for parent</text>
+        <text x="990" y="246" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">the ball is with them</text>
+
+        <!-- resolved -->
+        <rect x="620" y="330" width="320" height="64" rx="14" fill="rgba(245,158,11,0.10)" stroke="#B45309" stroke-width="2.2" filter="url(#d2-lift-strong)"/>
+        <text x="780" y="358" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Resolved</text>
+        <text x="780" y="376" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">updated · answered · no action</text>
+      </svg>
+    </div>
+    <!-- F3 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 1</p>
+        <h3>Act in the booking, then record the outcome</h3>
+        <p>Open the reply in Gmail to read the full thread, click <strong>Open appointment</strong>, and make the change in the usual update, cancellation, or rescheduling flow. The queue doesn’t watch the booking for you — afterwards, pick the outcome that matches what you did (<span class="num">1</span>) and click <strong>Resolve</strong>:</p>
+        <ul>
+          <li><strong>Appointment updated</strong> — you moved, cancelled, or rescheduled the visit. Offered only when the reply is linked to a booking.</li>
+          <li><strong>Answered</strong> — the reply was a question, and you answered it.</li>
+          <li><strong>No action needed</strong> — a thank-you or acknowledgement; nothing to change.</li>
+        </ul>
+        <p>A reply still unlinked to a booking offers only <em>Answered</em> or <em>No action needed</em> — there is no booking to have updated.</p>
+        <p>If the booking change didn’t stick, or the parent still has to confirm something, <strong>don’t resolve yet</strong>. Leave it In progress, or park it as Waiting for parent.</p>
+      </div>
+      <div class="shot ui" style="padding: 30px 18px 22px;">
+        <span class="shot-label">Family replies · claimed item</span>
+        <div class="card" style="padding: 14px 16px;">
+          <div style="display: flex; align-items: center; gap: 8px;"><b style="font-size: 12.5px;">Leila Ahmadi</b><span class="chip chip-status" style="font-size: 9.5px;">In progress</span></div>
+          <div class="sub" style="margin: 3px 0 10px;">Jan 12, 10:42 AM · Booking #4471 · Jan 21, 10:00 AM · <b style="color:#111827;">Priya Raman</b></div>
+          <div style="display: flex; gap: 6px; margin-bottom: 12px;">
+            <span class="btn btn-tonal btn-small">Open in Gmail</span>
+            <span class="btn btn-tonal btn-small">Open appointment</span>
+            <span class="btn btn-grey btn-small">Release</span>
+            <span class="btn btn-grey btn-small">Waiting for parent</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <div class="field plain ring" style="flex: 1; font-size: 11px;"><small>Outcome</small>Appointment updated <span>▾</span></div><span class="callout inline">1</span>
+            <span class="btn btn-flat btn-small">Resolve</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- F4 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 2</p>
+        <h3>“I’ll ask my partner” — park it, don’t memorize it</h3>
+        <ul>
+          <li>Hold the item and click <strong>Waiting for parent</strong> (<span class="num">2</span>). It stays on the list, clearly parked, instead of living in someone’s memory.</li>
+          <li>When the parent finally replies and DRDB matches the reply to the booking, the item moves back to <strong>New</strong> — <em>keeping you as assignee</em>, because you know the context.</li>
+          <li>If the conversation was already <strong>Resolved</strong> and the parent writes again, you get a fresh item marked <strong>Follow-up after resolved</strong> (<span class="num">3</span>). History is never rewritten, and the new ask is never buried in old mail.</li>
+        </ul>
+        <p class="tip">Resolve even when the reply asks for nothing. A “thanks!” left unresolved looks like unfinished work next month and wastes the next shift’s time.</p>
+      </div>
+      <div style="display: grid; gap: 14px;">
+        <div class="shot ui">
+          <span class="shot-label">Statuses at a glance</span>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <span class="chip chip-status">New</span>
+            <span class="chip chip-status">In progress</span>
+            <span class="chip chip-status ring">Waiting for parent</span><span class="callout inline">2</span>
+            <span class="chip chip-status" style="border-radius: 6px;">Resolved</span>
+          </div>
+          <p class="caption" style="margin-top: 10px;"><b>New</b> needs an owner · <b>In progress</b> someone has it · <b>Waiting for parent</b> the ball is with them · <b>Resolved</b> outcome recorded.</p>
+        </div>
+        <div class="shot ui">
+          <span class="shot-label">A second wave from the same family</span>
+          <div class="card" style="padding: 14px 16px;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"><b style="font-size: 12.5px;">Leila Ahmadi</b><span class="chip chip-status" style="font-size: 9.5px;">New</span><span class="chip chip-info ring" style="font-size: 9.5px;">Follow-up after resolved</span><span class="callout inline">3</span></div>
+            <div class="sub" style="margin: 3px 0 0;">Jan 22, 7:14 PM · Booking #4471</div>
+          </div>
+          <p class="caption" style="margin-top: 8px;">The earlier conversation shows <b>Resolved · Appointment updated</b> in the Resolved view. This new question gets its own item.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- F5 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 3</p>
+        <h3>Delivery trouble: bounces, auto-replies, and one unconfirmed send</h3>
+        <ul>
+          <li><strong>Delivery and automatic</strong> (<span class="num">4</span>) keeps the sad mail out of your Open list: each item carries a <strong>Delivery failure</strong> or <strong>Automatic reply</strong> chip. Work a bounce like a contact problem — check the address, call, or try another way.</li>
+          <li>While a bounce is unresolved, its row in the booking table is marked <strong>Email bounced</strong> (<span class="num">5</span>); hovering shows when the bounce arrived, so anyone opening Study appointments sees the family didn’t receive the visit details. Resolving the bounce in the queue clears the marker.</li>
+          <li>Occasionally Gmail itself doesn’t confirm an outgoing email — a timeout, a hiccup. DRDB will <strong>never blindly resend</strong> (that risks emailing the family twice). DRDB keeps checking Sent mail on every sync and confirms the email itself if it finds it. If it’s still unconfirmed after an hour, the dialog lists it as <strong>not confirmed by Gmail</strong> (<span class="num">6</span>) with the family, appointment, and time it was sent.</li>
+        </ul>
+        <p>Check the lab’s Sent mail, then choose <strong>Found in Sent mail</strong> or <strong>Not sent</strong>. <strong>Found in Sent mail</strong> marks the email sent; DRDB searches once more and, if it finds the message, keeps tracking replies to it — otherwise replies to that email are handled in Gmail. <strong>Not sent</strong> marks it failed so a reminder can run again. Until you choose, the reminder job skips that schedule rather than risk a duplicate.</p>
+      </div>
+      <div style="display: grid; gap: 14px;">
+        <div class="shot ui">
+          <span class="shot-label">Delivery and automatic</span>
+          <div style="display: inline-flex; border: 1px solid #C7D2FE; border-radius: 6px; overflow: hidden; margin-bottom: 10px;"><span class="btn btn-grey btn-small" style="border-radius: 0;">Open</span><span class="btn btn-tonal btn-small ring" style="border-radius: 0;">Delivery and automatic (2)</span><span class="callout inline">4</span><span class="btn btn-grey btn-small" style="border-radius: 0;">Resolved</span></div>
+          <div class="card" style="padding: 12px 14px;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"><b style="font-size: 12.5px;">Marcus Bell</b><span class="chip chip-status" style="font-size: 9.5px;">New</span><span class="chip chip-warn" style="font-size: 9.5px;">Delivery failure</span></div>
+            <div class="sub" style="margin: 3px 0 8px;">Jan 13, 2:05 AM · Booking #2318</div>
+            <div style="display: flex; gap: 6px;"><span class="btn btn-tonal btn-small">Open in Gmail</span><span class="btn btn-tonal btn-small">Open appointment</span><span class="btn btn-flat btn-small">Claim</span></div>
+          </div>
+        </div>
+        <div class="shot ui" style="padding: 30px 18px 22px;">
+          <span class="shot-label">Booking marker · unconfirmed send</span>
+          <div class="card" style="padding: 12px 14px; margin-bottom: 12px;">
+            <div style="display: flex; gap: 14px; align-items: center;">
+              <span class="chip" style="background: #FEE2E2; color: #B91C1C; font-weight: 700; border-radius: 6px;" title="The email sent for this booking could not be delivered (Jan 13, 2:05 AM). Check the family’s email address or contact them another way, then resolve it in Family replies.">⚠ Email bounced</span><span class="callout inline">5</span>
+              <span class="caption">Under Marcus Bell’s row in the booking table. Hovering gives the bounce date and what to do.</span>
+            </div>
+          </div>
+          <div style="border: 1px solid #FCD34D; background: #FFFBEB; border-radius: 8px; padding: 11px 13px; font-size: 10.5px; line-height: 1.55; color: #1F2937;">
+            <div style="margin-bottom: 8px;">Gmail did not confirm this email. Look for it in the lab’s <b>Sent mail</b> before choosing. Choosing <b>Not sent</b> lets a reminder send again.</div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span>Leila Ahmadi · appointment 2027-01-21 10:00 · sent Jan 12, 9:40 AM</span>
+              <span style="flex: 1;"></span>
+              <span class="btn btn-tonal btn-small ring">Found in Sent mail</span>
+              <span class="btn btn-grey btn-small">Not sent</span><span class="callout inline">6</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= REFERENCE ================= -->
+    <p class="section-title" id="reference">Good to know</p>
+    <div class="cards">
+      <div class="ref">
+        <h4>What reaches the queue</h4>
+        <ul>
+          <li>For the pilot: replies to DRDB <strong>appointment confirmations, schedule updates, and reminders</strong>, inside the thread DRDB sent.</li>
+          <li>Automatic matching happens <strong>only</strong> when the reply comes from the exact address the email was sent to and DRDB can tell which booking it’s about. Anything else is a researcher’s call, never a guess.</li>
+          <li>New threads, other appointments, and replies to introduction or availability emails stay in Gmail for now — the pilot counts them to decide what to track next.</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h4>Sync and the mailbox</h4>
+        <ul>
+          <li>DRDB reads the mailbox about <strong>every five minutes</strong> and shows <strong>Last synced</strong>. If sync is overdue, erroring, or the mailbox can’t be read, the dialog says so — check Gmail directly until it recovers.</li>
+          <li>Syncing never sends anything, never re-records the same incoming message, and survives interruptions without creating duplicates.</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h4>Reading replies safely</h4>
+        <ul>
+          <li>Reply <strong>bodies stay in Gmail</strong>. The queue carries the metadata you need to act: received time, family, booking, assignee, status, outcome.</li>
+          <li><strong>Open in Gmail</strong> opens the message in the <strong>lab mailbox account</strong> — confirm before the pilot that every student can open those links in their browser.</li>
+          <li>Sending through DRDB is restricted to members of the sending lab (Admins excepted), which applies to all labs, not just tracked ones.</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h4>Everything is on the record</h4>
+        <ul>
+          <li>Claims, releases, assignments, booking links, status changes, and outcomes are logged with who did it and when.</li>
+          <li>Lab membership is the access boundary, enforced on the server — a copied DRDB link to another lab’s reply or booking opens nothing. Admins can open every lab’s queue.</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h4>After the pilot</h4>
+        <ul>
+          <li>Optional <strong>AI triage</strong> may suggest a category and summary for new replies — only after the lab approves the provider, with quoted history stripped where practical, and a researcher always verifies the original. If classification fails, the queue works exactly the same.</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h4>Why “not sent” matters</h4>
+        <ul>
+          <li>A send Gmail rejected is <strong>failed</strong>, and reminders can run again. A timeout is <strong>uncertain</strong>, and waits for you.</li>
+          <li>Choosing <strong>Not sent</strong> turns an uncertain send back into a working reminder. Check Sent mail first: if the email did go out, choosing <strong>Not sent</strong> lets the reminder email the family a second time, and choosing <strong>Found in Sent mail</strong> for an email that never went out means the family never gets it.</li>
+        </ul>
+      </div>
+    </div>
+
+    <footer>Sources: FamilyEmailReplies.vue · Appointment.vue · familyEmailReplies.js (routes) · familyEmailTracking.js (service · model) · familyEmailSchemaPatch.js · scheduler.js · emailComponent.vue · reminder.js · deliveryFailures.js · ScheduleTableNew.vue · migrate_family_email_tracking.sql · family-email-reply-tracking-plan.md</footer>
+  </div>
+</body>
+</html>

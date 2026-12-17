@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offer Times with Google Forms · DRDB</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #F8FAFC;
+      --color-paper-2: #FFFFFF;
+      --color-ink:     #1E3A8A;
+      --color-muted:   #475569;
+      --color-soft:    #64748B;
+      --color-rule:    #E2E8F0;
+      --color-accent:  #B45309;
+      --color-link:    #2563EB;
+      --color-ok:      #15803D;
+      --color-ok-bg:   #DCFCE7;
+      --color-warn:    #B45309;
+      --color-warn-bg: #FEF3C7;
+      --color-alert:   #DC2626;
+      --font-sans:     'Fira Sans', system-ui, sans-serif;
+      --font-mono:     'Fira Code', ui-monospace, monospace;
+      --app-header:    linear-gradient(100deg, #1E3A8A 0%, #4C1D95 55%, #9F1239 100%);
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); padding: 3rem 2rem; }
+    .frame { max-width: 1280px; margin: 0 auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-mono); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; margin-bottom: 0.75rem; }
+    .lede { color: var(--color-muted); font-size: 0.95rem; max-width: 80ch; line-height: 1.55; margin-bottom: 1.5rem; }
+    .note { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.04em; color: var(--color-soft); margin-bottom: 2rem; }
+    code { font-family: var(--font-mono); font-size: 0.8em; color: var(--color-ink); background: rgba(30,58,138,0.06); padding: 0.05em 0.35em; border-radius: 4px; }
+    strong { color: var(--color-ink); }
+
+    /* ---------- table of contents ---------- */
+    .toc { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-bottom: 2.5rem; font-family: var(--font-mono); font-size: 0.72rem; }
+    .toc a { color: var(--color-link); text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    /* ---------- part headings ---------- */
+    .part { margin: 3rem 0 0.5rem; padding-top: 2.25rem; border-top: 2px solid var(--color-ink); }
+    .part .eyebrow { color: var(--color-accent); }
+    .part h2 { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 500; margin-bottom: 0.6rem; }
+    .part p { color: var(--color-muted); font-size: 0.92rem; line-height: 1.6; max-width: 82ch; }
+
+    /* ---------- context ---------- */
+    .contexts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin: 1.25rem 0 1.5rem; }
+    .context { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: 12px; padding: 1.25rem 1.35rem; box-shadow: 0 1px 3px rgba(30,58,138,0.08); }
+    .context h3 { font-family: var(--font-mono); font-size: 1rem; font-weight: 500; margin-bottom: 0.25rem; }
+    .context .tag { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.6rem; display: block; }
+    .context p { color: var(--color-muted); font-size: 0.88rem; line-height: 1.55; margin-bottom: 0.6rem; }
+    .quotes { list-style: none; display: grid; gap: 0.5rem; }
+    .quotes li { font-size: 0.86rem; line-height: 1.5; color: var(--color-muted); padding: 0.55rem 0.75rem; background: var(--color-paper); border-left: 3px solid var(--color-rule); border-radius: 0 8px 8px 0; }
+    .quotes li em { color: var(--color-ink); font-style: italic; }
+    .quotes li span { display: block; font-family: var(--font-mono); font-size: 0.66rem; color: var(--color-soft); margin-top: 0.2rem; letter-spacing: 0.02em; }
+
+    .decide { width: 100%; border-collapse: collapse; background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: 12px; overflow: hidden; font-size: 0.86rem; }
+    .decide th { text-align: left; font-family: var(--font-mono); font-size: 0.64rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted); background: #F1F5F9; padding: 0.7rem 1rem; }
+    .decide td { padding: 0.7rem 1rem; border-top: 1px solid var(--color-rule); color: var(--color-muted); line-height: 1.5; vertical-align: top; }
+    .decide td:last-child { color: var(--color-ink); font-weight: 600; white-space: nowrap; }
+
+    /* ---------- flowchart ---------- */
+    .diagram-container { width: 100%; overflow-x: auto; margin: 1.5rem 0 1rem; }
+    svg.flow { width: 100%; min-width: 1100px; display: block; }
+
+    /* ---------- steps ---------- */
+    .step { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.55fr); gap: 2rem; align-items: start; padding: 2rem 0; border-top: 1px solid var(--color-rule); }
+    @media (max-width: 900px) { .step { grid-template-columns: 1fr; } }
+    .step-num { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.4rem; }
+    .step h3 { font-family: var(--font-mono); font-size: 1.15rem; font-weight: 500; margin-bottom: 0.75rem; }
+    .step p, .step li { color: var(--color-muted); font-size: 0.9rem; line-height: 1.6; }
+    .step p + p { margin-top: 0.6rem; }
+    .step ul, .step ol { padding-left: 1.1rem; margin-top: 0.5rem; }
+    .step li { margin-bottom: 0.35rem; }
+    .tip { margin-top: 0.85rem; padding: 0.65rem 0.85rem; background: var(--color-warn-bg); border-radius: 8px; color: #78350F !important; font-size: 0.84rem !important; }
+
+    /* ---------- illustrated screens (mock app UI) ---------- */
+    .shot { position: relative; background: #FFFDF5; border: 1px solid var(--color-rule); border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(30,58,138,0.10); overflow: hidden; }
+    .shot-label { position: absolute; top: 10px; right: 14px; font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-soft); }
+    .callout { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: var(--color-accent); color: #fff; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(180,83,9,0.35); z-index: 3; }
+    .callout.inline { position: static; display: inline-flex; width: 18px; height: 18px; font-size: 0.62rem; margin-left: 6px; vertical-align: middle; box-shadow: none; }
+    .ring { outline: 2.5px solid var(--color-accent); outline-offset: 3px; border-radius: 8px; }
+    .num { color: var(--color-accent); font-weight: 600; }
+
+    .ui { font-family: var(--font-sans); color: #1F2937; font-size: 12px; }
+    .ui .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; }
+    .ui .field { border: 1px solid #9CA3AF; border-radius: 6px; padding: 9px 10px; position: relative; background: #fff; font-weight: 600; color: #1E3A8A; display: flex; justify-content: space-between; }
+    .ui .field small { position: absolute; top: -7px; left: 8px; background: #fff; padding: 0 4px; font-size: 9px; font-weight: 500; color: #374151; }
+    .ui .field.plain { font-weight: 400; color: #111827; }
+    .ui .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 6px 12px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; border: none; position: relative; }
+    .ui .btn-outline { background: #fff; color: #1E40AF; border: 1px solid currentColor; }
+    .ui .btn-tonal { background: #E0E7FF; color: #1E40AF; }
+    .ui .btn-flat { background: #1E40AF; color: #fff; }
+    .ui .btn-text { background: transparent; color: #1E40AF; }
+    .ui .btn-grey { background: transparent; color: #374151; }
+    .ui .btn-danger { background: transparent; color: #DC2626; }
+    .ui .btn-small { padding: 4px 9px; font-size: 9.5px; }
+    .ui .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid currentColor; }
+    .ui .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-size: 10.5px; font-weight: 500; white-space: nowrap; }
+    .ui .chip-ok { background: #16A34A; color: #fff; }
+    .ui .chip-warn { background: var(--color-warn-bg); color: #92400E; }
+    .ui .chip-grey { background: #F3F4F6; color: #9CA3AF; border: 1px solid #E5E7EB; }
+    .ui .chip-info { background: #DBEAFE; color: #1E40AF; }
+    .ui .chip-status { background: #EEF0F3; color: #374151; }
+    .ui .chip-tbd { background: #E0E8E6; color: #003D33; font-weight: 600; }
+    .ui .chip-due { background: #DCFCE7; color: #166534; font-weight: 700; font-size: 9.5px; }
+    .ui .chip-later { background: #FEF3C7; color: #92400E; font-weight: 700; font-size: 9.5px; }
+    .ui .dlg { background: #fff; border-radius: 10px; box-shadow: 0 12px 32px rgba(15,23,42,0.28); overflow: hidden; }
+    .ui .dlg-head { background: var(--app-header); color: #fff; padding: 12px 16px; font-family: var(--font-mono); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .ui .dlg-head.plain { background: #fff; color: #111827; font-family: var(--font-sans); font-size: 15px; padding: 14px 16px 4px; }
+    .ui .dlg-head .x { margin-left: auto; opacity: 0.85; }
+    .ui .dlg-body { padding: 14px 16px; }
+    .ui .label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #4B5563; margin: 10px 0 4px; }
+    .ui table { width: 100%; border-collapse: collapse; }
+    .ui td { padding: 6px 8px; border-bottom: 1px solid #F1F5F9; font-size: 11px; vertical-align: top; }
+    .ui td:first-child { color: #4B5563; }
+    .ui .grid-head { background: linear-gradient(100deg, #1E3A8A, #6D28D9 60%, #1F2937); color: #fff; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+    .ui .grid-head th { padding: 9px 8px; text-align: left; font-weight: 600; }
+    .ui .row td { padding: 7px 8px; }
+    .ui .name { font-weight: 600; color: #111827; }
+    .ui .sub { font-size: 9.5px; color: #6B7280; }
+    .ui .menu { position: absolute; background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,0.25); padding: 6px 0; width: 290px; z-index: 2; }
+    .ui .menu-item { padding: 7px 14px; display: flex; gap: 10px; align-items: flex-start; }
+    .ui .menu-item b { display: block; font-size: 11.5px; font-weight: 500; color: #111827; }
+    .ui .menu-item span { font-size: 9.5px; color: #6B7280; }
+    .ui .caption { font-size: 10px; color: #6B7280; line-height: 1.45; }
+    .ui .ico { width: 14px; height: 14px; flex: none; }
+    .ui .email { border: 1px solid #E5E7EB; border-radius: 8px; padding: 14px 16px; font-size: 11.5px; line-height: 1.55; background: #fff; }
+    .ui .email p { margin-bottom: 8px; }
+    .ui .email .subj { font-size: 10px; color: #6B7280; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #F1F5F9; }
+    .ui .email .subj b { color: #111827; font-weight: 600; }
+    .ui .email .staff { display: inline-block; font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B7280; background: #F1F5F9; border-radius: 4px; padding: 2px 6px; margin-bottom: 8px; }
+    .ui .email table th { background: #245c54; color: #fff; padding: 6px 8px; font-size: 10px; font-weight: 600; text-align: center; }
+    .ui .email table td { text-align: center; color: #1F2937; }
+    .ui .desc { background: #F8FAFC; border-left: 3px solid #CBD5E1; padding: 6px 10px; color: #64748B; font-style: italic; margin-bottom: 8px; }
+    .ui .tabs { display: flex; border-bottom: 1px solid #E5E7EB; padding: 0 8px; }
+    .ui .tab { padding: 10px 14px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6B7280; display: inline-flex; align-items: center; gap: 6px; }
+    .ui .tab.on { color: #111827; border-bottom: 2px solid #1E40AF; }
+    .ui .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-alert); }
+    .ui .dot.corner { position: absolute; top: -3px; right: -3px; box-shadow: 0 0 0 2px #FFFDF5; }
+    .ui .mini { font-size: 10px; color: #6B7280; line-height: 1.5; margin-bottom: 10px; }
+    .ui .status-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+    .schedule-shot .table-scroll { overflow-x: auto; }
+    .schedule-shot table { min-width: 530px; color: #17283E; }
+    .schedule-shot .grid-head { background: linear-gradient(135deg, #01579B 0%, #7A003C 45%, #263238 100%); }
+    .schedule-shot td { padding: 9px 8px; white-space: nowrap; }
+    .schedule-shot .study-time { border-inline-start: 2px solid #DCE5EF; padding-inline-start: 6px; }
+    .schedule-shot .participant-study { display: flex; gap: 12px; }
+    .schedule-shot .family-details { flex: 1; }
+    .schedule-shot .study-details { flex: 0 0 36%; }
+    .schedule-shot .child-name, .schedule-shot .study-name { font-size: 12.5px; }
+    .schedule-shot .study-name, .schedule-shot .contact-email { color: #1E40AF; }
+    .schedule-shot .parent-details { margin: 3px 0 0 6px; }
+    .schedule-shot .detail-icon { margin-inline-start: 2px; color: #1E40AF; }
+    .schedule-shot .status, .schedule-shot .actions, .schedule-shot .expand { vertical-align: middle; }
+    .schedule-shot .action-row { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+    .schedule-shot .icon-btn { width: 24px; height: 24px; border: 0; border-radius: 6px; color: #1E40AF; }
+    .schedule-shot .icon-btn.tonal { background: #E0E7FF; }
+    .schedule-shot .follow-up { padding-inline: 2px; letter-spacing: normal; text-transform: none; }
+    .schedule-shot .expand { text-align: center; }
+    .schedule-shot .callout.inline { flex: none; }
+
+    /* ---------- reference cards ---------- */
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .ref { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-left: 3px solid var(--color-accent); border-radius: 10px; padding: 1rem 1.1rem; box-shadow: 0 1px 3px rgba(30,58,138,0.08); }
+    .ref h4 { font-family: var(--font-mono); font-size: 0.62rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.5rem; }
+    .ref p, .ref ul { color: var(--color-muted); font-size: 0.85rem; line-height: 1.55; }
+    .ref ul { padding-left: 1.1rem; }
+    .ref li { margin-bottom: 0.35rem; }
+    .section-title { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin: 2.5rem 0 0.25rem; padding-top: 2rem; border-top: 1px solid var(--color-rule); }
+    footer { margin-top: 1.5rem; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--color-soft); line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Guide · DRDB · Researcher view</p>
+    <h1>Three Times, One Form: Offering Appointment Slots</h1>
+    <p class="lede">An interested family almost always asks the same thing: <em>when are you free?</em> Instead of an email shuffle — two weeks of “does Tuesday work?” — DRDB bundles up to three appointment times into <strong>one Google Form</strong>. The family taps a time, or suggests their own. DRDB checks the testing room live while you pick, reads the form’s answer every ten minutes, notifies the recruiter with a red dot, and leaves the booking exactly where it has always been: <strong>your call, in the usual flow</strong>. A response never books anything by itself.</p>
+    <p class="note">The screens below are illustrations of the real pages. Every family, child, researcher and study in them is made up.</p>
+
+    <nav class="toc">
+      <a href="#context">When this helps</a>
+      <a href="#compose">Part 1 · Building the offer</a>
+      <a href="#respond">Part 2 · The family chooses</a>
+      <a href="#reference">Good to know</a>
+    </nav>
+
+    <!-- ================= CONTEXT ================= -->
+    <section id="context">
+      <div class="contexts">
+        <div class="context">
+          <span class="tag">The family is ready to book</span>
+          <h3>The three-email shuffle, replaced</h3>
+          <p>Answering an interested family used to mean typing times into an email, hoping someone clicks, and chasing the reply later. <strong>Offer times</strong> sends the same three choices as a short form with one answer per family — and tells you the moment a response lands.</p>
+          <ul class="quotes">
+            <li><em>"We’d love to come in — when are you free?"</em><span>Answer with one offer of up to three times, not a back-and-forth</span></li>
+            <li><em>"Can we push to next week instead?"</em><span>A Rescheduling schedule · offer three new times, old time untouched</span></li>
+            <li><em>"None of those work — are Saturdays ever possible?"</em><span>The form has “None of these times work” · their words reach you in DRDB</span></li>
+            <li><em>"Sorry for the late reply — we’re still interested!"</em><span>Schedule closed as stale months ago · the offer quietly reopens it as TBD</span></li>
+          </ul>
+        </div>
+        <div class="context">
+          <span class="tag">What this fixes</span>
+          <h3>Why not just type times into an email?</h3>
+          <p>Typed-in times cross each other up, get forwarded, and get half-answered. The offer is a record: the slots, the family’s exact answer, and who has to act on it.</p>
+          <ul class="quotes">
+            <li>“Does Tuesday 10 work?” — nobody checked the room calendar.<span>Now: every slot is live-checked against the testing room, conflicts explained</span></li>
+            <li>Three families answer an emailed list; two land in the same hour.<span>Now: other families’ offered and chosen times show up on your picker</span></li>
+            <li>The family answers on Sunday; the student who emailed them doesn’t see it until Thursday.<span>Now: email plus a red dot for the recruiter, on the schedule row</span></li>
+            <li>“We thought we were booked.” Nobody confirmed anything.<span>Now: the response is a wish — you still book it deliberately in the usual flow</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <table class="decide">
+        <tr><th>Situation</th><th>Can you Offer times?</th><th>What DRDB does</th></tr>
+        <tr><td>An open <strong>TBD</strong> schedule — including families marked <em>Interested</em> or <em>Left a message</em>.</td><td>Yes</td><td>New form, one active offer per schedule</td></tr>
+        <tr><td>A <strong>Rescheduling</strong> schedule.</td><td>Yes</td><td>Old appointment and calendar event stay untouched until you book the new time</td></tr>
+        <tr><td>A schedule DRDB <strong>closed as stale</strong> (auto-rejected from TBD).</td><td>Yes</td><td>Saving the offer reopens it as TBD</td></tr>
+        <tr><td>A schedule <strong>rejected by a person</strong>.</td><td>No</td><td>Manual rejection is final</td></tr>
+        <tr><td>A <strong>Confirmed</strong> or completed appointment.</td><td>No</td><td>Update or reschedule the appointment as usual</td></tr>
+      </table>
+    </section>
+
+    <!-- ================= PART 1 ================= -->
+    <section class="part" id="compose">
+      <p class="eyebrow">Part 1</p>
+      <h2>Building the offer</h2>
+      <p><strong>Offer times</strong> lives on the schedule row. While you pick, DRDB checks the testing room against its calendar; when you confirm, it creates one Google Form and hands you a ready-to-send email. The composer only opens <em>after</em> the offer has actually been saved — you can never send an email that points at nothing.</p>
+    </section>
+
+    <div class="diagram-container">
+      <svg class="flow" viewBox="0 0 1280 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="o1-title o1-desc">
+        <title id="o1-title">Offer times creation flow</title>
+        <desc id="o1-desc">Researchers open Offer times on an open schedule, pick up to three slots, and DRDB checks the testing room live; if the room is free the form is created and the email composer opens, otherwise conflicts are explained so a researcher can adjust or proceed anyway.</desc>
+        <defs>
+          <marker id="o1-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#475569"/></marker>
+          <marker id="o1-arrow-accent" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#B45309"/></marker>
+          <pattern id="o1-dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="rgba(30,58,138,0.08)"/></pattern>
+          <filter id="o1-lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#1E3A8A" flood-opacity="0.16"/></filter>
+          <filter id="o1-lift-strong" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#1E3A8A" flood-opacity="0.22"/></filter>
+        </defs>
+        <rect width="100%" height="100%" fill="#F8FAFC"/>
+        <rect width="100%" height="100%" fill="url(#o1-dots)" opacity="0.55"/>
+
+        <!-- room zone -->
+        <rect x="600" y="16" width="260" height="104" rx="16" fill="rgba(245,158,11,0.06)" stroke="rgba(180,83,9,0.25)" stroke-dasharray="5,4"/>
+        <text x="730" y="34" fill="rgba(180,83,9,0.75)" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.16em" text-anchor="middle">ROOM CALENDAR · LIVE CHECK</text>
+
+        <!-- connectors -->
+        <path d="M280 72 L332 72" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#o1-arrow)"/>
+        <path d="M560 72 L612 72" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#o1-arrow)"/>
+        <path d="M730 104 L730 172" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#o1-arrow)"/>
+        <path d="M670 260 L670 300 L480 300 L480 342" fill="none" stroke="#B45309" stroke-width="2.2" marker-end="url(#o1-arrow-accent)"/>
+        <path d="M620 382 L692 382" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#o1-arrow)"/>
+        <path d="M850 220 L1110 220 L1110 342" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#o1-arrow)"/>
+
+        <!-- chips -->
+        <rect x="528" y="278" width="92" height="20" rx="10" fill="#FFFFFF" stroke="rgba(180,83,9,0.45)" stroke-width="1.2"/><text x="574" y="292" fill="#B45309" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">ROOM FREE</text>
+        <rect x="864" y="190" width="68" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="898" y="204" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">ADJUST</text>
+        <rect x="1000" y="286" width="104" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="1052" y="300" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">PARTIAL / BUSY</text>
+
+        <!-- row 1 -->
+        <rect x="40" y="36" width="240" height="72" rx="36" fill="#1E3A8A" filter="url(#o1-lift-strong)"/>
+        <text x="160" y="68" fill="#FFFFFF" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Offer times</text>
+        <text x="160" y="86" fill="rgba(255,255,255,0.72)" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">TBD · Rescheduling</text>
+
+        <rect x="340" y="40" width="220" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#o1-lift)"/>
+        <text x="450" y="68" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Pick up to three slots</text>
+        <text x="450" y="86" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">1-hour duration default</text>
+
+        <rect x="620" y="40" width="220" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#o1-lift)"/>
+        <text x="730" y="68" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Availability check</text>
+        <text x="730" y="86" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">testing-room calendar</text>
+
+        <!-- decision -->
+        <polygon points="610,220 650,180 810,180 850,220 810,260 650,260" fill="#FFFFFF" filter="url(#o1-lift)"/>
+        <polygon points="610,220 650,180 810,180 850,220 810,260 650,260" fill="#FFFFFF" stroke="rgba(30,58,138,0.40)" stroke-width="1.6"/>
+        <text x="730" y="216" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Room fully</text>
+        <text x="730" y="232" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">free?</text>
+
+        <!-- row 3 -->
+        <rect x="340" y="350" width="280" height="64" rx="14" fill="rgba(245,158,11,0.10)" stroke="#B45309" stroke-width="2.2" filter="url(#o1-lift-strong)"/>
+        <text x="480" y="378" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Create the form</text>
+        <text x="480" y="396" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">one Google Form per offer</text>
+
+        <rect x="700" y="350" width="240" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#o1-lift)"/>
+        <text x="820" y="378" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Draft email &amp; send</text>
+        <text x="820" y="396" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">composer opens after saving</text>
+
+        <rect x="980" y="350" width="260" height="64" rx="14" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.6" stroke-dasharray="6,4"/>
+        <text x="1110" y="372" fill="#475569" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Adjust or proceed</text>
+        <text x="1110" y="390" fill="#64748B" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">conflicts explained</text>
+        <text x="1110" y="404" fill="#64748B" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">per row · Create anyway</text>
+      </svg>
+    </div>
+
+    <!-- T1 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 1</p>
+        <h3>Open the offer dialog</h3>
+        <ol>
+          <li>In the schedule table, find the family’s open row and click <strong>Offer times</strong> in the <strong>Actions</strong> column (<span class="num">1</span>). It appears on <strong>TBD</strong> and <strong>Rescheduling</strong> rows — and on rows DRDB <em>closed as stale</em>, whose status was TBD. Saving an offer on a stale row reopens it as TBD; the dialog tells you before you commit. A row a person rejected stays closed: manual rejection is final.</li>
+          <li>If the lab’s Google connection predates Forms, you won’t get a broken form — you’ll get a prompt to <strong>Reconnect Google in Settings</strong>.</li>
+          <li>Every study on the schedule needs a <strong>testing room</strong> on file, and an offer can’t span two in-person rooms. Online-only schedules simply skip the room check.</li>
+        </ol>
+        <p class="tip">Families marked <em>Interested</em> or <em>Left a message</em> are recorded as TBD, so they show up here too — this is the fastest path from “call me back” to a booked visit.</p>
+      </div>
+      <div class="shot ui" style="padding: 30px 18px 22px;">
+        <span class="shot-label">Schedule table · Actions</span>
+        <div class="card" style="padding: 12px 14px;">
+          <div style="display: flex; gap: 14px; align-items: center;">
+            <div style="flex: 1;">
+              <div class="name">Nora Ahmadi <span class="sub">2m, F · Family 4471</span></div>
+              <div class="sub">Leila Ahmadi · Baby Faces</div>
+            </div>
+            <span class="chip chip-tbd" style="background: #E0E8E6; color: #003D33; font-weight: 600; border-radius: 6px; padding: 3px 9px;">TBD</span>
+            <span class="btn btn-text btn-small ring" style="text-transform: none;">▦ Offer times</span><span class="callout inline">1</span>
+          </div>
+        </div>
+        <div class="dlg" style="margin-top: 14px;">
+          <div class="dlg-head">▦ Offer times <span class="x">✕</span></div>
+          <div class="dlg-body" style="padding-top: 10px;">
+            <div style="background: #EFF6FF; border-radius: 8px; padding: 9px 11px; font-size: 10.5px; line-height: 1.5; color: #1F2937;">This schedule was closed as stale. Saving the offer reopens it as <strong>TBD</strong>.</div>
+            <p class="caption" style="margin-top: 8px;">Seen when the row was auto-rejected from TBD. The family never has to start over.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- T2 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 2</p>
+        <h3>Pick times, watch the room check</h3>
+        <ul>
+          <li>Choose the <strong>Appointment duration</strong> first (<span class="num">2</span>) — <strong>1 hour (default)</strong>, or another value from the dropdown (30–180 minutes). The duration you pick is used for every slot, the room check, and the calendar event when the visit is booked.</li>
+          <li>Add one to three rows with the same date and time controls as booking, in your <strong>lab’s time zone</strong>. Each row gets a live chip (<span class="num">2</span>): <strong>Fully available</strong>, <strong>Partially available</strong>, <strong>Unavailable</strong>, or <strong>Availability unknown</strong> if the calendar can’t be read. A slot the calendar has clear but another family is already deciding on shows <strong>Free, but offered to another family</strong> in amber instead of the green chip.</li>
+          <li>Under each row, every conflict is explained (<span class="num">3</span>): a <strong>booked study appointment</strong> (with its studies and time), a time <strong>offered to</strong> or <strong>chosen by another family</strong>, or an <strong>other event on the room calendar</strong>. The row’s own schedule never lists its own bookings. You decide whether to move the time or go ahead.</li>
+        </ul>
+        <p>When you click <strong>Create form</strong> (<span class="num">4</span>), the room calendar is checked once more. If any time is not fully free on the calendar — even a conflict you already saw — a <em>“Room availability changed”</em> popup lists the conflicts and offers <strong>Review times</strong> or <strong>Create anyway</strong>. Unknown availability asks for confirmation too. A time that is free on the calendar but offered to another family does not trigger the popup; that warning lives only in the picker, so check it there.</p>
+      </div>
+      <div class="shot ui" style="padding: 30px 18px 22px;">
+        <span class="shot-label">Offer times · picker</span>
+        <div class="p" style="font-size: 10.5px; color: #6B7280; margin-bottom: 8px;">Offer up to three times in America/New_York. Availability is checked on <b style="color:#111827;">Behaviour Room</b>.</div>
+        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 12px;"><div class="field plain" style="max-width: 210px;"><small>Appointment duration</small>1 hour (default) <span>▾</span></div><span class="callout inline">2</span></div>
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
+          <div class="field plain" style="max-width: 150px;"><small>Date 1</small>2027-01-20 <span>▦</span></div>
+          <div class="field plain" style="max-width: 70px;"><small>Hour</small>10 <span>▾</span></div><span style="color:#6B7280;">:</span>
+          <div class="field plain" style="max-width: 70px;"><small>Min</small>00 <span>▾</span></div>
+          <span class="chip chip-ok" style="border-radius: 6px;">✓ Fully available</span>
+        </div>
+        <div style="margin-bottom: 10px;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div class="field plain ring" style="max-width: 150px;"><small>Date 2</small>2027-01-21 <span>▦</span></div>
+            <div class="field plain" style="max-width: 70px;"><small>Hour</small>14 <span>▾</span></div><span style="color:#6B7280;">:</span>
+            <div class="field plain" style="max-width: 70px;"><small>Min</small>30 <span>▾</span></div>
+            <span class="chip chip-warn ring" style="border-radius: 6px;">⚠ Partially available</span><span class="callout inline">2</span>
+          </div>
+          <ul class="conflict-list" style="margin: 8px 0 0 0; padding-left: 18px; font-size: 10px; color: #6B7280; line-height: 1.6;">
+            <li><span style="color:#DC2626;">📅</span> Booked study appointment: Word Learning in Toddlers, 2:00–3:00 PM</li>
+            <li><span style="color:#B45309;">🕑</span> Offered to another family (Baby Faces), 2:30–3:30 PM; reply due Jan 24 <span class="callout inline">3</span></li>
+          </ul>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px;">
+          <span class="btn btn-text btn-small">+ Add another time</span>
+          <span class="btn btn-flat btn-small ring">Create form</span><span class="callout inline">4</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- T3 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 3</p>
+        <h3>Create the form, send the note</h3>
+        <ol>
+          <li><strong>Create form</strong> builds one Google Form with a required question listing your times plus <strong>None of these times work</strong>. That last choice opens a second field where the family can type a day that suits them — so a family you’d otherwise lose gets heard. DRDB then shows the <strong>offered times with their form links</strong> (<span class="num">5</span>): each link opens the same form with that time already selected.</li>
+          <li>Send uses the DRDB composer you know, and it only opens <em>after</em> the offer is saved. Use <strong>Copy reply</strong> to paste the draft into the family’s original invitation thread; <strong>Preview</strong> then <strong>Send email</strong> stay explicit — nothing goes out on its own.</li>
+          <li>The email lists each time as a link, says the deadline, and reminds the family to press <strong>Submit</strong> (<span class="num">6</span>) — a filled-in form that’s never submitted is the most common non-reply there is.</li>
+        </ol>
+        <p class="tip">If Google won’t yield the prefill format one day, DRDB says so: the offer still works with <strong>one plain form link</strong>, and families choose their time inside the form.</p>
+      </div>
+      <div style="display: grid; gap: 14px;">
+        <div class="shot ui" style="padding: 30px 18px 22px;">
+          <span class="shot-label">Saved offer</span>
+          <div class="dlg">
+            <div class="dlg-head">▦ Offer times <span class="x">✕</span></div>
+            <div class="dlg-body">
+              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+                <span class="chip chip-info">Waiting for the family</span>
+                <span class="sub">60 minutes · Behaviour Room · Respond by Jan 19, 10:00 AM</span>
+              </div>
+              <table>
+                <thead><tr class="grid-head"><th>Offered time</th><th style="text-align: right;">Form link</th></tr></thead>
+                <tbody>
+                  <tr class="row"><td class="ring" style="outline-offset: 2px;">Wednesday, January 20 at 10:00 AM</td><td style="text-align: right;"><span class="btn btn-text btn-small">Open</span><span class="callout inline">5</span></td></tr>
+                  <tr class="row"><td>Friday, January 22 at 10:00 AM</td><td style="text-align: right;"><span class="btn btn-text btn-small">Open</span></td></tr>
+                  <tr class="row"><td>Saturday, January 23 at 9:30 AM</td><td style="text-align: right;"><span class="btn btn-text btn-small">Open</span></td></tr>
+                </tbody>
+              </table>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px;">
+                <span class="btn btn-grey btn-small" style="color:#DC2626;">Withdraw</span>
+                <span style="display: inline-flex; gap: 6px;"><span class="btn btn-text btn-small">Replace offer</span><span class="btn btn-flat btn-small">Draft email</span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="shot ui" style="padding: 30px 18px 22px;">
+          <span class="shot-label">Family email · draft <span class="callout inline">6</span></span>
+          <div class="email">
+            <div class="subj">From: <b>Infant Cognition Lab</b> · Subject: <b>Choose a time for Nora’s study visit</b></div>
+            <p>Dear Leila,</p>
+            <p>Thank you for your interest in our study with Nora! Here are some times that could work for your visit:</p>
+            <ul style="padding-left: 18px; margin-bottom: 8px; color:#1E40AF;">
+              <li>Wednesday, January 20 at 10:00 AM</li>
+              <li>Friday, January 22 at 10:00 AM</li>
+              <li>Saturday, January 23 at 9:30 AM</li>
+            </ul>
+            <p>Click the time that works best for you. The form opens with that time selected; please press <strong>Submit</strong> to send it to us. If none of these times work, open the form, choose “None of these times work”, and tell us which days and times suit you.</p>
+            <p>Please respond by <strong>Tuesday, January 19 at 10:00 AM EST</strong>. We will confirm your appointment separately once we hear from you.</p>
+            <p class="caption" style="margin-bottom: 0;">Same recipient, preview and send flow as every other DRDB email — <b>Copy reply</b> pastes it into the invitation thread.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PART 2 ================= -->
+    <section class="part" id="respond">
+      <p class="eyebrow">Part 2</p>
+      <h2>The family chooses</h2>
+      <p>Now the form works without you. DRDB reads it every ten minutes, and the <strong>earliest valid response wins</strong> — a second submission can’t undo the first. At the deadline DRDB closes the form on its next poll, within about ten minutes, and ignores any answer submitted after the deadline; what’s left is yours: read the answer, recheck the room, and book in the usual flow.</p>
+    </section>
+
+    <div class="diagram-container">
+      <svg class="flow" viewBox="0 0 1280 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="o2-title o2-desc">
+        <title id="o2-title">Time offer response lifecycle</title>
+        <desc id="o2-desc">After the form is sent the offer waits for the family; when they reply, DRDB records it within ten minutes — a picked slot can be booked after a room recheck, a suggested alternative leads to new times, and a response alone never books anything.</desc>
+        <defs>
+          <marker id="o2-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#475569"/></marker>
+          <marker id="o2-arrow-accent" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#B45309"/></marker>
+          <pattern id="o2-dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="rgba(30,58,138,0.08)"/></pattern>
+          <filter id="o2-lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3.5" flood-color="#1E3A8A" flood-opacity="0.16"/></filter>
+          <filter id="o2-lift-strong" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#1E3A8A" flood-opacity="0.22"/></filter>
+        </defs>
+        <rect width="100%" height="100%" fill="#F8FAFC"/>
+        <rect width="100%" height="100%" fill="url(#o2-dots)" opacity="0.55"/>
+
+        <!-- zone -->
+        <rect x="300" y="140" width="940" height="300" rx="16" fill="#FFFFFF"/>
+        <rect x="300" y="140" width="940" height="40" rx="16" fill="rgba(30,58,138,0.05)"/>
+        <rect x="300" y="168" width="940" height="12" fill="rgba(30,58,138,0.05)"/>
+        <line x1="300" y1="180" x2="1240" y2="180" stroke="rgba(30,58,138,0.10)"/>
+        <rect x="300" y="140" width="940" height="300" rx="16" fill="none" stroke="#E2E8F0" stroke-width="1.2"/>
+        <text x="324" y="165" fill="#1E3A8A" font-size="11" font-weight="500" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.18em">OFFER LIFECYCLE</text>
+        <text x="1216" y="165" fill="rgba(30,58,138,0.55)" font-size="11" font-weight="500" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.18em" text-anchor="end">POLLED EVERY 10 MINUTES · ONE RESPONSE WINS</text>
+
+        <!-- connectors -->
+        <path d="M280 232 L352 232" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#o2-arrow)"/>
+        <path d="M560 232 L632 232" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#o2-arrow)"/>
+        <path d="M700 272 L700 292 L500 292 L500 322" fill="none" stroke="#B45309" stroke-width="2.2" marker-end="url(#o2-arrow-accent)"/>
+        <path d="M820 272 L820 322" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#o2-arrow)"/>
+
+        <!-- chips -->
+        <rect x="568" y="206" width="56" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="596" y="220" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">REPLIED</text>
+        <rect x="554" y="264" width="72" height="20" rx="10" fill="#FFFFFF" stroke="rgba(180,83,9,0.45)" stroke-width="1.2"/><text x="590" y="278" fill="#B45309" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">CHOSEN</text>
+        <rect x="832" y="280" width="104" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="884" y="294" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">SUGGESTED</text>
+
+        <!-- start -->
+        <rect x="40" y="196" width="240" height="72" rx="36" fill="#1E3A8A" filter="url(#o2-lift-strong)"/>
+        <text x="160" y="228" fill="#FFFFFF" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Form sent to family</text>
+        <text x="160" y="246" fill="rgba(255,255,255,0.72)" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">deadline: 7 days · last slot</text>
+
+        <!-- waiting -->
+        <rect x="360" y="200" width="200" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#o2-lift)"/>
+        <text x="460" y="228" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Waiting for the family</text>
+        <text x="460" y="246" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">form still open</text>
+
+        <!-- decision -->
+        <polygon points="640,232 680,192 840,192 880,232 840,272 680,272" fill="#FFFFFF" filter="url(#o2-lift)"/>
+        <polygon points="640,232 680,192 840,192 880,232 840,272 680,272" fill="#FFFFFF" stroke="rgba(30,58,138,0.40)" stroke-width="1.6"/>
+        <text x="760" y="226" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Picked a proposed</text>
+        <text x="760" y="242" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">time?</text>
+
+        <!-- outcomes -->
+        <rect x="360" y="330" width="280" height="64" rx="14" fill="rgba(245,158,11,0.10)" stroke="#B45309" stroke-width="2.2" filter="url(#o2-lift-strong)"/>
+        <text x="500" y="358" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Book this time</text>
+        <text x="500" y="376" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">room re-checked · normal flow</text>
+        <text x="500" y="414" fill="#64748B" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">a response never books anything by itself</text>
+
+        <rect x="700" y="330" width="260" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#o2-lift)"/>
+        <text x="830" y="358" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Family suggested a time</text>
+        <text x="830" y="376" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">review it · offer new times</text>
+        <text x="830" y="414" fill="#64748B" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">Replace offer closes the old form</text>
+      </svg>
+    </div>
+
+    <!-- T4 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 1</p>
+        <h3>The family answers — you get told</h3>
+        <ul>
+          <li>Within about ten minutes, the schedule row changes: a green <strong>Family chose a time</strong> (or <strong>Family suggested a time</strong>) chip, plus a <strong>red dot</strong> on the row’s chip and <strong>Offered times</strong> button (<span class="num">1</span>). The dot is for one person: the researcher responsible for the schedule, else whoever created the offer, else a lab manager, PI or Admin.</li>
+          <li>That person also gets a separate email (<span class="num">2</span>) — <em>“A family chose an appointment time”</em> — with the exact choice, the timestamp, and a link straight to the schedule. The email failing doesn’t hide the response: the red dot stays and the mail retries on its own.</li>
+          <li>The dot clears when that person opens the offer — through <strong>Offered times</strong> or the email’s link, which opens it directly — or when the schedule is booked or closed. Everyone else in the lab still sees the response — nothing is hidden in one person’s mailbox.</li>
+        </ul>
+        <p class="tip">The form doesn’t collect emails, so in theory a forwarded link could be answered by someone else. If a response’s timing or wording looks off, glance at the submission in the form and sanity-check with the family before booking.</p>
+      </div>
+      <div style="display: grid; gap: 14px;">
+        <div class="shot ui" style="padding: 30px 18px 22px;">
+          <span class="shot-label">Schedule table · answered</span>
+          <div class="card" style="padding: 12px 14px;">
+            <div style="display: flex; gap: 14px; align-items: center;">
+              <div style="flex: 1;">
+                <div class="name">Nora Ahmadi <span class="sub">2m, F · Family 4471</span></div>
+                <div class="sub">Leila Ahmadi · Baby Faces</div>
+              </div>
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+                <span class="chip chip-tbd" style="background: #E0E8E6; color: #003D33; font-weight: 600; border-radius: 6px; padding: 3px 9px;">TBD</span>
+                <span class="chip ring" style="background: #DCFCE7; color: #166534; font-weight: 700; border-radius: 6px; font-size: 9.5px; position: relative;">Family chose a time<span class="dot corner"></span></span><span class="callout inline">1</span>
+              </div>
+              <span class="btn btn-text btn-small" style="text-transform: none;">▦ Offered times</span>
+            </div>
+          </div>
+        </div>
+        <div class="shot ui" style="padding: 30px 18px 22px;">
+          <span class="shot-label">Recruiter email <span class="callout inline">2</span></span>
+          <div class="email">
+            <div class="subj">From: <b>Infant Cognition Lab</b> · To: <b>Priya Raman</b> · Subject: <b>A family chose an appointment time</b></div>
+            <span class="staff">Staff notification</span>
+            <p>Hi Priya,</p>
+            <p>A family responded to the times you offered for schedule #4471 (Baby Faces) on Jan 13, 2027 at 9:26 AM.</p>
+            <p>They chose <strong>Wednesday, January 20 at 10:00 AM</strong>.</p>
+            <p><a href="#" style="color:#2563EB;">Open the schedule in DRDB</a> to follow up or book the appointment. A response does not book anything until you confirm it.</p>
+            <p class="caption" style="margin-bottom: 0;">Suggested-time replies arrive as <b>“A family suggested a different appointment time”</b> and point you to their message in DRDB.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- T5 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 2</p>
+        <h3>Confirm the booking — the decision stays yours</h3>
+        <ol>
+          <li>Open the offer: the response sits at the top — <strong>The family chose Wednesday, January 20 at 10:00 AM</strong> — or <strong>None of the times worked</strong> with <em>They suggested: …</em> in the family’s own words.</li>
+          <li>For a chosen time, <strong>Check room</strong> re-runs the calendar check for that slot. If someone booked the room while the family was deciding, you’re warned before anything is saved, and you can offer new times instead.</li>
+          <li><strong>Book this time</strong> (<span class="num">3</span>) hands off to the usual schedule dialog with the chosen time filled in — assign experimenters, confirm, done. Keep that time as it is: DRDB then saves the offer’s duration with the booking, so the calendar event is the right length, and closes the offer. If you change the time, it becomes an ordinary booking with the 1-hour default. If you already saw a warning and want it anyway, the button becomes <strong>Book anyway</strong>.</li>
+          <li>For a suggested time, reply to the family and use <strong>Replace offer</strong> with times that fit — or just book a negotiated time the usual way. The response record stays as history either way.</li>
+        </ol>
+      </div>
+      <div class="shot ui" style="padding: 30px 18px 22px;">
+        <span class="shot-label">Offer · response arrived</span>
+        <div class="dlg">
+          <div class="dlg-head">▦ Offer times <span class="x">✕</span></div>
+          <div class="dlg-body">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+              <span class="chip" style="background: #DCFCE7; color: #166534; font-weight: 600;">Family responded</span>
+              <span class="sub">60 minutes · Behaviour Room · Respond by Jan 19, 10:00 AM</span>
+            </div>
+            <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 11px; line-height: 1.55;">
+              <b>The family chose Wednesday, January 20 at 10:00 AM</b>
+              <div class="sub" style="margin-top: 3px;">Responded Jan 13, 9:26 AM. A response does not book anything until you confirm it.</div>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <span class="btn btn-grey btn-small" style="color:#DC2626;">Withdraw</span>
+              <span style="display: inline-flex; gap: 6px; align-items: center;">
+                <span class="btn btn-text btn-small">Check room</span>
+                <span class="btn btn-text btn-small">Replace offer</span>
+                <span class="btn btn-flat btn-small ring">Book this time</span><span class="callout inline">3</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- T6 -->
+    <section class="step">
+      <div>
+        <p class="step-num">Step 3</p>
+        <h3>Deadlines, replacement, withdrawal</h3>
+        <ul>
+          <li>The deadline is the <strong>earlier of seven days and the last offered time</strong>, shown as <em>Respond by …</em> everywhere. A reply that arrives before it wins — even mid-poll or seconds before expiry; one after it doesn’t.</li>
+          <li>At the deadline DRDB does a final read and closes the form. The form stays published so you can still review it; the family sees it no longer accepts responses.</li>
+          <li><strong>Replace offer</strong> closes the current form and opens a new one — old links visibly stop working. <strong>Withdraw</strong> pulls an offer. Confirming, closing or rejecting the schedule closes the form too.</li>
+          <li>If the family’s chosen time has <strong>already passed</strong> by the time you see it, DRDB keeps the reply and tells you — offer new times. A past slot can never be booked.</li>
+        </ul>
+      </div>
+      <div style="display: grid; gap: 14px;">
+        <div class="shot ui">
+          <span class="shot-label">Offer states at a glance</span>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <span class="chip chip-info">Waiting for the family</span>
+            <span class="chip chip-ok" style="border-radius: 999px;">Family responded</span>
+            <span class="chip chip-warn">Expired</span>
+            <span class="chip chip-grey">Replaced</span>
+            <span class="chip chip-grey">Withdrawn</span>
+            <span class="chip chip-grey">Closed</span><span class="callout inline">4</span>
+          </div>
+          <p class="caption" style="margin-top: 10px;">Only <b>Waiting for the family</b> accepts submissions. The others keep the record and the family’s answer, visible to your lab.</p>
+        </div>
+        <div class="shot ui" style="padding: 30px 18px 22px;">
+          <span class="shot-label">After the deadline</span>
+          <div class="dlg">
+            <div class="dlg-head">▦ Offer times <span class="x">✕</span></div>
+            <div class="dlg-body">
+              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+                <span class="chip chip-warn ring">Expired</span>
+                <span class="sub">This offer is closed. Create a new offer to send other times.</span>
+              </div>
+              <div style="display: flex; justify-content: flex-end; gap: 6px;"><span class="btn btn-flat btn-small">New offer</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= REFERENCE ================= -->
+    <p class="section-title" id="reference">Good to know</p>
+    <div class="cards">
+      <div class="ref">
+        <h4>What the family sees</h4>
+        <ul>
+          <li>One form, one tap: each email link opens with the matching time pre-selected, plus <strong>None of these times work</strong> leading to a free-text field for a better time.</li>
+          <li>They must still press <strong>Submit</strong> — the email says so. The form collects no emails or names (keep those in DRDB), and the title stays generic.</li>
+          <li>Anyone with the link can answer — so confirm anything that looks off with the family before booking.</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h4>Offers and the room</h4>
+        <ul>
+          <li>Version 1 puts <strong>no hold on the room calendar</strong>: while a family decides, someone else can still book an offered time. The picker shows other families’ offered and chosen times, and the booking-time recheck warns if the room got taken.</li>
+          <li>An offer uses one testing room; a schedule spanning two in-person rooms is blocked with an explanation. Online-only offers skip the check entirely.</li>
+          <li>Saving an offer creates no calendar events at all — the room learns about the visit only when you book.</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h4>Schedule status rules</h4>
+        <ul>
+          <li>Offers work on <strong>TBD</strong>, <strong>Rescheduling</strong>, and schedules <strong>auto-rejected from TBD</strong> (“closed as stale”). A timely reply after auto-rejection restores the prior status — and on Rescheduling, the original appointment is preserved.</li>
+          <li>Manual rejection is final. If another lab now holds the family, reactivation is blocked without ownership changing. The response is kept, and the usual recipient (the recruiter, else the offer’s creator, else a lab manager, PI or Admin) sees the reason in their email and in the offer.</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h4>One response wins</h4>
+        <ul>
+          <li>Polling runs every 10 minutes plus a final read at expiry; replies are matched by exact labels and ordered by submission time. The first valid, in-time response is recorded — once, even if the poll runs twice.</li>
+          <li>Choices already past when submitted are ignored; a valid choice that passes before review is kept and prompts you for new times.</li>
+          <li>A response alone never creates an appointment, one email and one badge go out, and a failed email retries without duplicates.</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h4>Google connection</h4>
+        <ul>
+          <li>The lab’s Google connection needs Forms permissions. Labs connected earlier can still open <strong>Offer times</strong>, but the dialog shows a <strong>Reconnect Google</strong> prompt in place of the picker until an Admin reconnects it in Settings.</li>
+          <li>Prefilled links rely on a Google page format DRDB reads with care; when it can’t be read, the offer still works with one plain form link and says so.</li>
+        </ul>
+      </div>
+      <div class="ref">
+        <h4>Later: tentative holds</h4>
+        <ul>
+          <li>Not live yet. If rooms really do get taken while families decide, a planned next step places <strong>48-hour tentative holds</strong> on the room calendar — Banana-yellow placeholder events. When the family picks a time, the other holds are released and the chosen one is kept 48 more hours for booking; all holds go on expiry, withdrawal, or a suggested-time reply.</li>
+          <li>DRDB is quietly measuring that already: each booking-time check records whether the room had been taken, and the numbers decide whether holds get built.</li>
+        </ul>
+      </div>
+    </div>
+
+    <footer>Sources: ScheduleTimeOfferDialog.vue · ScheduleTableNew.vue · scheduleOffers.js · scheduleTimeOffers.js (routes) · scheduleTimeOfferService.js · scheduleTimeOfferRules.js · googleFormsOffer.js · scheduler.js · emailComponent.vue · migrate_schedule_time_offers.sql · google-forms-time-slot-offers-plan.md</footer>
+  </div>
+</body>
+</html>
