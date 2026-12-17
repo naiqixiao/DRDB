@@ -314,6 +314,10 @@ exports.createSchedule = async (newScheduleInfo, oAuth2Client, labId, timeZone, 
       transaction, requesterId,
     });
 
+    delete newScheduleInfo.BookedDurationMinutes;
+    if (newScheduleInfo.offerBooking) {
+      await require("./scheduleTimeOfferService").applyBooking(newScheduleInfo, labId, transaction, requesterId);
+    }
     // Keep existing appointment IDs on a move, including links from used approvals.
     const schedule = await model.schedule.create({ ...newScheduleInfo, Appointments: added }, {
       include: [model.appointment],
@@ -385,7 +389,7 @@ exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZo
 
   await reengagement.appointmentTransaction(async (transaction) => {
     const parent = await model.schedule.findByPk(updatedScheduleInfo.id, {
-      attributes: ["id", "Status", "FK_Family"], transaction, lock: true,
+      attributes: ["id", "Status", "FK_Family", "AppointmentTime"], transaction, lock: true,
     });
     if (!parent) throw Object.assign(new Error("Schedule not found."), { status: 404 });
     applyClosureFields(updatedScheduleInfo, { creating: false, previousStatus: parent.Status });
@@ -397,6 +401,14 @@ exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZo
       app.FK_Schedule = parent.id;
     }
     updatedScheduleInfo.FK_Family = parent.FK_Family;
+    delete updatedScheduleInfo.BookedDurationMinutes;
+    if (updatedScheduleInfo.Status === "Confirmed") {
+      if (updatedScheduleInfo.offerBooking) {
+        await require("./scheduleTimeOfferService").applyBooking(updatedScheduleInfo, labId, transaction, requesterId);
+      } else if (parent.Status !== "Confirmed" || +new Date(parent.AppointmentTime) !== +updatedScheduleInfo.AppointmentTime) {
+        updatedScheduleInfo.BookedDurationMinutes = null;
+      }
+    }
     const attempts = await changedAppointments(updatedScheduleInfo.Appointments, parent.id, transaction);
     const claims = await reengagement.claimExceptionsForNewAppointments(attempts, {
       transaction, requesterId,
@@ -477,6 +489,9 @@ exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZo
     }
   });
 
+  // Close any offered-times form the new status ends (see scheduleTimeOfferService).
+  setImmediate(() => require("./scheduleTimeOfferService").onScheduleChanged(updatedScheduleInfo.id));
+
   // 5. Return the fully populated updated Schedule
   const updated = await searchSchedules({ id: updatedScheduleInfo.id });
   return updated[0];
@@ -499,4 +514,5 @@ exports.deleteSchedule = async (scheduleId, oAuth2Client) => {
 
   // Delete the schedule from the database
   await model.schedule.destroy({ where: { id: scheduleId } });
+  setImmediate(() => require("./scheduleTimeOfferService").onScheduleChanged(scheduleId));
 };

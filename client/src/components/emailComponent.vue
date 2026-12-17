@@ -160,6 +160,7 @@ import email from "@/services/email";
 import family from "@/services/family";
 import ai from "@/services/ai";
 import moment from "moment";
+import momentTz from "moment-timezone";
 import { buildConfirmationOpening } from "@/assets/JS/emailOpenings";
 import DOMPurify from "dompurify";
 import RichTextEditor from "@/components/RichTextEditor.vue";
@@ -197,6 +198,8 @@ export default {
     // the earlier contact may have been long ago or by phone, so the email
     // says so and repeats the study description.
     reengagement: Boolean,
+    // For emailType "TimeOffer": { links, expiresAt, timeZone, prefilled }.
+    timeOffer: { type: Object, default: null },
   },
   data() {
     return {
@@ -268,6 +271,9 @@ export default {
           break;
         case "Reminder":
           this.emailSubject = "Reminder for your study appointment with " + this.childNames();
+          break;
+        case "TimeOffer":
+          this.emailSubject = "Choose a time for " + this.childNames() + "'s study visit";
           break;
         case "ThankYou":
           this.emailSubject = "Thank you for your participation!";
@@ -417,7 +423,9 @@ export default {
       const studyInfo = this.emailStudyInfo();
       let emailObj = "";
 
-      if (this.emailType === "ThankYou") {
+      if (this.emailType === "TimeOffer") {
+        emailObj = opening + this.timeOfferBody() + closing;
+      } else if (this.emailType === "ThankYou") {
         emailObj = opening + studyInfo + TYclosing;
       } else {
         if (this.appointments && this.appointments.length > 0 && this.appointments[0].Study && this.appointments[0].Study.StudyType === "Online") {
@@ -466,6 +474,9 @@ export default {
             }
             opening = "<p>Dear " + parentName + ",</p><p>This is " + this.store.labName + ". We hope this email finds you well!</p><p>We are writing to follow up with our previous email regarding inviting " + this.childNames() + " to participate in our study.</p><p>We would appreciate it if you could provide us with your availability by replying to this email. We will do our best to find a time that works for you and " + this.childNames() + ".</p>";
             break;
+          case "TimeOffer":
+            opening = "<p>Dear " + this.escapeHtml(parentName) + ",</p><p>Thank you for your interest in our study with " + this.escapeHtml(this.childNames()) + "! Here are some times that could work for your visit:</p>";
+            break;
           case "ThankYou":
             opening = "<p>Dear " + parentName + ",</p><p>Thank you so much for participating in our study with " + this.childNames() + "! We had a wonderful time with you both! :-) </p>";
             break;
@@ -489,6 +500,24 @@ export default {
         return opening;
       }
       return "";
+    },
+
+    // A list of the offered times, each linking to the same Google Form with
+    // that time selected (docs/google-forms-time-slot-offers-plan.md).
+    timeOfferBody() {
+      const offer = this.timeOffer;
+      if (!offer?.links?.length) return "";
+      const none = offer.links[offer.links.length - 1];
+      const times = offer.links.slice(0, -1);
+      const zone = offer.timeZone || this.store.timeZone;
+      const deadline = offer.expiresAt ? momentTz(offer.expiresAt).tz(zone).format("dddd, MMMM D [at] h:mm A z") : "";
+      const link = (url, text) => "<a href='" + this.escapeHtml(url) + "'>" + this.escapeHtml(text) + "</a>";
+      const list = "<ul>" + times.map((item) => "<li>" + (offer.prefilled ? link(item.url, item.label) : this.escapeHtml(item.label)) + "</li>").join("") + "</ul>";
+      const how = offer.prefilled
+        ? "<p>Click the time that works best for you. The form opens with that time selected; please press <strong>Submit</strong> to send it to us. If none of these times work, " + link(none.url, "open the form") + ", choose \u201cNone of these times work\u201d, and tell us which days and times suit you.</p>"
+        : "<p>Please " + link(none.url, "open this form") + " and choose the time that works best, then press <strong>Submit</strong>. If none of these times work, choose \u201cNone of these times work\u201d and tell us which days and times suit you.</p>";
+      return list + how + (deadline ? "<p>Please respond by " + this.escapeHtml(deadline) + ". " : "<p>") +
+        "We will confirm your appointment separately once we hear from you.</p>";
     },
 
     emailStudyInfo() {

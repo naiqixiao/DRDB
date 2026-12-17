@@ -284,6 +284,7 @@ exports.personnelHistory = PersonnelHistory;
 exports.reengagementException = ReengagementException;
 exports.sequelize = sequelize;
 Object.assign(exports, require("./familyEmailTracking")(sequelize));
+Object.assign(exports, require("./scheduleTimeOffer")(sequelize));
 
 const { seedDatabase } = require("../utils/seeder");
 const { patchLegacyFamilySchemaIfNeeded } = require("../utils/familySchemaPatch");
@@ -367,6 +368,7 @@ async function patchLegacyPersonnelSchemaIfNeeded() {
 exports.schemaReady = (async () => {
   const failures = [];
   const steps = [
+    ["Offer schema upgrade", () => require("../utils/offerSchemaPatch")(sequelize.getQueryInterface())],
     ["Database synchronization", () => sequelize.sync({ force: false })],
     ["Lab timezone migration", () => require("../utils/labSchemaPatch").patchLabTimezoneSchema(sequelize.getQueryInterface())],
     ["Family schema migration", () => patchLegacyFamilySchemaIfNeeded(sequelize.getQueryInterface())],

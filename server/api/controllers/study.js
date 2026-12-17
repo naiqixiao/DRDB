@@ -54,6 +54,10 @@ function collectStudyProblems(info, { AgeGroups, lenient = false }) {
   return problems;
 }
 
+// Every study needs a testing room, online studies included: offered times and
+// booked appointments use its calendar.
+const TESTING_ROOM_PROBLEM = { field: "FK_TestingRoom", step: 1, message: "Choose a testing room for this study." };
+
 function rejectInvalidStudy(req, res, action, problems) {
   console.warn(
     `[study.${action}] rejected (400) user=${req.userData?.id ?? "unknown"} ` +
@@ -78,6 +82,7 @@ exports.create = asyncHandler(async (req, res) => {
   const { AgeGroups, PrerequisiteIds, ExclusionIds, User, ...incomingStudyInfo } = req.body;
   const newStudyInfo = normalizeStudyWritePayload(incomingStudyInfo);
   const problems = collectStudyProblems(newStudyInfo, { AgeGroups });
+  if (!newStudyInfo.FK_TestingRoom) problems.push(TESTING_ROOM_PROBLEM);
   if (problems.length > 0) return rejectInvalidStudy(req, res, "create", problems);
 
   try {
@@ -198,6 +203,9 @@ exports.update = asyncHandler(async (req, res) => {
   try {
     const previousStudy = await model.study.findByPk(ID);
     if (!previousStudy) return res.status(404).json({ error: "Study not found." });
+    const nextRoom = Object.prototype.hasOwnProperty.call(updatedStudyInfo, "FK_TestingRoom")
+      ? updatedStudyInfo.FK_TestingRoom : previousStudy.FK_TestingRoom;
+    if (!nextRoom) return rejectInvalidStudy(req, res, "update", [TESTING_ROOM_PROBLEM]);
     await model.sequelize.transaction(async (transaction) => {
       await model.study.update(updatedStudyInfo, { where: { id: ID }, transaction });
       if (roomOnly) return;

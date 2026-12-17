@@ -6,7 +6,10 @@
       density="default"
       style="border-radius: 12px; margin: 8px 16px 0 16px; max-width: calc(100% - 32px)"
     >
-      <v-app-bar-nav-icon @click.stop="drawer = !drawer"></v-app-bar-nav-icon>
+      <v-badge :model-value="offerBadges.count > 0" dot color="error" offset-x="10" offset-y="10">
+        <v-app-bar-nav-icon @click.stop="drawer = !drawer"
+          :aria-label="offerBadges.count ? 'Open navigation (new family responses)' : 'Open navigation'"></v-app-bar-nav-icon>
+      </v-badge>
 
       <v-toolbar-title class="title-text">
         <h2 class="text-h5 font-weight-bold ma-2">{{ $route.name }}</h2>
@@ -144,6 +147,8 @@
             "
           >
             <template v-slot:prepend>
+              <v-badge :model-value="nav.address === '/appointment' && offerBadges.count > 0" dot color="error"
+                offset-x="4" offset-y="4">
               <v-avatar
                 size="40"
                 :color="
@@ -159,6 +164,7 @@
                   >{{ nav.icon }}</v-icon
                 >
               </v-avatar>
+              </v-badge>
             </template>
             <v-list-item-title
               class="nav-title"
@@ -239,13 +245,14 @@ import login from "@/services/login";
 import { useMainStore } from "@/stores/mainStore";
 import brandingService from "@/services/branding";
 import ParkingBoard from "@/components/ParkingBoard.vue";
+import { offerBadges, refreshOfferBadges } from "@/utils/offerBadges";
 
 export default {
   name: "App",
   components: { ParkingBoard },
   setup() {
     const store = useMainStore();
-    return { store };
+    return { store, offerBadges };
   },
   data() {
     return {
@@ -410,6 +417,20 @@ export default {
     feedbackDialog(val) {
       val || this.closeFeedback();
     },
+    // Responses to offered times: refresh on navigation and every 5 minutes.
+    "$route.path"() {
+      refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute);
+    },
+  },
+
+  mounted() {
+    this.offerBadgeTimer = setInterval(() => {
+      refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute);
+    }, 5 * 60 * 1000);
+  },
+
+  beforeUnmount() {
+    clearInterval(this.offerBadgeTimer);
   },
 
   async created() {
@@ -427,6 +448,7 @@ export default {
         }
       }
     }
+    refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute);
   },
 };
 </script>

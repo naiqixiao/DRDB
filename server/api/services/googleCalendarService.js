@@ -34,7 +34,8 @@ async function createEvent(oAuth2Client, event) {
   };
 
   event.end = {
-    dateTime: start.clone().add(1, "h").format("YYYY-MM-DDTHH:mm:ss"),
+    // One hour unless the booking came from an offer with another duration.
+    dateTime: start.clone().add(event.durationMinutes || 60, "minutes").format("YYYY-MM-DDTHH:mm:ss"),
     timeZone: tz,
   };
 
@@ -70,7 +71,8 @@ async function updateEvent(oAuth2Client, event) {
   };
 
   event.end = {
-    dateTime: start.clone().add(1, "h").format("YYYY-MM-DDTHH:mm:ss"),
+    // One hour unless the booking came from an offer with another duration.
+    dateTime: start.clone().add(event.durationMinutes || 60, "minutes").format("YYYY-MM-DDTHH:mm:ss"),
     timeZone: tz,
   };
 

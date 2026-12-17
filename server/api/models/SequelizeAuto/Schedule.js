@@ -8,6 +8,7 @@ module.exports = function(sequelize, DataTypes) {
 			allowNull: false,
 			primaryKey: true
 		},
+		BookedDurationMinutes: { type: DataTypes.INTEGER, allowNull: true },
 		AppointmentTime: {
 			type: DataTypes.DATE,
 			allowNull: true

@@ -1,0 +1,72 @@
+-- Offer times with Google Forms (docs/google-forms-time-slot-offers-plan.md).
+-- Back up the database first. Safe to run more than once on MariaDB 10.3+.
+-- Startup creates these tables automatically. Run this manually if it cannot.
+
+CREATE TABLE IF NOT EXISTS `ScheduleTimeOffer` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `FK_Schedule` INT NOT NULL,
+  `labId` INT NOT NULL,
+  `ActiveScheduleId` INT NULL,
+  `ReservationKey` INT NULL,
+  `status` VARCHAR(16) NOT NULL DEFAULT 'creating',
+  `formId` VARCHAR(128) NULL,
+  `responderUrl` VARCHAR(512) NULL,
+  `editUrl` VARCHAR(512) NULL,
+  `choiceQuestionId` VARCHAR(64) NULL,
+  `preferredQuestionId` VARCHAR(64) NULL,
+  `prefillEntry` VARCHAR(64) NULL,
+  `links` JSON NULL,
+  `formState` VARCHAR(16) NOT NULL DEFAULT 'open',
+  `createdBy` INT NOT NULL,
+  `recruiterId` INT NULL,
+  `durationMinutes` INT NOT NULL DEFAULT 60,
+  `testingRoomId` INT NULL,
+  `online` TINYINT(1) NOT NULL DEFAULT 0,
+  `timeZone` VARCHAR(64) NOT NULL,
+  `expiresAt` DATETIME NOT NULL,
+  `requestId` VARCHAR(64) NULL,
+  `responseId` VARCHAR(128) NULL,
+  `selectedSlotId` INT NULL,
+  `preferredText` TEXT NULL,
+  `respondedAt` DATETIME NULL,
+  `reactivated` TINYINT(1) NOT NULL DEFAULT 0,
+  `reactivationBlocked` VARCHAR(255) NULL,
+  `notifyRecipientId` INT NULL,
+  `emailState` VARCHAR(16) NOT NULL DEFAULT 'none',
+  `emailAttempts` INT NOT NULL DEFAULT 0,
+  `badgeSeenAt` DATETIME NULL,
+  `closedAt` DATETIME NULL,
+  `createdAt` DATETIME NOT NULL,
+  `updatedAt` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `ActiveScheduleId` (`ActiveScheduleId`),
+  UNIQUE KEY `ReservationKey` (`ReservationKey`),
+  UNIQUE KEY `offer_lab_request` (`labId`, `requestId`),
+  UNIQUE KEY `offer_form_response` (`formId`, `responseId`),
+  KEY `schedule_time_offer_f_k__schedule` (`FK_Schedule`),
+  KEY `schedule_time_offer_lab_id_form_state` (`labId`, `formState`),
+  KEY `schedule_time_offer_notify_recipient_id_status` (`notifyRecipientId`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `ScheduleTimeOfferSlot` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `offerId` INT NOT NULL,
+  `startAt` DATETIME NOT NULL,
+  `endAt` DATETIME NOT NULL,
+  `timeZone` VARCHAR(64) NOT NULL,
+  `label` VARCHAR(255) NOT NULL,
+  `createdAt` DATETIME NOT NULL,
+  `updatedAt` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `schedule_time_offer_slot_offer_id` (`offerId`),
+  CONSTRAINT `schedule_time_offer_slot_offer` FOREIGN KEY (`offerId`)
+    REFERENCES `ScheduleTimeOffer` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Existing installs (MariaDB). Nullable columns preserve historical records.
+ALTER TABLE `Schedule` ADD COLUMN IF NOT EXISTS `BookedDurationMinutes` INT NULL;
+ALTER TABLE `ScheduleTimeOffer`
+  ADD COLUMN IF NOT EXISTS `requestId` VARCHAR(64) NULL,
+  ADD UNIQUE INDEX IF NOT EXISTS `offer_lab_request` (`labId`, `requestId`),
+  ADD UNIQUE INDEX IF NOT EXISTS `offer_form_response` (`formId`, `responseId`),
+  DROP INDEX IF EXISTS `responseId`;

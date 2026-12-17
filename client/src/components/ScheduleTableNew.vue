@@ -87,6 +87,16 @@
         <v-chip :color="getColor(item.Status, item.Completed)" variant="tonal" class="font-weight-bold" size="small">
           {{ item.Status === "Confirmed" && item.Completed ? "Completed" : item.Status }}
         </v-chip>
+        <div v-if="offerSummaries[item.id]">
+          <v-chip size="x-small" variant="tonal" class="mt-1 font-weight-bold"
+            :color="offerSummaries[item.id].status === 'responded' ? 'success' : 'primary'"
+            @click.stop="openOffer(item)">
+            <span v-if="offerSummaries[item.id].unseen" class="offer-dot" aria-label="New response"></span>
+            {{ offerSummaries[item.id].status === 'responded'
+              ? (offerSummaries[item.id].preferred ? 'Family suggested a time' : 'Family chose a time')
+              : 'Times offered' }}
+          </v-chip>
+        </div>
         <div v-if="isDeferred(item)">
           <v-tooltip location="bottom" max-width="320">
             <template #activator="{ props }">
@@ -137,9 +147,10 @@
             <span>Email the family regarding the current appointment</span>
           </v-tooltip>
 
-          <v-btn v-if="item.Status === 'TBD' && isOpenSchedule(item)" class="follow-up-action" variant="text"
-            size="small" prepend-icon="mdi-calendar-multiple" color="primary" @click.stop="offerTarget = item">
-            Offer times
+          <v-btn v-if="canOfferTimes(item) || offerSummaries[item.id]" class="follow-up-action" variant="text"
+            size="small" prepend-icon="mdi-calendar-multiple" color="primary" @click.stop="openOffer(item)">
+            <span v-if="offerSummaries[item.id]?.unseen" class="offer-dot" aria-label="New response"></span>
+            {{ offerSummaries[item.id] ? "Offered times" : "Offer times" }}
           </v-btn>
 
           <v-btn v-if="isOpenSchedule(item)" class="follow-up-action" variant="text" size="small"
@@ -190,8 +201,8 @@
       </template>
     </v-data-table>
 
-    <GoogleFormsOfferPrototype v-if="offerTarget" :schedule-id="offerTarget.id"
-      :time-zone="timeZone || 'America/Toronto'" @close="offerTarget = null" />
+    <ScheduleTimeOfferDialog v-if="offerTarget" :schedule="offerTarget" @close="closeOffer"
+      @changed="onOfferChanged" @book="bookOfferedTime" />
 
     <scheduleDialog ref="scheduleDialogComponent" :dialog="dialog" :currentSchedule="currentSchedule"
       :dialogType="dialogType" :currentFamily="currentSchedule.Family" :scheduleType="scheduleType"
@@ -205,7 +216,9 @@
 
 <script>
 import scheduleDialog from '@/components/scheduleDialog.vue';
-import GoogleFormsOfferPrototype from '@/components/GoogleFormsOfferPrototype.vue';
+import ScheduleTimeOfferDialog from '@/components/ScheduleTimeOfferDialog.vue';
+import scheduleOffers from '@/services/scheduleOffers';
+import { refreshOfferBadges } from '@/utils/offerBadges';
 import DateDisplay from '@/components/DateDisplay.vue';
 import DeferredFollowUpDialog from '@/components/DeferredFollowUpDialog.vue';
 import { mapState } from 'pinia';
@@ -215,7 +228,7 @@ import { deliveryFailures, refreshDeliveryFailures } from '@/utils/deliveryFailu
 
 export default {
   name: "ScheduleTableNew",
-  components: { scheduleDialog, DateDisplay, DeferredFollowUpDialog, GoogleFormsOfferPrototype },
+  components: { scheduleDialog, DateDisplay, DeferredFollowUpDialog, ScheduleTimeOfferDialog },
   props: {
     Schedules: Array,
     nofItems: { type: [String, Number], default: 10 }
@@ -241,6 +254,7 @@ export default {
     deferDialog: false,
     deferTarget: null,
     offerTarget: null,
+    offerSummaries: {},
   }),
   computed: {
     ...mapState(useMainStore, ['labSettings', 'timeZone', 'lab', 'labName', 'trainingMode']),
@@ -251,6 +265,7 @@ export default {
   watch: {
     lab: { handler() { refreshDeliveryFailures(this.lab, this.trainingMode); }, immediate: true },
     trainingMode() { refreshDeliveryFailures(this.lab, this.trainingMode); },
+    Schedules: { handler() { this.refreshOfferSummaries(); }, immediate: true },
   },
   methods: {
     deliveryFailure(item) {
@@ -283,6 +298,45 @@ export default {
     isOpenSchedule(item) {
       return ["TBD", "Rescheduling"].includes(item.Status)
         && !(item.Completed === true || Number(item.Completed) === 1);
+    },
+    // Offer times: open TBD or Rescheduling schedules, and TBD schedules the
+    // stale job closed (docs/google-forms-time-slot-offers-plan.md).
+    canOfferTimes(item) {
+      return this.isOpenSchedule(item) || (item.Status === "Rejected" &&
+        item.ClosedBy === "auto-completion" && item.StatusBeforeClosure === "TBD");
+    },
+    openOffer(item) {
+      this.offerTarget = item;
+    },
+    closeOffer() {
+      this.offerTarget = null;
+      this.refreshOfferSummaries();
+    },
+    onOfferChanged(scheduleStatus) {
+      // Saving an offer, or a response, can reopen a schedule closed as stale.
+      const item = this.offerTarget;
+      if (item && scheduleStatus && item.Status !== scheduleStatus) {
+        Object.assign(item, { Status: scheduleStatus, Completed: 0, ClosedBy: null, ClosedAt: null, StatusBeforeClosure: null });
+      }
+      this.refreshOfferSummaries();
+    },
+    async refreshOfferSummaries() {
+      const ids = (this.Schedules || []).map((item) => item.id).filter(Boolean);
+      if (!ids.length) {
+        this.offerSummaries = {};
+        return;
+      }
+      try {
+        const { data } = await scheduleOffers.summaries(ids);
+        this.offerSummaries = data || {};
+      } catch {
+        // The table still works without offer status.
+      }
+      refreshOfferBadges();
+    },
+    bookOfferedTime({ schedule, start, offerId, slotId }) {
+      this.offerTarget = null;
+      this.showDialog({ ...schedule, offerBooking: { scheduleId: schedule.id, offerId, slotId, start } }, "schedule");
     },
     isDeferred(item) {
       return this.isOpenSchedule(item) && !!item.DeferredUntil;
@@ -414,6 +468,15 @@ export default {
 
 .schedule-table :deep(tbody tr.v-data-table__tr:hover) {
   background-color: var(--schedule-hover) !important;
+}
+
+.offer-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-error));
 }
 
 .study-time {
