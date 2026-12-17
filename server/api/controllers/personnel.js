@@ -2,7 +2,7 @@ const model = require("../models/DRDB");
 const { Op } = require("sequelize");
 const asyncHandler = require("express-async-handler");
 const fs = require("fs");
-const bcrypt = require("bcryptjs");
+const { retirePersonnel, AUTO_RETIRE_EXEMPT_ROLES } = require("../services/personnelRetirement");
 const log = require("../controllers/log");
 const {
   EVENT_TYPES,
@@ -43,7 +43,7 @@ function canManageHistory(requester) {
 
 // Create and Save a new personnel
 exports.create = asyncHandler(async (req, res) => {
-  var newPersonnelInfo = req.body;
+  const newPersonnelInfo = { ...req.body, LastLogin: null };
   const personnel = await model.sequelize.transaction(async (transaction) => {
     const created = await model.personnel.create(newPersonnelInfo, { transaction });
     await recordPersonnelHistory(model, {
@@ -125,6 +125,8 @@ exports.update = asyncHandler(async (req, res) => {
     delete updatedPersonnelInfo["id"];
   }
 
+  delete updatedPersonnelInfo.LastLogin;
+  delete updatedPersonnelInfo.Retired;
   delete updatedPersonnelInfo.User;
   delete updatedPersonnelInfo.HistoryEffectiveDate;
 
@@ -281,50 +283,13 @@ exports.deleteHistory = asyncHandler(async (req, res) => {
 // The personnel will not be destroied, but labelled with "retried" in the database.
 exports.delete = asyncHandler(async (req, res) => {
 
-  // reset password
-  const password = Math.random()
-    .toString(36)
-    .substring(2);
-
-  const hashPassword = bcrypt.hashSync(password, 10);
-
   const personnelId = Number(req.query.id);
   if (!Number.isInteger(personnelId) || personnelId <= 0) {
     return res.status(400).json({ error: "Valid personnel ID is required." });
   }
-  const personnel = await model.personnel.findByPk(personnelId);
+  const personnel = await retirePersonnel(model, personnelId, { actorId: req.userData?.id || null });
   if (!personnel) return res.status(404).json({ error: "Personnel record not found." });
 
-  await model.sequelize.transaction(async (transaction) => {
-    const assignments = await model.experimenter.findAll({
-      where: { FK_Experimenter: personnelId },
-      transaction,
-    });
-    const studyIds = [...new Set(assignments.map((assignment) => assignment.FK_Study))];
-    const studies = studyIds.length
-      ? await model.study.findAll({ where: { id: studyIds }, transaction })
-      : [];
-
-    // Repeated retirement requests must not create duplicate end events.
-    if (!personnel.Retired) {
-      for (const study of studies) {
-        await recordPersonnelHistory(model, {
-          FK_Personnel: personnel.id,
-          FK_Lab: personnel.FK_Lab,
-          EventType: "project_ended",
-          FK_Study: study.id,
-          StudyName: study.StudyName,
-          CreatedBy: req.userData?.id || null,
-        }, { transaction });
-      }
-    }
-
-    await personnel.update({ Password: hashPassword, Retired: true, Active: false }, { transaction });
-    await model.experimenter.destroy({
-      where: { FK_Experimenter: personnelId },
-      transaction,
-    });
-  });
 
   // Log
   const User = typeof req.query.User === 'string' ? JSON.parse(req.query.User) : req.query.User;
@@ -335,6 +300,69 @@ exports.delete = asyncHandler(async (req, res) => {
   res.status(200).json(personnel);
   console.log(personnel.id + " deleted.");
 });
+
+// ─── NIGHTLY AUTO-RETIRE ───────────────────────────────────────────
+// Mirrors the manual retirement above, driven by inactivity instead of a
+// click. PIs and Admins are never retired. Accounts with no recorded login
+// since the LastLogin column existed stay a manual decision: their true
+// activity is unknown, and retiring them would sweep out active staff whose
+// credentials simply predate the column.
+const AUTO_RETIRE_DEFAULT_INACTIVE_DAYS = 180;
+
+function getAutoRetireInactiveDays() {
+  const configured = Number(process.env.PERSONNEL_AUTO_RETIRE_INACTIVE_DAYS);
+  return Number.isInteger(configured) && configured > 0
+    ? configured
+    : AUTO_RETIRE_DEFAULT_INACTIVE_DAYS;
+}
+
+// Called nightly from jobs/scheduler.js with no req/res. Failures throw so
+// the cron runner records them in the automatic activity log; already-retired
+// rows stay retired, so the next run picks up where this one stopped.
+exports.autoRetireInactive = async () => {
+  const inactiveDays = getAutoRetireInactiveDays();
+  const cutoff = new Date(Date.now() - inactiveDays * 24 * 60 * 60 * 1000);
+
+  const eligibility = {
+    Retired: false,
+    Role: { [Op.notIn]: AUTO_RETIRE_EXEMPT_ROLES },
+    LastLogin: { [Op.ne]: null, [Op.lt]: cutoff },
+  };
+  const candidates = await model.personnel.findAll({ attributes: ["id"], where: eligibility });
+
+  const retired = [];
+  const failures = [];
+  for (const { id } of candidates) {
+    let person;
+    try {
+      person = await retirePersonnel(model, id, { eligibility });
+      if (!person) continue;
+      retired.push(id);
+      const lastLogin = new Date(person.LastLogin);
+      const daysInactive = Math.floor((Date.now() - lastLogin.getTime()) / (24 * 60 * 60 * 1000));
+      await log.createLog(
+        "Personnel Auto Retired",
+        {},
+        "Auto-retired " + person.Name + " (" + person.Email + ", id " + person.id +
+          ") after " + daysInactive + " days without a login (last login " +
+          lastLogin.toISOString().slice(0, 10) + ")."
+      );
+    } catch (error) {
+      const step = person ? "retired but CSV logging failed" : "retirement failed";
+      failures.push(`id ${id} ${step}: ${error.message}`);
+    }
+  }
+
+  if (failures.length) throw new Error(failures.join(" | "));
+
+  console.log(
+    "[Auto Retire] " + retired.length + " inactive personnel retired (cutoff " +
+    cutoff.toISOString() + ")."
+  );
+  return retired;
+};
+
+exports.AUTO_RETIRE_EXEMPT_ROLES = AUTO_RETIRE_EXEMPT_ROLES;
 
 // ─── GET PERSONNEL STATS ─────────────────────────────────────────────
 // Retrieve all-time KPI stats (E1, E2, and Recruiting totals) for a specific user
