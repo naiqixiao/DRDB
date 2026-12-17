@@ -36,7 +36,7 @@
                       <dateTimePicker 
                         ref="dateTimePickerComp" 
                         :dateTimePickerDisable="dateTimePickerDisable"
-                        :appointmentTime="currentSchedule?.AppointmentTime"
+                        :appointmentTime="currentSchedule?.offerBooking?.start || currentSchedule?.AppointmentTime"
                         @readyToCreateSchedule="readyToCreateSchedule" 
                       />
                     </div>
@@ -377,6 +377,7 @@ import moment from "moment";
 
 import family from "@/services/family";
 import schedule from "@/services/schedule";
+import scheduleOffers from "@/services/scheduleOffers";
 import calendar from "@/services/calendar";
 import appointment from "@/services/appointment";
 import studyService from "@/services/study";
@@ -637,6 +638,7 @@ export default {
     },
 
     saveErrorMessage(error) {
+      if (error.bookingCancelled) return "Booking cancelled. Choose another time or check the room calendar.";
       return error.response?.data?.error?.message || error.response?.data?.message ||
         "Could not save the schedule. Reload it before trying again.";
     },
@@ -691,6 +693,8 @@ export default {
 
       let newSchedule = {
         AppointmentTime: this.studyDateTime,
+        offerBooking: status === 'Confirmed' && this.currentSchedule?.offerBooking && this.studyDateTime === this.currentSchedule.offerBooking.start
+          ? this.currentSchedule.offerBooking : undefined,
         Status: status,
         FK_Family: this.currentSchedule.FK_Family,
         Note: this.Note,
@@ -719,6 +723,7 @@ export default {
           }
         });
       }
+      delete newSchedule.offerBooking;
       await this.syncScheduleCalendar(newSchedule);
       return newSchedule;
     },
@@ -743,6 +748,8 @@ export default {
       let updatedSchedule = {
         id: scheduleRef.id,
         AppointmentTime: this.studyDateTime,
+        offerBooking: status === 'Confirmed' && scheduleRef.offerBooking && this.studyDateTime === scheduleRef.offerBooking.start
+          ? scheduleRef.offerBooking : undefined,
         Status: status,
         FK_Family: scheduleRef.FK_Family,
         Note: this.Note,
@@ -768,16 +775,29 @@ export default {
           app.eventURL = stored.eventURL;
         }
       }
+      delete updatedSchedule.offerBooking;
       await this.syncScheduleCalendar(updatedSchedule);
       return { ...updatedSchedule, DeferredUntil: saved.DeferredUntil, DeferredNote: saved.DeferredNote };
     },
 
+    async recheckOffer(booking) {
+      if (!booking) return;
+      const { data } = await scheduleOffers.bookingCheck(booking.offerId);
+      if (data.slot.id !== booking.slotId) throw new Error("Offer changed");
+      if (!["full", "skipped"].includes(data.state) &&
+          !window.confirm("The room is busy or its availability is unknown. Book this appointment anyway?")) {
+        throw Object.assign(new Error(), { bookingCancelled: true });
+      }
+    },
+
     async createScheduleBackend(newSchedule) {
+      await this.recheckOffer(newSchedule.offerBooking);
       const createdSchedule = await schedule.create(newSchedule);
       return createdSchedule.data;
     },
 
     async updateScheduleBackend(updatedSchedule) {
+      await this.recheckOffer(updatedSchedule.offerBooking);
       const rs = await schedule.update(updatedSchedule);
       return rs.data;
     },

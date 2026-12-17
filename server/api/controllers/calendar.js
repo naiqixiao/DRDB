@@ -48,7 +48,7 @@ exports.loadSyncAppointment = asyncHandler(async (req, res, next) => {
   const appointment = await model.appointment.findByPk(req.params.id, {
     include: [
       { model: model.study, attributes: ["FK_Lab", "FK_TestingRoom"], where: { FK_Lab: requester.FK_Lab } },
-      { model: model.schedule, attributes: ["Status", "AppointmentTime"], required: true },
+      { model: model.schedule, attributes: ["Status", "AppointmentTime", "BookedDurationMinutes"], required: true },
     ],
   });
   if (!appointment) return res.status(404).json({ message: "Appointment not found." });
@@ -76,6 +76,7 @@ exports.syncAppointment = asyncHandler(async (req, res) => {
     AppointmentTime: appointment.Schedule.AppointmentTime,
     timeZone: await getEffectiveTimezone(labId),
     eventId: existingEventId,
+    durationMinutes: appointment.Schedule.BookedDurationMinutes || 60,
   };
   const result = existingEventId
     ? await calendarService.updateEvent(req.oAuth2Client, event)

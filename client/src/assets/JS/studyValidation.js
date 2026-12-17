@@ -24,6 +24,8 @@ export function validateStudyDraft(study = {}, pointOfContact = null) {
     add(1, `Study Name is ${name.length} characters; the limit is ${STUDY_NAME_MAX_LENGTH}.`);
 
   if (isBlank(study.StudyType)) add(1, "Study Type is required.");
+  // Every study needs a testing room, online studies included.
+  if (isBlank(study.FK_TestingRoom)) add(1, "Testing Room is required.");
   if (isBlank(study.FK_Lab))
     add(1, "No lab is selected for your account. Log out and back in, or contact an admin.");
 

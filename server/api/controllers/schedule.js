@@ -33,7 +33,7 @@ async function canUpdateCompletedConfirmedSchedules(labId) {
 // Closure fields are set only by the server (scheduleService, autoCompletion).
 // Deferral fields are set only by POST /api/schedule/defer.
 function withoutClosureFields(body) {
-  const { ClosedBy, ClosedAt, StatusBeforeClosure, ...changes } = body;
+  const { ClosedBy, ClosedAt, StatusBeforeClosure, BookedDurationMinutes, ...changes } = body;
   return scheduleService.applyDeferralFields(changes);
 }
 

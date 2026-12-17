@@ -1,0 +1,83 @@
+// Offer appointment times with Google Forms.
+// See docs/google-forms-time-slot-offers-plan.md.
+const router = require("express").Router();
+const asyncHandler = require("express-async-handler");
+const checkAuth = require("../middleware/check-auth");
+const { getRequester } = require("../services/reengagementService");
+const { getLabOAuth2Client } = require("../utils/emailUtil");
+const offers = require("../services/scheduleTimeOfferService");
+
+// Lab membership is the access boundary: offers belong to the requester's lab.
+router.use(checkAuth, asyncHandler(async (req, res, next) => {
+  const requester = await getRequester(req.userData?.id);
+  if (!requester) return res.status(403).json({ message: "An active lab member is required." });
+  req.offerUser = requester;
+  req.offerLab = Number(requester.FK_Lab);
+  next();
+}));
+
+function googleAuth(req) {
+  try {
+    return getLabOAuth2Client(req.offerLab);
+  } catch {
+    throw Object.assign(new Error("Connect the lab's Google account in Settings first."), { status: 424, code: "RECONNECT_GOOGLE" });
+  }
+}
+
+const handle = (work) => asyncHandler(async (req, res) => {
+  try {
+    res.json(await work(req));
+  } catch (error) {
+    if (!error.status) throw error;
+    const { status, message, code, availability } = error;
+    res.status(status).json({ message, code, availability });
+  }
+});
+
+router.get("/badges", handle((req) => offers.badges({ labId: req.offerLab, requesterId: req.offerUser.id })));
+
+router.get("/summaries", handle((req) => offers.summaries({
+  labId: req.offerLab, requesterId: req.offerUser.id,
+  scheduleIds: String(req.query.ids || "").split(",").filter(Boolean),
+})));
+
+// Full schedule rows for the responses panel and the email deep link.
+router.get("/schedules", handle(async (req) => {
+  const { findScheduleForLab } = require("../services/scheduleService");
+  const ids = [...new Set(String(req.query.ids || "").split(",").map(Number))]
+    .filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, 50);
+  const rows = await Promise.all(ids.map((id) => findScheduleForLab(id, req.offerLab)));
+  return rows.filter(Boolean);
+}));
+
+router.get("/schedule/:scheduleId", handle((req) => offers.getOffer({
+  scheduleId: req.params.scheduleId, labId: req.offerLab, requesterId: req.offerUser.id,
+})));
+
+router.post("/schedule/:scheduleId/availability", handle((req) => offers.checkAvailability({
+  scheduleId: req.params.scheduleId, labId: req.offerLab,
+  slots: req.body.slots, durationMinutes: req.body.durationMinutes, auth: googleAuth(req),
+})));
+
+router.post("/schedule/:scheduleId", handle((req) => offers.createOffer({
+  scheduleId: req.params.scheduleId, labId: req.offerLab, requester: req.offerUser,
+  slots: req.body.slots, durationMinutes: req.body.durationMinutes,
+  requestId: req.body.requestId, previousId: req.body.previousId, previousStatus: req.body.previousStatus,
+  replace: req.body.replace === true, acceptRoomWarnings: req.body.acceptRoomWarnings === true,
+  auth: googleAuth(req),
+})));
+
+router.post("/:offerId/withdraw", handle((req) => offers.withdrawOffer({
+  offerId: req.params.offerId, labId: req.offerLab, auth: googleAuth(req),
+})));
+
+router.post("/:offerId/seen", handle(async (req) => {
+  await offers.markSeen({ offerId: req.params.offerId, labId: req.offerLab, requesterId: req.offerUser.id });
+  return { ok: true };
+}));
+
+router.post("/:offerId/booking-check", handle((req) => offers.bookingCheck({
+  offerId: req.params.offerId, labId: req.offerLab, auth: googleAuth(req),
+})));
+
+module.exports = router;

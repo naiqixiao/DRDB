@@ -88,6 +88,13 @@ const SCHEDULED_JOBS = [
     task: () => require("../api/services/familyEmailTracking").syncEnabledLabs(),
   },
   {
+    id: "schedule-time-offers",
+    name: "Offered times responses",
+    description: "Checks Google Forms for family responses to offered appointment times, closes finished forms, and notifies recruiters.",
+    cron: "*/10 * * * *",
+    task: () => require("../api/services/scheduleTimeOfferService").pollAll(),
+  },
+  {
     id: 'weekly-activity-report',
     name: 'Weekly Lab Activity Report',
     description: 'Sends enabled lab activity reports.',

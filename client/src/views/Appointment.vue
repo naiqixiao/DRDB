@@ -10,6 +10,16 @@
     <AlertBanner :showAdminEmail="true" />
     <ConfirmDlg ref="confirmD" />
     <FamilyEmailReplies @open-appointment="openScheduleDialog" />
+    <v-alert v-if="offerBadges.count > 0" type="info" variant="tonal" density="compact" border="start"
+      class="mb-4" icon="mdi-calendar-multiple">
+      <div class="d-flex align-center flex-wrap" style="gap: 8px">
+        <span>{{ offerBadges.count === 1 ? 'A family responded' : `${offerBadges.count} families responded` }}
+          to times you offered.</span>
+        <v-spacer />
+        <v-btn size="small" variant="flat" color="primary" @click="showOfferResponses(offerBadges.scheduleIds)">
+          Show {{ offerBadges.count === 1 ? 'it' : 'them' }}</v-btn>
+      </div>
+    </v-alert>
 
     <!-- SECTION 1: Upcoming Appointments (Collapsible) -->
     <v-card class="ds-card mb-6" variant="flat">
@@ -250,6 +260,7 @@
       </v-alert>
       <v-card-text class="pa-0">
         <ScheduleTable 
+          ref="scheduleTable"
           :Schedules="Schedules" 
           @rowSelected="updateFamily" 
           nofItems="6"
@@ -283,6 +294,8 @@
 
 <script>
 import FamilyEmailReplies from "@/components/FamilyEmailReplies.vue";
+import scheduleOffers from "@/services/scheduleOffers";
+import { offerBadges } from "@/utils/offerBadges";
 import ScheduleTable from "@/components/ScheduleTableNew.vue";
 import UpcomingAppointments from "@/components/UpcomingAppointments.vue";
 import AlertBanner from "@/components/AlertBanner.vue";
@@ -306,7 +319,7 @@ export default {
   },
   setup() {
     const store = useMainStore();
-    return { store };
+    return { store, offerBadges };
   },
   props: {
     training: Boolean,
@@ -383,6 +396,30 @@ export default {
   },
 
   methods: {
+    // Schedules with responses to offered times, from the alert or the
+    // recruiter's notification email link (?offerSchedule=<id>).
+    async showOfferResponses(ids, openId = null) {
+      if (!ids?.length) return;
+      this.store.setLoadingStatus(true);
+      try {
+        const { data } = await scheduleOffers.schedules(ids);
+        this.Schedules = data;
+        this.scheduleSearchOffset = 0;
+        this.scheduleSearchTotal = data.length;
+        this.scheduleSearchActive = true;
+        this.scheduleResultsMode = null;
+        const target = openId && data.find((row) => String(row.id) === String(openId));
+        if (target) this.$nextTick(() => this.$refs.scheduleTable?.openOffer(target));
+        else if (openId) {
+          this.$refs.confirmD.open('Schedule not found', 'This schedule is not in your lab or no longer exists.', { color: 'warning', noconfirm: true });
+        }
+      } catch (error) {
+        if (error.response?.status !== 401) console.error(error);
+      } finally {
+        this.store.setLoadingStatus(false);
+      }
+    },
+
     openFamilyDialog(family) {
       if (family) {
         this.familyDialogData = family;
@@ -652,6 +689,12 @@ export default {
   },
 
   watch: {
+    "$route.query.offerSchedule": {
+      immediate: true,
+      handler(id) {
+        if (id && /^\d+$/.test(String(id))) this.showOfferResponses([Number(id)], id);
+      },
+    },
     training() {
       this.Schedules = [];
       this.resetScheduleSearchState();

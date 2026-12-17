@@ -746,7 +746,6 @@
                     :model-value="currentStudy.FK_TestingRoom ?? null"
                     :loading="savingTestingRoom"
                     :disabled="savingTestingRoom"
-                    clearable
                     item-value="id"
                     :item-title="testingRoomLabel"
                     @update:model-value="optionChangedTestingRoom"
@@ -754,7 +753,8 @@
                     placeholder="Select a testing room..."
                   ></v-select>
                   <p v-if="!currentStudy.FK_TestingRoom" class="text-caption text-muted mt-2">
-                    Without a testing room, appointments use the connected account’s primary Google Calendar.
+                    Choose a testing room. Offered times and booked appointments use its calendar, so DRDB
+                    cannot offer times for this study until it has one.
                   </p>
                 </v-card>
               </v-col>
@@ -1227,7 +1227,7 @@
                         variant="outlined"
                         density="compact"
                         bg-color="white"
-                        clearable
+                        :rules="[(v) => !!v || 'Required. Online studies need one too.']"
                       ></v-select>
                     </v-col>
                     <v-col cols="12">
