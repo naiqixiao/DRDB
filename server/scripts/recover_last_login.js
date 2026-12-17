@@ -57,14 +57,36 @@ function parseActivityCsv(text, file = 'activity log') {
   return rows;
 }
 
-function readLogs(dir) {
+const recoveryDays = 180;
+function windowStart(now, days) {
+  // Logs only record minutes. Include the entire boundary minute.
+  return now.clone().subtract(days * 24, 'hours').startOf('minute');
+}
+
+function readLogs(dir, now = moment.tz(zone), days = recoveryDays) {
+  const start = windowStart(now, days);
+  const skipped = { metadata: 0, olderWeeks: 0 };
   const events = [];
   let files = 0;
   function scan(folder) {
     for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
       const file = path.join(folder, entry.name);
+      if (entry.name.startsWith('._') || entry.name === '__MACOSX') {
+        skipped.metadata++;
+        continue;
+      }
       if (entry.isDirectory()) scan(file);
       if (!entry.isFile() || !/\.csv$/i.test(entry.name)) continue;
+      // DRDB names weekly files for their first day. Always read an
+      // overlapping week and nonstandard filenames, regardless of mtime.
+      const weekly = /^Log_(\d{4}_\d{2}_\d{2})\.csv$/i.exec(entry.name);
+      if (weekly) {
+        const week = moment.tz(weekly[1], 'YYYY_MM_DD', true, zone);
+        if (week.isValid() && week.add(7, 'days').isSameOrBefore(start)) {
+          skipped.olderWeeks++;
+          continue;
+        }
+      }
       const [header, ...rows] = parseActivityCsv(fs.readFileSync(file, 'utf8'), file);
       if (header?.join(',') !== 'Type,User,Email,Lab,Log,Date,Time') throw Error('Unexpected header: ' + file);
       files++;
@@ -75,11 +97,12 @@ function readLogs(dir) {
     }
   }
   scan(dir);
-  return [files, events];
+  return [files, events, skipped];
 }
 
-function plan([files, events], people, now, days) {
-  const cutoff = now.clone().subtract(days * 24, 'hours').format(format);
+function plan([files, events, skipped], people, now, days = recoveryDays) {
+  const start = windowStart(now, days);
+  const cutoff = start.format(format);
   const logins = new Map(), created = new Map(), removed = new Map();
   const counts = new Map(), weeks = new Set();
   const latest = (map, key, date) => map.set(key, [map.get(key) || '', date].sort()[1]);
@@ -88,6 +111,7 @@ function plan([files, events], people, now, days) {
     const email = normalize(address);
     const stamp = moment.tz(date + ' ' + time, 'MM/DD/YYYY H:m', true, zone);
     if (!stamp.isValid() || stamp.isAfter(now)) throw Error('Invalid or future CSV timestamp: ' + date + ' ' + time);
+    if (stamp.isBefore(start)) continue;
     const at = stamp.format(format);
     if (kind === 'User Created') {
       latest(created, normalize(note.replace(/^created /i, '')), at);
@@ -104,7 +128,7 @@ function plan([files, events], people, now, days) {
       if (!logins.has(email) || at > logins.get(email).at) logins.set(email, { at, name });
     }
   }
-  if (!successes) throw Error('No successful logins found');
+  if (!successes) throw Error('No successful logins found in the last ' + days + ' days across ' + files + ' CSV files');
   for (const p of people) {
     const key = normalize(p.Email);
     counts.set(key, (counts.get(key) || 0) + 1);
@@ -121,10 +145,10 @@ function plan([files, events], people, now, days) {
     else if (counts.get(key) !== 1 || normalize(p.Name) !== normalize(event.name)) status = 'checkIdentity';
     else if (at < p.createdAt.slice(0, 16) || at <= created.get(key) || at <= removed.get(p.id) || p.temporaryPassword) status = 'checkAccountHistory';
     else {
-      status = exempt ? 'protected' : at < cutoff ? 'dueNextNight' : 'recent';
+      status = exempt ? 'protected' : 'recent';
       safe.push({ id: p.id, email: p.Email, name: p.Name, role: p.Role, updated: p.updatedAt, at });
     }
-    if (!p.Retired && !p.LastLogin && !['recent', 'protected', 'dueNextNight'].includes(status)) {
+    if (!p.Retired && !p.LastLogin && !['recent', 'protected'].includes(status)) {
       if (exempt) status = 'protectedNull';
       else {
         retire.push({ id: p.id, email: p.Email, role: p.Role, updated: p.updatedAt, reason: status });
@@ -135,7 +159,7 @@ function plan([files, events], people, now, days) {
     if (!p.Retired) details.push({ id: p.id, role: p.Role, csv: at, current: p.LastLogin, status });
   }
   const digest = createHash('sha256').update(JSON.stringify([process.env.DB_HOST, process.env.DB_NAME, zone, days, safe, retire, summary])).digest('hex');
-  return { safe, retire, report: { zone, days, cutoff, files, successes, first, last, loginWeeks: [...weeks].sort(),
+  return { safe, retire, report: { zone, days, cutoff, files, skipped, successes, first, last, loginWeeks: [...weeks].sort(),
     distinctEmails: logins.size, unmatchedEmails: [...logins.keys()].filter(k => !counts.has(k)).length,
     people: people.length, populated: people.filter(p => p.LastLogin).length,
     summary, details, proposedUpdates: safe.length, immediateRetirements: retire.length, digest } };
@@ -165,9 +189,8 @@ async function main(args) {
   if (!apply && args.length && !(args.length === 1 && args[0] === '--dry-run')) throw Error('Use --dry-run or --apply <digest>');
   if (!moment.tz.zone(zone)) throw Error('Unknown TIMEZONE');
   process.chdir(path.resolve(__dirname, '..'));
-  const configured = Number(process.env.PERSONNEL_AUTO_RETIRE_INACTIVE_DAYS);
-  const days = Number.isInteger(configured) && configured > 0 ? configured : 180;
-  const logs = readLogs('api/logs');
+  const now = moment.tz(zone);
+  const logs = readLogs('api/logs', now);
   const { sequelize } = require('../config/general');
   const model = { sequelize };
   try {
@@ -181,7 +204,7 @@ async function main(args) {
         'SELECT id, Name, Email, Role, Retired, temporaryPassword, CAST(createdAt AS CHAR) AS createdAt, ' +
         'CAST(updatedAt AS CHAR) AS updatedAt, CAST(LastLogin AS CHAR) AS LastLogin FROM Personnel ORDER BY id' +
         (apply ? ' FOR UPDATE' : ''), { type: 'SELECT', transaction });
-      const result = plan(logs, people, moment.tz(zone), days);
+      const result = plan(logs, people, now);
       console.log(JSON.stringify({ mode: apply ? 'apply' : 'dry-run', ...result.report }, null, 2));
       if (apply) await applyPlan(model, transaction, result, args[1]);
       return result;
