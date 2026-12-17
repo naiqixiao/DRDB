@@ -376,6 +376,7 @@ exports.schemaReady = (async () => {
     ["Direct recruitment migration", () => require("../utils/scheduleSchemaPatch").patchDirectReengagementSchema(sequelize.getQueryInterface())],
     ["Schedule closure migration", () => require("../utils/scheduleSchemaPatch").patchScheduleClosureSchema(sequelize.getQueryInterface())],
     ["Family email tracking migration", () => require("../utils/familyEmailSchemaPatch").patchFamilyEmailTrackingSchema(sequelize.getQueryInterface())],
+    ["Personnel last-login migration", () => require("../utils/personnelSchemaPatch").patchPersonnelLastLoginSchema(sequelize.getQueryInterface())],
   ];
   for (const [name, run] of steps) {
     try {

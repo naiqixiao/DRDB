@@ -22,6 +22,7 @@ exports.createLog = async function (logType, user, note) {
       case 'Login Not Exist':
       case 'Age Updated':
       case 'Auto Completion':
+      case 'Personnel Auto Retired':
       case 'Scheduled Job Failed':
         folderName = "api/logs/AutoLogs"
 

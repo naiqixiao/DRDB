@@ -13,6 +13,7 @@ const ReminderController = require("../api/controllers/reminder");
 const FamilyController = require("../api/controllers/family");
 const ChildController = require("../api/controllers/child");
 const autoCompletionController = require("../api/controllers/autoCompletion");
+const personnelController = require("../api/controllers/personnel");
 const rtuController = require("../api/controllers/RTU");
 const AppointmentController = require("../api/controllers/appointment");
 const weeklyActivityDelivery = require('../api/services/weeklyActivityDelivery');
@@ -168,6 +169,13 @@ const SCHEDULED_JOBS = [
     description: "Releases families that are no longer actively followed.",
     cron: "0 6 * * *",
     task: () => FamilyController.releaseFamilyNew(),
+  },
+  {
+    id: "auto-retire-personnel",
+    name: "Auto Retire Personnel",
+    description: "Retires personnel who have not logged in for a long time (default 180 days, override with PERSONNEL_AUTO_RETIRE_INACTIVE_DAYS). PIs and Admins are never retired.",
+    cron: "30 1 * * *",
+    task: () => personnelController.autoRetireInactive(),
   },
 
   // ─── Study Summaries ────────────────────────────────────────────

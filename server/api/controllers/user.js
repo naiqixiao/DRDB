@@ -101,7 +101,7 @@ exports.signup = asyncHandler(async (req, res) => {
 
     const hashPassword = bcrypt.hashSync(password, 10);
 
-    var newUser = req.body;
+    let newUser = { ...req.body, LastLogin: null };
     var User = req.body.User;
 
     newUser.Password = hashPassword;
@@ -114,7 +114,7 @@ exports.signup = asyncHandler(async (req, res) => {
       },
     });
 
-    if (personnel && personnel.Retired === false) {
+    if (personnel && !personnel.Retired) {
       return res.status(400).send({
         message: "The entered information (Email or CalendarID) already exists in the system.\nPlease double check or enter new information.",
       });
@@ -130,12 +130,12 @@ exports.signup = asyncHandler(async (req, res) => {
         });
         newUser = createdPersonnel.toJSON();
       } else {
-        newUser.Retired = false
-        await PersonnelModel.update(newUser, {
-          where: {
-            Email: req.body.Email,
-          }
+        newUser.Active = true;
+        newUser.Retired = false;
+        const [restored] = await PersonnelModel.update(newUser, {
+          where: { id: personnel.id, Retired: true },
         });
+        if (!restored) return res.status(409).json({ message: "Account already restored." });
       }
 
       let warning = null;
@@ -191,7 +191,7 @@ exports.signupBatch = asyncHandler(async (req, res) => {
 
   for (var i = 0; i < req.body.newUsers.length; i++) {
 
-    newUser = req.body.newUsers[i];
+    const newUser = { ...req.body.newUsers[i], LastLogin: null };
 
     try {
 
@@ -202,11 +202,9 @@ exports.signupBatch = asyncHandler(async (req, res) => {
         }
       });
 
-      if (personnel && personnel.Retired === false) {
-        res.status(400).send({
-          message: "The entered information (Email or CalendarID) already exists in the system.\nPlease double check or enter new information.",
-        });
-
+      if (personnel && !personnel.Retired) {
+        // Skip duplicates without sending a second response for the batch.
+        continue;
       } else {
 
         const password = crypto.randomBytes(12).toString('base64url');
@@ -228,12 +226,12 @@ exports.signupBatch = asyncHandler(async (req, res) => {
 
         } else {
 
-          newUser.Retired = false
-          await PersonnelModel.update(newUser, {
-            where: {
-              Email: newUser.Email,
-            }
+          newUser.Active = true;
+          newUser.Retired = false;
+          const [restored] = await PersonnelModel.update(newUser, {
+            where: { id: personnel.id, Retired: true },
           });
+          if (!restored) continue;
 
         }
 
@@ -313,6 +311,20 @@ exports.login = asyncHandler(async (req, res) => {
       expiresIn: "2h",
     }
   );
+
+  // The nightly auto-retire job reads LastLogin to find long-dormant accounts.
+  // Bookkeeping must never lock someone out of their login, so failures only
+  // warn. If retirement won the row lock, do not issue a stale session.
+  try {
+    const where = { id: personnel.id, Retired: false, Password: personnel.Password };
+    const [changed] = await PersonnelModel.update({ LastLogin: new Date() }, { where, silent: true });
+    // MySQL may report zero changes for two logins in the same second.
+    if (changed === 0 && !await PersonnelModel.findOne({ where, attributes: ["id"] })) {
+      return res.status(401).send({ error: "The login information was incorrect" });
+    }
+  } catch (error) {
+    console.error("Could not record last login for personnel:", error);
+  }
 
   // log the login information.
   personnel.LabName = labName;
