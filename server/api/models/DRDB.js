@@ -398,6 +398,8 @@ exports.schemaReady.then(async () => {
   try {
     await relaxLegacyStudyAgeConstraintsIfNeeded();
     await patchLegacyPersonnelSchemaIfNeeded();
+    await require("../utils/charsetSchemaPatch").patchCharsetSchema(sequelize)
+      .catch((error) => console.warn("[Startup] Character set check skipped:", error.message));
     await seedPersonnelHistoryBaseline(exports);
     await reconcilePersonnelRoles(exports);
 

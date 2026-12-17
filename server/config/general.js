@@ -27,7 +27,8 @@ exports.sequelize = new Sequelize(
     host: process.env.DB_HOST || "localhost",
     dialect: process.env.DB_DIALECT || "mariadb",
     logging: false,
-    define: { freezeTableName: true },
+    // charset/collate apply to tables sync creates, whatever the database default.
+    define: { freezeTableName: true, charset: "utf8mb4", collate: "utf8mb4_unicode_ci" },
     timezone: timeZone,
     pool: { max: 10, min: 0, acquire: 30000, idle: 10000 },
   }
