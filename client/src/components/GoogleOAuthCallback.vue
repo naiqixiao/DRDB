@@ -45,6 +45,9 @@ import { onMounted, ref } from 'vue';
 const params = new URLSearchParams(window.location.search);
 const code = params.get('code');
 const error = params.get('error');
+if (window.location.search) {
+  window.history.replaceState(window.history.state, '', window.location.pathname);
+}
 const sent = ref(false);
 const copyStatus = ref('');
 
