@@ -67,5 +67,24 @@ module.exports = (db) => {
   scheduleTimeOffer.hasMany(scheduleTimeOfferSlot, { foreignKey: "offerId", as: "Slots", onDelete: "CASCADE" });
   scheduleTimeOfferSlot.belongsTo(scheduleTimeOffer, { foreignKey: "offerId" });
 
-  return { scheduleTimeOffer, scheduleTimeOfferSlot };
+  // One row per chosen slot checked at booking: how often a family's chosen
+  // room time was taken while they decided. Evidence for version 2 holds.
+  const scheduleTimeOfferBookingCheck = db.define("ScheduleTimeOfferBookingCheck", {
+    labId: { type: T.INTEGER, allowNull: false },
+    offerId: { type: T.INTEGER, allowNull: false },
+    slotId: { type: T.INTEGER, allowNull: false },
+    testingRoomId: T.INTEGER,
+    slotStartAt: { type: T.DATE, allowNull: false },
+    firstKnownState: T.STRING(16),
+    everTaken: T.BOOLEAN,
+    // full (room free) | partial | unavailable | unknown; the latest check wins.
+    state: { type: T.STRING(16), allowNull: false },
+  }, {
+    indexes: [
+      { unique: true, name: "offer_booking_check_slot", fields: ["offerId", "slotId"] },
+      { fields: ["labId", "updatedAt"] },
+    ],
+  });
+
+  return { scheduleTimeOffer, scheduleTimeOfferSlot, scheduleTimeOfferBookingCheck };
 };

@@ -92,6 +92,45 @@ function classifyAvailability(startAt, endAt, busy = []) {
   return covered >= end - start ? "unavailable" : "partial";
 }
 
+const ms = (value) => new Date(value).getTime();
+const overlaps = (a, b) => ms(a.start) < ms(b.end) && ms(b.start) < ms(a.end);
+
+// FreeBusy may merge several events. Remove only the parts explained by
+// confirmed bookings, even when a booking ends exactly at the slot start.
+function unexplainedBusy(busy, bookings) {
+  const sorted = [...bookings].sort((a, b) => ms(a.start) - ms(b.start));
+  const remaining = [];
+  for (const interval of busy) {
+    let start = interval.start;
+    for (const booking of sorted) {
+      if (ms(booking.start) >= ms(interval.end)) break;
+      if (ms(booking.end) <= ms(start)) continue;
+      if (ms(booking.start) > ms(start)) remaining.push({ start, end: booking.start });
+      start = booking.end;
+      if (ms(start) >= ms(interval.end)) break;
+    }
+    if (ms(start) < ms(interval.end)) remaining.push({ start, end: interval.end });
+  }
+  return remaining;
+}
+
+/**
+ * Explains what overlaps one slot, so staff can decide whether to go ahead:
+ * - appointment: a confirmed DRDB booking in the same room
+ * - offer: a time currently offered to (or chosen by) another family; not on the calendar
+ * - calendar: a busy room-calendar interval no DRDB booking accounts for
+ */
+function slotConflicts(slot, { bookings = [], offered = [], busy = [] } = {}) {
+  const window = { start: slot.startAt, end: slot.endAt };
+  const hits = [
+    ...bookings.filter((item) => overlaps(item, window)).map((item) => ({ kind: "appointment", ...item })),
+    ...offered.filter((item) => overlaps(item, window)).map((item) => ({ kind: "offer", ...item })),
+    ...unexplainedBusy(busy, bookings).filter((item) => overlaps(item, window))
+      .map(({ start, end }) => ({ kind: "calendar", start, end })),
+  ];
+  return hits.sort((a, b) => ms(a.start) - ms(b.start));
+}
+
 /** The family's response window: a week, but no later than the last offered time. */
 function offerExpiry(slots, now = new Date()) {
   const week = moment(now).add(RESPONSE_WINDOW_DAYS, "days").valueOf();
@@ -169,6 +208,7 @@ module.exports = {
   parseDuration,
   parseSlots,
   classifyAvailability,
+  slotConflicts,
   offerExpiry,
   pickResponse,
   scheduleState,

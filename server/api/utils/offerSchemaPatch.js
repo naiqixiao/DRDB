@@ -7,6 +7,8 @@ module.exports = async function patchOfferSchema(qi) {
   for (const [table, name, type] of [
     ["Schedule", "BookedDurationMinutes", DataTypes.INTEGER],
     ["ScheduleTimeOffer", "requestId", DataTypes.STRING(64)],
+    ["ScheduleTimeOfferBookingCheck", "firstKnownState", DataTypes.STRING(16)],
+    ["ScheduleTimeOfferBookingCheck", "everTaken", DataTypes.BOOLEAN],
   ]) {
     if (!tables.includes(table)) continue;
     const columns = await qi.describeTable(table);

@@ -63,7 +63,28 @@ CREATE TABLE IF NOT EXISTS `ScheduleTimeOfferSlot` (
     REFERENCES `ScheduleTimeOffer` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS `ScheduleTimeOfferBookingCheck` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `labId` INT NOT NULL,
+  `offerId` INT NOT NULL,
+  `slotId` INT NOT NULL,
+  `testingRoomId` INT NULL,
+  `slotStartAt` DATETIME NOT NULL,
+  `firstKnownState` VARCHAR(16) NULL,
+  `everTaken` TINYINT(1) NULL,
+  `state` VARCHAR(16) NOT NULL,
+  `createdAt` DATETIME NOT NULL,
+  `updatedAt` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `offer_booking_check_slot` (`offerId`, `slotId`),
+  KEY `schedule_time_offer_booking_check_lab_id_updated_at` (`labId`, `updatedAt`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Existing installs (MariaDB). Nullable columns preserve historical records.
+ALTER TABLE `ScheduleTimeOfferBookingCheck`
+  ADD COLUMN IF NOT EXISTS `firstKnownState` VARCHAR(16) NULL,
+  ADD COLUMN IF NOT EXISTS `everTaken` TINYINT(1) NULL,
+  ADD INDEX IF NOT EXISTS `schedule_time_offer_booking_check_lab_id_updated_at` (`labId`, `updatedAt`);
 ALTER TABLE `Schedule` ADD COLUMN IF NOT EXISTS `BookedDurationMinutes` INT NULL;
 ALTER TABLE `ScheduleTimeOffer`
   ADD COLUMN IF NOT EXISTS `requestId` VARCHAR(64) NULL,

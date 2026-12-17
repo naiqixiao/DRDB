@@ -64,19 +64,100 @@ async function busyIntervals(auth, calendarId, from, to, timeZone) {
   return calendar.busy || [];
 }
 
-/** Returns one state per slot: full, partial, unavailable, or unknown. */
-async function roomAvailability(auth, room, slots, timeZone) {
+const MAX_DURATION_MS = 8 * 60 * 60 * 1000;
+const BOOKED_STATUSES = ["Confirmed"];
+
+const studyNames = (schedule) => [...new Set((schedule?.Appointments || [])
+  .map((appointment) => appointment.Study?.StudyName).filter(Boolean))];
+
+/** DRDB bookings and other families' offered times in this room around the slots. */
+async function roomCommitments(labId, room, from, to, excludeScheduleId) {
+  const bookedRows = await model.schedule.findAll({
+    attributes: ["id", "AppointmentTime", "BookedDurationMinutes"],
+    where: {
+      Status: { [Op.in]: BOOKED_STATUSES },
+      AppointmentTime: { [Op.gte]: new Date(from - MAX_DURATION_MS), [Op.lt]: new Date(to) },
+      ...(excludeScheduleId ? { id: { [Op.ne]: excludeScheduleId } } : {}),
+    },
+    include: [{
+      model: model.appointment, attributes: ["id"], required: true,
+      include: [{
+        model: model.study, attributes: ["StudyName"], required: true,
+        where: { FK_Lab: labId, FK_TestingRoom: room.id, StudyType: { [Op.ne]: "Online" } },
+      }],
+    }],
+  });
+  const bookings = bookedRows.map((row) => {
+    const start = new Date(row.AppointmentTime);
+    return {
+      scheduleId: row.id, studies: studyNames(row), start: start.toISOString(),
+      end: new Date(start.getTime() + (row.BookedDurationMinutes || 60) * 60000).toISOString(),
+    };
+  });
+
+  const offerRows = await model.scheduleTimeOffer.findAll({
+    attributes: ["id", "FK_Schedule", "status", "selectedSlotId", "expiresAt"],
+    where: {
+      labId, testingRoomId: room.id, online: false, ActiveScheduleId: { [Op.ne]: null },
+      status: { [Op.in]: CURRENT },
+      ...(excludeScheduleId ? { FK_Schedule: { [Op.ne]: excludeScheduleId } } : {}),
+    },
+    include: [{
+      model: model.scheduleTimeOfferSlot, as: "Slots", attributes: ["id", "startAt", "endAt"],
+      where: { startAt: { [Op.lt]: new Date(to) }, endAt: { [Op.gt]: new Date(from) } },
+    }],
+  });
+  const offerSchedules = offerRows.length ? await model.schedule.findAll({
+    attributes: ["id"], where: { id: { [Op.in]: offerRows.map((offer) => offer.FK_Schedule) } },
+    include: [{ model: model.appointment, attributes: ["id"], include: [{ model: model.study, attributes: ["StudyName"] }] }],
+  }) : [];
+  const namesBySchedule = new Map(offerSchedules.map((row) => [row.id, studyNames(row)]));
+  const now = Date.now();
+  const offered = offerRows.flatMap((offer) => offer.Slots
+    // Once a family has answered, only the time they chose is still in play.
+    .filter((slot) => offer.status === "active" ? +new Date(offer.expiresAt) > now : slot.id === offer.selectedSlotId)
+    .map((slot) => ({
+      scheduleId: offer.FK_Schedule, studies: namesBySchedule.get(offer.FK_Schedule) || [],
+      start: new Date(slot.startAt).toISOString(), end: new Date(slot.endAt).toISOString(),
+      status: offer.status === "responded" ? "chosen" : "offered", expiresAt: offer.expiresAt,
+    })));
+  return { bookings, offered };
+}
+
+/**
+ * One result per slot: the combined room state (full, partial, unavailable,
+ * or unknown) and the conflicts behind it, including other families' offered
+ * times, which never appear on the calendar in version 1.
+ */
+async function roomAvailability(auth, room, slots, timeZone, { labId, excludeScheduleId } = {}) {
   if (!slots.length) return [];
+  const from = Math.min(...slots.map((slot) => new Date(slot.startAt).getTime()));
+  const to = Math.max(...slots.map((slot) => new Date(slot.endAt).getTime()));
+  let busy = null;
   try {
-    const from = Math.min(...slots.map((slot) => new Date(slot.startAt).getTime()));
-    const to = Math.max(...slots.map((slot) => new Date(slot.endAt).getTime()));
-    const busy = await busyIntervals(auth, room.calendarId, from, to, timeZone);
-    return slots.map((slot) => rules.classifyAvailability(slot.startAt, slot.endAt, busy));
+    busy = await busyIntervals(auth, room.calendarId, from, to, timeZone);
   } catch (error) {
     console.warn("[time-offer] Room availability lookup failed", room.id, error.response?.status || error.message);
-    return slots.map(() => "unknown");
   }
+  let commitments = null;
+  if (labId) {
+    try {
+      commitments = await roomCommitments(labId, room, from, to, excludeScheduleId);
+    } catch (error) {
+      console.warn("[time-offer] Room conflict lookup failed", room.id, error.message);
+    }
+  }
+  const occupied = [...(busy || []), ...(commitments?.bookings || [])];
+  return slots.map((slot) => {
+    const coverage = rules.classifyAvailability(slot.startAt, slot.endAt, occupied);
+    // Known conflicts still matter during an outage. Only report a free
+    // room when both sources could be checked.
+    const state = coverage === "full" && (!busy || !commitments) ? "unknown" : coverage;
+    return { state, conflicts: rules.slotConflicts(slot, { ...commitments, busy: busy || [] }) };
+  });
 }
+
+const availabilityResult = (slot, check) => ({ input: slot.input, state: check.state, conflicts: check.conflicts });
 
 async function checkAvailability({ scheduleId, labId, slots, durationMinutes, auth }) {
   const schedule = await loadSchedule(scheduleId, labId);
@@ -84,9 +165,9 @@ async function checkAvailability({ scheduleId, labId, slots, durationMinutes, au
   const timeZone = await getEffectiveTimezone(labId);
   const duration = rules.parseDuration(durationMinutes);
   const parsed = rules.parseSlots(slots, timeZone, duration);
-  if (online) return { online, room, timeZone, slots: parsed.map((slot) => ({ input: slot.input, state: "skipped" })) };
-  const states = await roomAvailability(auth, room, parsed, timeZone);
-  return { online, room, timeZone, slots: parsed.map((slot, i) => ({ input: slot.input, state: states[i] })) };
+  if (online) return { online, room, timeZone, slots: parsed.map((slot) => ({ input: slot.input, state: "skipped", conflicts: [] })) };
+  const checks = await roomAvailability(auth, room, parsed, timeZone, { labId, excludeScheduleId: schedule.id });
+  return { online, room, timeZone, slots: parsed.map((slot, i) => availabilityResult(slot, checks[i])) };
 }
 
 // ─── Reactivation ────────────────────────────────────────────────────
@@ -168,10 +249,10 @@ async function createOffer({ scheduleId, labId, requester, requestId, previousId
 
   const { online, room } = await resolveRoom(schedule, labId);
   if (!online) {
-    const states = await roomAvailability(auth, room, parsed, timeZone);
-    if (states.some((state) => state !== "full") && !acceptRoomWarnings) {
+    const checks = await roomAvailability(auth, room, parsed, timeZone, { labId, excludeScheduleId: schedule.id });
+    if (checks.some((check) => check.state !== "full") && !acceptRoomWarnings) {
       throw httpError(409, "Room availability changed. Review the times before creating the form.", {
-        code: "ROOM_CHANGED", availability: parsed.map((slot, i) => ({ input: slot.input, state: states[i] })),
+        code: "ROOM_CHANGED", availability: parsed.map((slot, i) => availabilityResult(slot, checks[i])),
       });
     }
   }
@@ -348,8 +429,58 @@ async function bookingCheck({ offerId, labId, auth }) {
   if (offer.online) return { state: "skipped", slot: { id: slot.id, label: slot.label, startAt: slot.startAt } };
   const room = await model.testingRoom.findOne({ where: { id: offer.testingRoomId, FK_Lab: labId } });
   if (!room) return { state: "unknown", slot: { id: slot.id, label: slot.label, startAt: slot.startAt } };
-  const [state] = await roomAvailability(auth, room, [slot], offer.timeZone);
-  return { state, room: { id: room.id, name: room.name }, slot: { id: slot.id, label: slot.label, startAt: slot.startAt } };
+  const [{ state, conflicts }] = await roomAvailability(auth, room, [slot], offer.timeZone, {
+    labId, excludeScheduleId: offer.FK_Schedule,
+  });
+  await recordBookingCheck(offer, slot, room, state);
+  return { state, conflicts, room: { id: room.id, name: room.name }, slot: { id: slot.id, label: slot.label, startAt: slot.startAt } };
+}
+
+const isTaken = (state) => state === "partial" || state === "unavailable";
+const isKnown = (state) => state === "full" || isTaken(state);
+
+/** Log the booking-time room check. Logging never blocks booking. */
+async function recordBookingCheck(offer, slot, room, state) {
+  try {
+    // Lock the parent even on the first check, when no metrics row exists yet.
+    await model.sequelize.transaction(async (transaction) => {
+      const options = { transaction, lock: true };
+      if (!await model.scheduleTimeOffer.findByPk(offer.id, options)) return;
+      const key = { labId: offer.labId, offerId: offer.id, slotId: slot.id };
+      const last = await model.scheduleTimeOfferBookingCheck.findOne({ where: key, ...options });
+      // Older rows have only state. Preserve that observation on upgrade.
+      const firstKnownState = last?.firstKnownState || [last?.state, state].find(isKnown) || null;
+      const everTaken = Boolean(last?.everTaken || isTaken(last?.state) || isTaken(state));
+      await model.scheduleTimeOfferBookingCheck.upsert({
+        ...key, testingRoomId: room.id, slotStartAt: slot.startAt, state, firstKnownState, everTaken,
+      }, { transaction });
+    });
+  } catch (error) {
+    console.error("[schedule-time-offers] booking check log failed:", error.message);
+  }
+}
+
+/** How often a chosen room time was taken by booking, over the last `days`. */
+async function bookingCheckSummary({ labId, days }) {
+  const span = Math.min(Math.max(Number(days) || 90, 1), 730);
+  const since = new Date(Date.now() - span * 24 * 60 * 60 * 1000);
+  const rows = await model.scheduleTimeOfferBookingCheck.findAll({
+    attributes: ["state", "firstKnownState", "everTaken"], where: { labId, updatedAt: { [Op.gte]: since } }, raw: true,
+  });
+  const counts = { full: 0, partial: 0, unavailable: 0, unknown: 0 };
+  let known = 0, everTaken = 0, initiallyTaken = 0;
+  for (const row of rows) {
+    counts[row.state]++;
+    const first = row.firstKnownState || row.state;
+    if (!isKnown(first)) continue;
+    known++;
+    if (isTaken(first)) initiallyTaken++;
+    if (row.everTaken || isTaken(first) || isTaken(row.state)) everTaken++;
+  }
+  return {
+    days: span, since, checked: rows.length, ...counts, known, everTaken, initiallyTaken,
+    takenRate: known ? everTaken / known : null,
+  };
 }
 
 const OPEN_SCHEDULE = { Status: { [Op.in]: rules.OPEN_STATUSES }, Completed: { [Op.or]: [0, null] } };
@@ -651,6 +782,7 @@ module.exports = {
   withdrawOffer,
   markSeen,
   bookingCheck,
+  bookingCheckSummary,
   badges,
   summaries,
   onScheduleChanged,
