@@ -54,16 +54,25 @@ function runOutput(command, args, options = {}) {
   });
 }
 
-function dbArgs() {
+function databaseClient(dump) {
+  const mysql = config.sequelize.getDialect() === "mysql";
+  const command = mysql
+    ? (dump ? "mysqldump" : "mysql")
+    : (dump ? "mariadb-dump" : "mariadb");
+  // Both client families read MYSQL_PWD. Keep credentials out of argv.
+  const env = { ...process.env, MYSQL_PWD: process.env.DB_PASS || "" };
+
   const args = ["-h", process.env.DB_HOST || "localhost", "-u", process.env.DB_USER || "drdb"];
   if (process.env.DB_PORT) args.push("-P", process.env.DB_PORT);
   args.push(config.DBName);
-  return args;
+  if (dump && mysql) args.unshift("--no-tablespaces", "--set-gtid-purged=OFF");
+  return { command, args, env };
 }
 
 async function dumpDatabase(destination) {
-  const args = ["--single-transaction", "--routines", "--events", "--triggers", "--hex-blob", "--add-drop-table", "--default-character-set=utf8mb4", ...dbArgs()];
-  const child = spawn("mariadb-dump", args, { env: { ...process.env, MARIADB_PWD: process.env.DB_PASS || "" }, stdio: ["ignore", "pipe", "pipe"] });
+  const { command, args, env } = databaseClient(true);
+  args.unshift("--single-transaction", "--routines", "--events", "--triggers", "--hex-blob", "--add-drop-table", "--default-character-set=utf8mb4");
+  const child = spawn(command, args, { env, stdio: ["ignore", "pipe", "pipe"] });
   const output = fs.createWriteStream(destination, { mode: 0o600 });
   let stderr = "";
   child.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
@@ -71,21 +80,20 @@ async function dumpDatabase(destination) {
     pipeline(child.stdout, output),
     new Promise((resolve, reject) => {
       child.on("error", reject);
-      child.on("close", (code) => code === 0 ? resolve() : reject(new Error(`mariadb-dump failed: ${stderr.slice(0, 500)}`)));
+      child.on("close", (code) => code === 0 ? resolve() : reject(new Error(`${command} failed: ${stderr.slice(0, 500)}`)));
     }),
   ]);
 }
 
 async function restoreDatabase(source) {
   await new Promise((resolve, reject) => {
-    const child = spawn("mariadb", dbArgs(), { env: { ...process.env, MARIADB_PWD: process.env.DB_PASS || "" }, stdio: ["pipe", "ignore", "pipe"] });
+    const { command, args, env } = databaseClient(false);
+    const child = spawn(command, args, { env, stdio: ["pipe", "ignore", "pipe"] });
     let stderr = "";
     child.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
-    const input = fs.createReadStream(source);
-    input.on("error", reject);
-    input.pipe(child.stdin);
+    pipeline(fs.createReadStream(source), child.stdin).catch(reject);
     child.on("error", reject);
-    child.on("close", (code) => code === 0 ? resolve() : reject(new Error(`mariadb restore failed: ${stderr.slice(0, 500)}`)));
+    child.on("close", (code) => code === 0 ? resolve() : reject(new Error(`${command} restore failed: ${stderr.slice(0, 500)}`)));
   });
 }
 
@@ -112,19 +120,25 @@ async function fileIndex(root) {
   return entries.sort((a, b) => a.path.localeCompare(b.path));
 }
 
+function runtimeEntries(directory, relative) {
+  return fsp.readdir(directory).then(entries =>
+    entries.filter(entry => relative !== "data" || entry !== "migration-backups")
+  );
+}
+
+async function copyRuntimeContents(source, target, relative) {
+  await fsp.mkdir(target, { recursive: true, mode: 0o700 });
+  if (!fs.existsSync(source)) return;
+  if ((await fsp.lstat(source)).isSymbolicLink()) throw new Error("Invalid migration runtime directory.");
+  // Copy children individually because the rollback snapshot lives inside data.
+  for (const entry of await runtimeEntries(source, relative)) {
+    await fsp.cp(path.join(source, entry), path.join(target, entry), { recursive: true });
+  }
+}
+
 async function copyRuntime(destination) {
-  await fsp.mkdir(path.join(destination, "runtime"), { recursive: true, mode: 0o700 });
   for (const relative of RUNTIME_DIRS) {
-    const source = runtimeSource(relative);
-    const target = path.join(destination, "runtime", relative);
-    if (fs.existsSync(source)) {
-      await fsp.cp(source, target, {
-        recursive: true,
-        dereference: false,
-        // Local rollback snapshots must never be nested into the next export.
-        filter: (from) => path.resolve(from) !== path.resolve(runtimeSource("data/migration-backups")),
-      });
-    }
+    await copyRuntimeContents(runtimeSource(relative), path.join(destination, "runtime", relative), relative);
   }
 }
 
@@ -241,20 +255,13 @@ async function replaceRuntime(work) {
     const target = runtimeSource(relative);
     const source = path.join(work, "runtime", relative);
     assertInside(path.resolve(process.cwd()), target);
-    if (relative === "data") {
-      await fsp.mkdir(target, { recursive: true, mode: 0o700 });
-      for (const entry of await fsp.readdir(target)) {
-        if (entry !== "migration-backups") await fsp.rm(path.join(target, entry), { recursive: true, force: true });
-      }
-      if (fs.existsSync(source)) {
-        for (const entry of await fsp.readdir(source)) {
-          if (entry !== "migration-backups") await fsp.cp(path.join(source, entry), path.join(target, entry), { recursive: true, dereference: false });
-        }
-      }
-      continue;
+    // Docker mounts these directories, so replace only their contents.
+    await fsp.mkdir(target, { recursive: true, mode: 0o700 });
+    if ((await fsp.lstat(target)).isSymbolicLink()) throw new Error("Invalid migration runtime directory.");
+    for (const entry of await runtimeEntries(target, relative)) {
+      await fsp.rm(path.join(target, entry), { recursive: true, force: true });
     }
-    await fsp.rm(target, { recursive: true, force: true });
-    if (fs.existsSync(source)) await fsp.cp(source, target, { recursive: true, dereference: false });
+    await copyRuntimeContents(source, target, relative);
   }
 }
 
