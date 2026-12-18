@@ -1,348 +1,256 @@
-# DRDB: Developmental Research Database System
+# DRDB: Developmental Research Database
 
-## Table of contents
+**Research happens in a changing world. Its infrastructure should keep the science constant.**
 
-- [System overview](#system-overview)
-- [Docker setup for researchers](#docker-deployment)
-  - [1. Download DRDB](#1-download-drdb)
-  - [2. Install Docker Desktop](#2-install-docker-desktop)
-  - [3. Open a command window in the DRDB folder](#3-open-a-command-window-in-the-drdb-folder)
-  - [4. Create your settings file](#4-create-your-settings-file)
-  - [5. Start DRDB](#5-start-drdb)
-  - [6. Sign in for the first time](#6-sign-in-for-the-first-time)
-  - [7. Stop and start DRDB later](#7-stop-and-start-drdb-later)
-  - [Troubleshooting Docker setup](#troubleshooting-docker-setup)
-  - [Connect Google and share with your lab](#connect-google-and-share-with-your-lab)
-  - [Upgrades and database safety](#upgrades-and-database-safety)
-  - [Full system migration](#full-system-migration)
-- [Recent updates](#recent-updates)
-- [Tech stack](#tech-stack)
-- [Email template customization](#email-template-customization)
-- [V2 to V3 migration](#v2-to-v3-migration)
-- [Google OAuth setup](#google-oauth-setup)
-- [Backend environment variables](#backend-environment-variables)
-- [Automated schedule](#automated-schedule)
-- [Recruitment and scheduling rules](#recruitment--scheduling-rules)
+Behind every behavioral experiment sits an operations layer: a participant pool,
+records of who is eligible and who has been contacted, schedules, rooms, and the
+people who run sessions. DRDB is a self-hosted, open-source (MIT) system that turns
+that coordination from lab etiquette into rules the software enforces.
 
-## System Overview
-The **Developmental Research Database (DRDB)** is a secure, laboratory management system designed specifically for developmental psychology and cognitive science research labs. It provides a centralized, modern interface to streamline participant recruitment, longitudinal study tracking, scheduling, and personnel management. 
+[Project website](https://naiqixiao.github.io/DRDB/) ·
+[Lab handbook](https://mcmaster-baby-lab.github.io/handbook/DRDB) ·
+[Install with Docker](#docker-deployment) ·
+[Report an issue](https://github.com/naiqixiao/DRDB/issues) ·
+[Cite DRDB](#cite-drdb)
 
-Built with a robust Vue 3 frontend and a Node.js/MySQL backend, DRDB eliminates the friction of decentralized spreadsheets and legacy databases, allowing Principal Investigators (PIs) and Research Assistants (RAs) to focus on science rather than administrative overhead.
+## Where to start
 
-- **Demo Videos & Instructions (v2, to be updated):** [System Overview](https://mcmaster-baby-lab.github.io/handbook/DRDB)
-- **Documentation (v1, obsolete):** [drdb.readthedocs.io](https://drdb.readthedocs.io)
-- **AI email personalization:** [implementation guide](docs/AI_Email_Personalization.rst)
-- **AI family participation summary:** [implementation guide](docs/AI_Family_Participation_Summary.rst)
+| You are… | Read |
+|---|---|
+| A research assistant or student in a lab that already runs DRDB | Nothing to install. Ask your lab manager for the address and an account, then follow the [lab handbook](https://mcmaster-baby-lab.github.io/handbook/DRDB). |
+| A PI or lab manager deciding whether DRDB fits your lab | [Why DRDB exists](#why-drdb-exists), [How it works](#how-it-works) and [Key technical points](#key-technical-points). |
+| Setting up DRDB on your own computer or for a lab | [Docker deployment](#docker-deployment), then [Connect Google](#google-workspace-setup). |
+| An admin, PI or lab manager running an installation | [Running a lab installation](#running-a-lab-installation). |
+| A developer or IT staff member | [For developers and maintainers](#for-developers-and-maintainers) and [`CLAUDE.md`](CLAUDE.md). |
 
----
+## Contents
 
-## Recent Updates
-
-- **Vue 3 Frontend:** The client (`client/`) has been rebuilt with Vue 3, Vite, and Pinia.
-- **Testing Rooms:** Dedicated rooms (e.g., Eye Tracking, fNIRS) linked to independent Google Calendars.
-- **Advanced Study Logistics:** Prerequisites, exclusions, multiple age groups, and condition-specific criteria (ASD, Premature, Vision/Hearing loss).
-- **Automated Emails:** Template-based confirmation, reminder, and follow-up emails organized via Gmail labels.
+- [Why DRDB exists](#why-drdb-exists)
+- [How it works](#how-it-works)
+- [History](#history)
+- [In use](#in-use)
+- [Key technical points](#key-technical-points)
+- [Docker deployment](#docker-deployment)
+- [Google Workspace setup](#google-workspace-setup)
+- [Running a lab installation](#running-a-lab-installation)
+- [For developers and maintainers](#for-developers-and-maintainers)
+- [Cite DRDB](#cite-drdb)
+- [References](#references)
 
 ---
 
-## Tech Stack
+## Why DRDB exists
+
+Before a single trial is run, someone must find families who meet the inclusion
+criteria, confirm they have not already completed a related study, contact them
+without overwhelming them, book a room and an experimenter, remind them to come,
+and record what happened. In most labs this work is carried by spreadsheets,
+shared drives, inboxes, and the memory of a lab coordinator. Its failures are
+rarely reported, but they shape the data:
+
+- **Who is eligible?** Age windows close, and families who have already done a
+  related paradigm are no longer naïve. Children found ineligible after testing
+  cost statistical power ([Frank et al., 2017](#references)).
+- **Who contacts whom?** When several labs share one pool, one lab's call is
+  another lab's problem ([Peeler et al., 2021](#references)). Over-contacted
+  volunteers stop responding ([Hurwitz et al., 2017](#references)), and the order
+  of rows in a shared spreadsheet quietly decides who gets invited at all.
+- **Who can see what?** Records on a lab machine cannot be reached from home;
+  records shared with everyone are too open for participant data.
+- **Who does the work?** New assistants arrive every term, and procedural fidelity
+  depends on onboarding ([Byers-Heinlein et al., 2020](#references)).
+- **Who shares the space?** A missed infant visit can mean a lost participant if
+  the child ages out before the session is rebooked.
+- **Who is in the pool?** Samples still over-represent easily contacted families
+  ([Nielsen et al., 2017](#references)), and how a lab recruits is a
+  methodological choice ([Sugden & Moulson, 2015](#references)).
+
+Developmental research is the hardest version of each problem. Eligibility windows
+are often only weeks wide, so the list of who can be invited changes daily. One
+family can hold several children, each with their own history and rules. Families
+come from the community rather than a course-credit pool, so their goodwill has
+to survive years of invitations. Whatever manages this has to be right every day.
+
+The same problems appear in any lab with a standing pool: a cognitive-aging lab
+re-inviting older adults each year, or EEG and imaging groups sharing one
+registry. Subject-pool systems manage course-credit participants, and REDCap or
+Qualtrics manage data capture. DRDB manages the pool and the operations around it.
+
+## How it works
+
+### Design principles
+
+- **One source of truth.** Every family, child, contact, and appointment lives in
+  one place that every authorized person sees in real time.
+- **Encode etiquette as rules.** Lab locking, auto-release, next-contact dates,
+  and prerequisite and exclusion rules are enforced by the system rather than by
+  people remembering them.
+- **Automate the routine; keep humans for judgment.** Reminders, calendar
+  invitations, and closing out past sessions are automatic. Deciding whom to
+  invite stays with researchers.
+- **Safe to learn.** Training mode uses practice families that are kept out of
+  statistics and automated reminders, so a new assistant can click anything.
+- **Privacy by default.** DRDB is self-hosted, and the optional AI drafting can
+  run on a local model so participant data never leaves the institution.
+
+### Following one family
+
+A family registers at a community event with a four-month-old and a three-year-old.
+Both children are entered under one family and linked as siblings.
+
+When the infant enters the age window for Lab A's study, she appears in a
+randomly ordered eligible list, so the chance of being invited does not depend on
+when a family registered. If another researcher already has the family open in an
+eligible list, DRDB warns the assistant and disables booking. When Lab A books the
+visit, the family is locked to Lab A, a calendar invitation goes to the family and
+both experimenters, the testing room is reserved, and a reminder with parking
+instructions goes out the day before. While booking, DRDB also points out another
+study the infant could do in the same visit and one her brother qualifies for.
+
+After the visit the session is marked complete and the family is released. At
+twelve months the infant is eligible for Lab B's study but excluded from Lab C's,
+because she has already completed a related paradigm.
+
+<p align="center">
+  <img src="site/assets/screenshots/eligible-1280.jpg" alt="Eligible participants list for a study, in shuffled order" width="720"><br>
+  <em>Choosing a study applies its age window and rules; eligible infants are shown in shuffled order. Fictional demo data.</em>
+</p>
+
+### Lab courtesy, written into software
+
+| How a lab teaches it | What DRDB does |
+|---|---|
+| Record every call so nobody calls back with the same information. | A conversation log on each family, plus a warning and disabled booking when the family is open in another eligible list. |
+| Make the most of a family's time. | Additional eligible studies and eligible siblings are highlighted while booking. |
+| Follow up in a timely manner. | Every contact sets a next-contact date that feeds a follow-up queue. |
+| Do not contact a family again for a study they completed. | Completion status feeds prerequisite and exclusion rules at booking time. |
+| Respect a family's wish to stop being contacted. | A **No More Contact** flag that holds across every lab sharing the pool. |
+| Use the email wording approved in the ethics protocol. | Per-study email templates, proofread before sending. |
+| Block the times you are unavailable. | Experimenter calendars are linked; invitations go to the family and the experimenters. |
+| Mark people inactive when they leave. | Retired personnel leave active lists but stay in the history. |
+
+### Recruitment and scheduling rules
+
+- **Locking:** a family scheduled for a study is locked to that lab, preventing
+  double-booking across labs.
+- **Auto-release:** families are released when their confirmed appointment has
+  passed and is marked completed, or when a tentative schedule has had no update
+  for two weeks (it is then auto-rejected).
+- **Completion:** schedules move to **Completed** automatically based on
+  appointment time and confirmation status.
+- **Online studies only:** families flagged this way are excluded from recruitment
+  for every study type except **Online**. See
+  [participation availability](#family-participation-availability).
+
+### How a new assistant starts
+
+1. An admin or lab manager adds them to the lab and gives them a role.
+2. They are assigned to a study as an experimenter.
+3. They practise in **training mode** on practice families.
+4. They switch to **working mode** and start calling families.
+
+The full walkthrough is in the founding lab's
+[training materials](https://mcmaster-baby-lab.github.io/handbook/DRDB):
+[recruitment](https://mcmaster-baby-lab.github.io/handbook/DRDB/recruitment) ·
+[family information](https://mcmaster-baby-lab.github.io/handbook/DRDB/DRDBFamily) ·
+[researchers](https://mcmaster-baby-lab.github.io/handbook/DRDB/personnel) ·
+[studies](https://mcmaster-baby-lab.github.io/handbook/DRDB/studies) ·
+[lab setup](https://mcmaster-baby-lab.github.io/handbook/DRDB/DRDBLab) ·
+[FAQs](https://mcmaster-baby-lab.github.io/handbook/DRDB/FAQs). Other labs are
+expected to adapt them.
+
+## History
+
+The repository was created on 29 March 2020, about two weeks after Ontario
+declared a pandemic emergency. Participant records lived on lab computers nobody
+could reach, so the first version was a web database a dispersed team could share.
+Each later feature answered a change outside the lab:
+
+| Outside change | What DRDB added |
+|---|---|
+| Pandemic lockdown (2020) | Web-based shared database; real-time updates so remote users don't collide (2021). |
+| Testing moves online (2020–21; [Sheskin et al., 2020](#references)) | Zoom links for online studies; time-zone support. |
+| Remote, shifting workforce (2020–21) | Training mode with practice families; phone scripts stored per study. |
+| Return to the lab (2022–23) | Testing-room management, multi-lab features, lab locking and auto-release. |
+| Families communicate differently (2021–26) | Next-contact dates, follow-up prompts, filters for phone-only families. |
+| Staff turnover (2026) | Retired experimenters kept in the record, personnel history, workload analytics, weekly activity report. |
+| Labs beyond the founders (2026) | First-run setup wizard (v3), Docker deployment, per-lab email branding. |
+| Campus logistics (2026) | Shared seven-day parking board across labs. |
+| AI and privacy expectations (2025–26) | Optional AI drafting that can run on a local model, restricted to training data by default. |
+
+## In use
+
+At the founding lab (as of 2026): **13,310** families and **15,295** children in
+the database, **2,600+** families who have visited for a study, and about **39**
+visits a month on average since 2021. DRDB runs at **10+** universities.
+
+---
+
+## Key technical points
+
+**DRDB depends on Google Workspace for communication.** Email, calendars, and
+time-slot offers all go through each lab's own Google account, connected with
+OAuth. Everything else (families, eligibility, scheduling records, statistics)
+works without it, so you can evaluate DRDB before connecting Google.
+
+| Google API | What DRDB uses it for |
+|---|---|
+| **Gmail** | Sends confirmation, reminder, follow-up and account emails from the lab's own address; organizes them with Gmail labels; optionally reads parent replies and bounces for [reply tracking](#family-reply-tracking-pilot). |
+| **Google Calendar** | Creates appointment events and invites the family and experimenters; each testing room can have its own calendar. |
+| **Google Forms** | Builds a short form so a family can pick from offered appointment times; DRDB polls the responses. |
+
+Things to know before relying on it:
+
+- Each lab connects its own Google account. Tokens are stored per lab on the
+  server (`server/api/google/labs/lab{id}/token.json`), and one OAuth client
+  (`credentials.json`) serves the whole installation.
+- The OAuth client must be a **Web application** whose redirect URI matches the
+  site's public address. An OAuth app left in Google's *Testing* mode only
+  accepts listed test users, and its refresh tokens expire after 7 days, so
+  publish it (or use an *Internal* Workspace app) for real use.
+- Labs that connected before a feature added a new scope (for example Forms)
+  must reconnect Google in **Settings**.
+- Messages go through the lab's Gmail account, so they appear in its Sent folder
+  and replies come back to the lab's inbox.
+
+**Other highlights**
+
+- **Self-hosted.** Docker Compose runs the web app, API and MariaDB together. The
+  database lives in a named volume that survives upgrades.
+- **Rules run on the server.** Locking, auto-release, eligibility, and reminders
+  are enforced by the API and by [scheduled jobs](#scheduled-jobs), not by the
+  browser.
+- **Optional, local-first AI.** Email polishing and family participation summaries
+  are off by default, always need a human to accept the result, and can run on an
+  OpenAI-compatible model on the lab's own hardware.
+- **Portable.** Encrypted whole-system export and import moves the database,
+  uploads, and Google credentials between deployments.
+- **Practical tools.** Duplicate detection and merge, Excel/CSV import, per-lab
+  email branding and time zones, Zoom links, a shared parking board, Swagger API
+  docs at `/api-docs`, and a first-run setup wizard.
 
 | Layer | Technology |
 |---|---|
-| **Backend** (`server/`) | Express.js, Sequelize ORM, MySQL/MariaDB, Google APIs |
-| **Frontend** (`client/`) | Vue 3, Vite, Pinia, Vuetify |
-| **Process Manager** | PM2 |
-| **Web Server** | Nginx (reverse proxy) |
-
-### Frontend Customization
-A guide on changing colors, logo, and fonts is available in [`client/README.md`](client/README.md).
-
-## Email Template Customization
-
-### Change a lab's colors, logo, or message content
-
-For everyday changes, use the app:
-
-1. As an **Admin, PI, or Lab manager**, open **Settings → Lab Email Appearance**.
-   Choose Forest, Ocean, Plum, Burgundy, or Slate, optionally upload a PNG/JPEG
-   footer logo (up to 2 MB), and click **Save email appearance**. These settings
-   apply to the selected lab's emails. The uploaded logo is embedded in sent emails.
-2. Edit study-specific text under **Study → Communications**, then click
-   **Save All Changes**. Confirmation, Reminder, and Follow-up snippets are the
-   message content inside the shared layout. Keep placeholder keywords such as
-   `${{childName}}` and `${{ZoomLink}}` where substitutions are needed.
-3. Edit lab-wide closing text and transportation instructions in **Settings →
-   Update Lab Profile**. The lab's name, contact email, and location supply the shared branding.
-
-Appointment cards are added by the system using the scheduled date/time, study,
-location, and child names; they do not need to be copied into a study snippet.
-Account notifications use the shared layout with DRDB identity.
-
-### Try a different email layout in code
-
-The shared email renderer lives on the backend. Editing a Vue preview's CSS alone
-does not change the appearance of delivered emails.
-
-| What to change | Source file |
-| --- | --- |
-| Header, footer, fonts, spacing, email width, and appointment-card markup | [`server/api/utils/emailLayout.js`](server/api/utils/emailLayout.js), in `renderEmail()` |
-| Available lab themes and embedded footer logo | [`server/api/services/emailBrandingService.js`](server/api/services/emailBrandingService.js), in `THEMES` and `prepareEmail()` |
-| Confirmation/update card fields and timezone formatting | [`server/api/services/emailMessageService.js`](server/api/services/emailMessageService.js) |
-| Automatic parent reminders and compact staff schedule tables | [`server/api/utils/reminderTemplates.js`](server/api/utils/reminderTemplates.js) |
-| Confirmation greeting shared by the composer and Study preview | [`client/src/assets/JS/emailOpenings.js`](client/src/assets/JS/emailOpenings.js) |
-| Account notification text | [`server/api/utils/userTemplates.js`](server/api/utils/userTemplates.js) |
-
-To add another color option, add an entry to `THEMES`, for example:
-
-```js
-{ id: "navy", name: "Navy", accent: "#23405c", tint: "#f0f4f8", border: "#d5dfe8" },
-```
-
-The Settings theme selector loads these options from the backend. The renderer
-uses `#245c54`, `#eef4f1`, and `#d5e2dc` as its base accent, tint, and border;
-`prepareEmail()` replaces them with the selected theme's colors. Preserve those
-base tokens when editing layout markup, or update the replacement logic too.
-
-Keep email styles inline where possible, use presentation tables for layout,
-and retain the `<!--drdb-email-logo-->` footer placeholder so uploaded logos can
-be inserted. The shared renderer already handles escaping appointment details,
-while the sending utility supplies HTML and plain-text alternatives.
-
-After changing backend code, stop the existing backend and restart it with
-`npm start` from `server/`. If you also changed frontend code, rebuild the client
-for production (`npm run build` from `client/`); Vite development mode updates it
-automatically. Docker installations can rebuild the affected services from the
-repository root with `docker compose up -d --build backend frontend`.
-
-### Preview and send a test
-
-- **Study → Communications:** preview the current snippet with sample names.
-  Confirmation and Reminder previews include a sample appointment card. Enter a
-  test recipient and click **Send test email** to check the current edits, including
-  unsaved snippet changes.
-- **Scheduling dialog → Email → Preview email:** open the complete message with
-  the actual appointment details and current draft before sending to the parent.
-- **Settings → Reminder Email Tests:** choose a parent or staff reminder type,
-  optionally select a saved study, and preview linked fictional family/appointment
-  records with the lab's saved branding. Enter a test recipient to send a copy.
-
-Test sends require the lab's Google email connection and use a `[TEST]` subject.
-They go only to the address entered and do not create or update appointments.
-Check delivery on desktop and mobile, including the email clients your lab uses.
-If a preview reports an older renderer, restart the backend and retry.
-
----
-
-## V2 to V3 Migration
-
-> [!CAUTION]
-> **Take a full database backup before proceeding.** V3 includes significant database structure changes.
-
-A detailed, step-by-step migration guide is available in [`migration_guide_v2_to_v3.md`](migration_guide_v2_to_v3.md).
-
-**Summary of steps:**
-1. Pull the latest code and backup the database (`mysqldump`).
-2. Run the SQL patches from the `MySQL/` directory (`databasePatch1.01.sql`, `migrate_age_groups.sql`).
-3. Configure the backend environment (`.env`).
-4. Set up Google OAuth credentials (see below).
-5. Build the frontend (`npm run build` in `client/`) and deploy to Nginx.
-
----
-
-## Google OAuth Setup
-
-Google Calendar and Gmail integration is a core feature of DRDB. **Without correctly configured credentials, email reminders and calendar sync will not function.**
-
-### Step 1: Create a Google Cloud Project
-
-1. Go to the [Google Cloud Console](https://console.cloud.google.com/).
-2. Create a new project (or select an existing one).
-
-### Step 2: Enable Required APIs
-
-Navigate to **APIs & Services > Library** and enable:
-- **Gmail API**
-- **Google Calendar API**
-
-### Step 3: Configure the OAuth Consent Screen
-
-1. Go to **APIs & Services > OAuth consent screen**.
-2. Choose **User Type**:
-   - **Internal** — if all users are within a Google Workspace organization (no verification needed).
-   - **External** — if users have regular `@gmail.com` accounts.
-3. Fill in the required app information (name, support email).
-4. Under **Scopes**, add the following (or they will be requested automatically):
-   - `https://mail.google.com/`
-   - `https://www.googleapis.com/auth/gmail.modify`
-   - `https://www.googleapis.com/auth/gmail.send`
-   - `https://www.googleapis.com/auth/gmail.compose`
-   - `https://www.googleapis.com/auth/gmail.settings.basic`
-   - `https://www.googleapis.com/auth/gmail.labels`
-   - `https://www.googleapis.com/auth/calendar`
-   - `https://www.googleapis.com/auth/calendar.events`
-
-> [!WARNING]
-> If the consent screen is set to **"Testing"** (not published), only emails explicitly listed under **Test users** can authorize the app. You will get a **`403: access_denied`** error for any email not on that list.
-
-### Step 4: Create OAuth Credentials
-
-1. Go to **APIs & Services > Credentials**.
-2. Click **Create Credentials > OAuth client ID**.
-3. **Application type: Web application** (do NOT choose "Desktop app" for production servers).
-4. Under **Authorized redirect URIs**, add your callback URL:
-   ```
-   https://yourdomain.com/oauth/callback
-   ```
-   For example: `https://ccd.tau.ac.il/oauth/callback`.
-
-   For local development, also add: `http://localhost:5173/oauth/callback`.
-
-5. Click **Create** and download the JSON file.
-
-### Step 5: Deploy the Credentials File
-
-1. Rename the downloaded file to `credentials.json`.
-2. Place it on the server at:
-   ```
-   server/api/google/general/credentials.json
-   ```
-3. The file should have a `"web"` key (not `"installed"`). Example structure:
-   ```json
-   {
-     "web": {
-       "client_id": "xxxx.apps.googleusercontent.com",
-       "project_id": "your-project-id",
-       "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-       "token_uri": "https://oauth2.googleapis.com/token",
-       "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
-       "client_secret": "GOCSPX-xxxx",
-       "redirect_uris": ["https://yourdomain.com/oauth/callback"]
-     }
-   }
-   ```
-
-> [!IMPORTANT]
-> The backend code supports both `"web"` and `"installed"` credential formats. However, **`"web"` is required for production** because Google blocks `"installed"` (Desktop) credentials from using redirect URIs with real domains.
-
-### Step 6: Activate in the App
-
-1. Log in to DRDB as an **Admin**.
-2. Go to **Settings**.
-3. Click **Setup Google Account** (for lab email) or **Setup Admin Account** (for admin email).
-4. A Google sign-in window will open — authorize with the intended Gmail account.
-5. Paste the authorization code back into the dialog in DRDB.
-6. On success, the email address will appear next to the setup button.
-
-### Troubleshooting
-
-| Error | Cause | Fix |
-|---|---|---|
-| `redirect_uri_mismatch` | The redirect URI sent by the server doesn't match any URI registered in Google Cloud Console. | Add the exact URI (e.g., `https://yourdomain.com/oauth/callback`) to **Authorized redirect URIs** in the Cloud Console, and ensure `credentials.json` contains it. |
-| `403: access_denied` | The consent screen is in "Testing" mode and the email is not listed as a test user. | Add the email to **Test users** in the OAuth consent screen, or publish the app. |
-| `invalid_client` | The `client_id` or `client_secret` in `credentials.json` is wrong or the credential was deleted. | Re-download the JSON from Google Cloud Console. |
-
----
-
-## Backend Environment Variables
-
-For a backend run directly with Node, copy `server/.env.example` to `server/.env` and configure it there. The backend reads this file regardless of the directory it is started from. Existing process environment variables take precedence. For Docker Compose, use the repository root `.env` copied from `.env.example` instead; Compose passes its values to the backend container. These are alternative configurations for different ways of running DRDB, not files that are merged. `server/env` is not read.
-
-Key variables (see `server/config/general.js` for defaults):
-
-```env
-JWT_KEY=your_jwt_secret
-DB_NAME=DRDB
-DB_USER=root
-DB_PASS=your_db_password
-DB_HOST=localhost
-DB_DIALECT=mariadb
-TIMEZONE=America/Toronto
-FRONTEND_URL=https://yourdomain.com
-URL=https://yourdomain.com
-```
-
-### Family reply tracking pilot
-
-Set `FAMILY_EMAIL_TRACKING_LABS` to the numeric ID of a pilot lab (or a
-comma-separated list of IDs) in the backend environment and restart the
-backend. The default is empty. Record the date you add a lab: tracking starts
-then. DRDB creates the tracking tables and columns at startup; if that fails,
-apply `MySQL/migrate_family_email_tracking.sql`. Every five minutes DRDB checks
-each enabled lab's connected Gmail mailbox. Verify that the lab's Gmail
-authorization allows reading mail and that pilot staff can open the mailbox in
-Gmail.
-
-**Study appointments** lists each booking with open parent replies once, showing
-the latest reply time and status. Waiting bookings stay visible until resolved.
-Use **Family replies** to match unlinked messages, claim replies, open the
-original email and linked booking, and record the outcome. Admins, PIs, and
-lab managers can also assign a reply to a lab member. When a parent writes
-again, the reply joins the existing item; a waiting item returns to **New**,
-and a reply after a resolved item is flagged as a follow-up. For an ambiguous
-match, search for the family and choose the booking while the reply is
-assigned to you. Delivery failures and automatic replies are listed under
-their own filter. Until a delivery failure is resolved there, its booking shows
-**Email bounced** in **Study appointments**.
-
-If Gmail did not confirm an outgoing email within an hour, the queue lists it.
-Check the lab's Sent mail, then choose **Found in Sent mail** or **Not sent**.
-**Not sent** lets a pending reminder send again.
-
-The pilot covers appointment confirmations, schedule updates, and reminders
-sent after enablement. Introduction emails and replies that start a separate
-Gmail thread are handled in the mailbox. DRDB stores message identifiers,
-booking links, and queue history. Reply bodies stay in Gmail.
-
-**Applies to every lab:** sending email from DRDB (`/api/gmail/send`) now
-requires the sender to be a member of that lab. Admins can send for any lab.
-
-DRDB includes two optional, human-reviewed AI assistants — email
-personalization/polishing and a family participation summary — both opt-in
-and both requiring an explicit accept before anything changes. See
-[AI email personalization](docs/AI_Email_Personalization.rst) and
-[AI family participation summary](docs/AI_Family_Participation_Summary.rst)
-for full details. Cloud testing (Groq) is restricted to training-set or
-de-identified families unless the relevant `*_ALLOW_REAL_DATA=true` flag is
-explicitly enabled after the lab approves the provider's data-processing
-terms. Every AI feature shares one provider config:
-
-```env
-AI_PROVIDER=local                # default/recommended: lab's OpenAI-compatible NInfer server
-AI_TIMEOUT_MS=15000
-LOCAL_LLM_BASE_URL=http://<host>:8080/v1
-LOCAL_LLM_MODEL=qwen3.8-flash-next
-LOCAL_LLM_ENABLE_THINKING=false
-
-AI_EMAIL_ENABLED=false
-AI_EMAIL_ALLOW_REAL_DATA=false
-
-AI_FAMILY_SUMMARY_ENABLED=false
-AI_FAMILY_SUMMARY_ALLOW_REAL_DATA=false
-
-# For Ollama or Groq instead of the local NInfer server, see server/.env.example.
-```
-
-Set `AI_EMAIL_PROVIDER` or `AI_FAMILY_SUMMARY_PROVIDER` to override the
-provider for just that one feature without changing `AI_PROVIDER` globally.
-
-> [!NOTE]
-> `FRONTEND_URL` controls the CORS allowed origins and can contain multiple comma-separated origins (e.g., `https://yourdomain.com,http://localhost:5173`). `URL` is the single public address included in account emails. Set both for production.
+| Frontend (`client/`) | Vue 3, Vite, Pinia, Vuetify 3 |
+| Backend (`server/`) | Node.js, Express, Sequelize ORM |
+| Database | MariaDB (MySQL-compatible) |
+| External services | Gmail, Google Calendar and Google Forms APIs |
+| Deployment | Docker Compose, or PM2 behind Nginx |
 
 ---
 
 ## Docker deployment
 
-This guide is for developmental researchers who have little experience setting up
-software. Follow steps 1–6 to try DRDB on your own Mac or Windows computer.
-**If your lab already runs DRDB, ask your lab manager for its website address and
-an account; you do not need to install it yourself.**
+This guide is for researchers with little experience setting up software. Follow
+steps 1–6 to try DRDB on your own Mac or Windows computer. **If your lab already
+runs DRDB, ask your lab manager for its address and an account; you do not need
+to install it.**
 
 Docker runs the website and its database together. You do not need to install
 Node.js, MySQL, or Nginx separately. Keep an internet connection available for
-the initial download and build. Start with fictional participant records while
-you learn the system. For an existing lab database, use the
-[system migration instructions](#full-system-migration) rather than entering it
-again into a new installation.
+the first download and build. Start with fictional participant records while you
+learn the system. To move an existing lab database, use
+[full system migration](#full-system-migration) rather than re-entering it.
 
 ### 1. Download DRDB
 
@@ -350,13 +258,12 @@ again into a new installation.
 2. Under **Assets**, click **Source code (zip)**.
 3. Extract the ZIP: on Windows, right-click it and choose **Extract All**; on
    Mac, double-click it.
-4. Move the extracted folder somewhere easy to find, such as your
-   **Documents** folder. Open it and check that you can see
-   `README.md`, `docker-compose.yml`, `client`, and `server`. This is the
-   **DRDB folder** used in the following steps. Do not work inside the ZIP.
+4. Move the extracted folder somewhere easy to find, such as **Documents**. Open
+   it and check that you can see `README.md`, `docker-compose.yml`, `client`, and
+   `server`. This is the **DRDB folder** used below. Do not work inside the ZIP.
 
-If you use Git, clone the tag shown on the release page. Replace `<release-tag>`
-with that tag (for example, `v3.3.0`) and use the resulting `DRDB` folder.
+If you use Git, clone the tag shown on the release page, replacing
+`<release-tag>` (for example, `v3.3.0`):
 
 ```bash
 git clone --branch "<release-tag>" --single-branch https://github.com/naiqixiao/DRDB.git
@@ -364,85 +271,74 @@ git clone --branch "<release-tag>" --single-branch https://github.com/naiqixiao/
 
 ### 2. Install Docker Desktop
 
-Choose the instructions for your computer:
-
 - **Mac:** Follow the [official Mac installation guide](https://docs.docker.com/desktop/setup/install/mac-install/).
-  Under **Apple menu → About This Mac**, check whether your computer has an
-  Apple chip (such as M1 or M2) or an Intel processor, then download the matching
-  installer. Open the downloaded `.dmg`, drag Docker to **Applications**, and
-  open **Docker** from Applications.
+  Under **Apple menu → About This Mac**, check whether your computer has an Apple
+  chip (such as M1 or M2) or an Intel processor, and download the matching
+  installer. Open the `.dmg`, drag Docker to **Applications**, and open it.
 - **Windows:** Follow the [official Windows installation guide](https://docs.docker.com/desktop/setup/install/windows-install/).
-  Run the installer and follow its prompts. Use the **WSL 2** backend when
-  offered. If it asks you to install/update WSL or restart, complete those steps
-  and then open **Docker Desktop**. DRDB uses Linux containers; if Docker is
-  using Windows containers, switch it to Linux containers.
+  Use the **WSL 2** backend when offered, and complete any WSL update or restart
+  it asks for. DRDB uses Linux containers; if Docker is using Windows containers,
+  switch to Linux containers.
 - **Linux or a university server:** Ask your IT team to install
-  [Docker Engine and the Compose plugin](https://docs.docker.com/engine/install/),
-  then continue with the command-line steps below.
+  [Docker Engine and the Compose plugin](https://docs.docker.com/engine/install/).
 
-Wait until Docker Desktop says its engine is running. Keep Docker Desktop
-running whenever you use this local DRDB installation. If your university
-computer prevents installation, ask IT to help.
+Wait until Docker Desktop says its engine is running, and keep it running whenever
+you use this local installation. If your university computer blocks installation,
+ask IT.
 
 ### 3. Open a command window in the DRDB folder
 
-A command window lets you give the computer short written instructions. Paste
-one command at a time and press **Enter**. Copy only the text inside the code
-boxes, without the surrounding backticks.
+Paste one command at a time and press **Enter**. Copy only the text inside the
+code boxes.
 
-**Mac:** Open **Terminal** (search for it with Spotlight). Type `cd `, including
-the space, then drag the DRDB folder from Finder into Terminal and press Enter.
-`cd` means “change folder.”
+**Mac:** Open **Terminal** (search for it with Spotlight). Type `cd ` with a
+trailing space, drag the DRDB folder from Finder into Terminal, and press Enter.
 
-**Windows:** Open the DRDB folder in File Explorer. Click its address bar, type
-`powershell`, and press Enter. A PowerShell window opens in that folder.
+**Windows:** Open the DRDB folder in File Explorer, click its address bar, type
+`powershell`, and press Enter.
 
-Check Docker is installed:
+Check that Docker is installed:
 
 ```text
 docker --version
 docker compose version
 ```
 
-Both commands should display version numbers. Check you are in the correct folder:
+Both should print version numbers. Then check you are in the right folder:
 
 ```text
 ls
 ```
 
-You should see `docker-compose.yml` in the list. Run all remaining Docker
-commands from this same folder.
+You should see `docker-compose.yml`. Run all remaining commands from this folder.
 
 ### 4. Create your settings file
 
 The settings file stores passwords and the address of your installation.
 **Do this once for a new installation; do not overwrite an existing `.env`.**
 
-On **Mac** (or Linux), run:
+On **Mac** (or Linux):
 
 ```bash
 cp .env.example .env
 nano .env
 ```
 
-This opens a simple text editor in Terminal. Use the arrow keys to move around.
-After making the changes below, press **Control + O**, then **Enter** to save,
-and **Control + X** to close the editor.
+Use the arrow keys to move around. When done, press **Control + O**, **Enter** to
+save, and **Control + X** to close.
 
-On **Windows**, run:
+On **Windows**:
 
 ```powershell
 Copy-Item .env.example .env
 notepad .env
 ```
 
-After making the changes below, choose **File → Save** and close Notepad.
-The filename must stay exactly `.env`, not `.env.txt`.
+Save with **File → Save**. The filename must stay `.env`, not `.env.txt`.
 
 Replace the text after `=` on these three lines with **three different random
-values**, each at least 32 characters long. A password manager can generate and
-store them. Using only letters and numbers avoids special-character issues in
-this settings file. Do not copy the placeholder values as your passwords.
+values**, each at least 32 characters, using only letters and numbers. A password
+manager can generate and store them.
 
 | Setting | What it does |
 |---|---|
@@ -460,180 +356,294 @@ HTTP_PORT=8080
 TIMEZONE=America/Toronto
 ```
 
-Change `TIMEZONE` if your lab is elsewhere, for example `Europe/London`.
-Leave the optional AI features disabled for your first setup. Docker reads the
-`.env` in the **DRDB folder**, not `server/.env`. Keep this file private and do
-not upload it to GitHub. These settings passwords are separate from the account
-password you will use to sign in to the website.
+Change `TIMEZONE` if your lab is elsewhere (for example `Europe/London`). Leave
+the AI features disabled for now. Docker reads the `.env` in the **DRDB folder**,
+not `server/.env`. Keep this file private and never upload it to GitHub.
 
 ### 5. Start DRDB
 
-With Docker Desktop running, enter:
+With Docker Desktop running:
 
 ```text
 docker compose up --build -d
 ```
 
-The first run downloads software and builds DRDB, which may take several minutes.
-Wait for the command prompt to return, then check the services:
+The first run downloads and builds everything, which may take several minutes.
+When the prompt returns, check the services:
 
 ```text
 docker compose ps
 ```
 
-You should see `database`, `backend`, and `frontend` running; the database should
-be marked `healthy`. Allow another minute for startup if needed.
+`database`, `backend`, and `frontend` should be running, and the database should
+be `healthy`. Then open [http://localhost:8080](http://localhost:8080). You
+should see the sign-in page. “localhost” means **this computer**; colleagues
+cannot reach it from theirs.
 
-Open [http://localhost:8080](http://localhost:8080) in your web browser. You should
-see the DRDB sign-in page. “localhost” means **this computer**; it does not give
-colleagues access from their own computers. You can close the command window
-once DRDB is running.
-
-The database is created automatically on the first run. Its contents are stored
-in a Docker **volume** (persistent storage), so stopping the app does not erase
-records. Initialization scripts run only when that database volume is first created.
+The database is created on the first run and stored in a Docker **volume**, so
+stopping DRDB does not erase records. Initialization scripts run only when that
+volume is first created.
 
 ### 6. Sign in for the first time
 
-For a **new Docker installation using the included database template**, sign in with:
+A new Docker installation includes this administrator account:
 
 - **Email:** `admin@drdb.com`
 - **Password:** `password`
 
-Immediately open **Settings → Change Password** and replace this shared default
-password with a strong password of your own. Update the administrator's details
-and lab settings before entering participant records or sharing access.
+Immediately open **Settings → Change Password** and set a strong password. Update
+the administrator's details and lab settings before entering participant records
+or sharing access.
 
-An imported database uses its existing accounts instead. The separate
-empty-database backend seeder uses `admin@example.com` / `admin` and a setup
-wizard; that is a different initialization path from this Docker template.
+An imported database uses its existing accounts instead. (A backend started
+against an empty database without Docker seeds a different account,
+`admin@example.com` / `admin`, and opens a setup wizard.)
 
 ### 7. Stop and start DRDB later
 
-To stop DRDB without deleting your records, open a command window in the DRDB
-folder and run:
+To stop DRDB without deleting records, from the DRDB folder run:
 
 ```text
 docker compose stop
 ```
 
-To use it again, first open Docker Desktop, then run:
+To use it again, open Docker Desktop, then run:
 
 ```text
 docker compose start
 ```
 
-Return to [http://localhost:8080](http://localhost:8080). After a computer restart,
-open Docker Desktop and check DRDB is running; use the start command if needed.
-
-**Do not delete Docker volumes or use Docker Desktop's factory reset to fix a
-problem.** They can erase your database. See [database safety](#upgrades-and-database-safety).
+**Never delete Docker volumes or use Docker Desktop's factory reset to fix a
+problem.** They can erase your database. See
+[upgrades and database safety](#upgrades-and-database-safety).
 
 ### Troubleshooting Docker setup
 
 | What you see | What to try |
 |---|---|
 | `docker` is not recognized or `command not found` | Finish installing Docker Desktop, then close and reopen Terminal or PowerShell. |
-| `Cannot connect to the Docker daemon` | Open Docker Desktop and wait for its engine to finish starting. |
-| `no configuration file provided` | Your command window is in the wrong folder. Repeat step 3 and check that `ls` lists `docker-compose.yml`. |
-| An error asks you to set `DB_PASS`, `DB_ROOT_PASS`, or `JWT_KEY` | Check that you saved `.env` in the DRDB folder, with those values filled in, and that it is not named `.env.txt`. |
-| Port 8080 is already in use | In `.env`, change `HTTP_PORT` to `8081` and both `FRONTEND_URL` and `URL` to `http://localhost:8081`. Run `docker compose up -d`, then open `http://localhost:8081`. |
-| Browser says it cannot connect | Run `docker compose ps`. Wait for startup; if services are missing or stopped, run `docker compose up -d`. |
-| A service keeps restarting or the database is unhealthy | Run `docker compose logs --tail=50 database backend frontend` and ask your lab's IT contact for help with the error. Remove participant details and secrets before sharing logs. |
+| `Cannot connect to the Docker daemon` | Open Docker Desktop and wait for its engine to start. |
+| `no configuration file provided` | You are in the wrong folder. Repeat step 3 and check that `ls` lists `docker-compose.yml`. |
+| An error asks you to set `DB_PASS`, `DB_ROOT_PASS`, or `JWT_KEY` | Check that `.env` is saved in the DRDB folder with those values filled in, and is not named `.env.txt`. |
+| Port 8080 is already in use | In `.env`, set `HTTP_PORT=8081` and both `FRONTEND_URL` and `URL` to `http://localhost:8081`. Run `docker compose up -d` and open `http://localhost:8081`. |
+| Browser cannot connect | Run `docker compose ps`. If services are missing or stopped, run `docker compose up -d`. |
+| A service keeps restarting or the database is unhealthy | Run `docker compose logs --tail=50 database backend frontend` and ask IT for help. Remove participant details and secrets before sharing logs. |
 
-Changing the database passwords in `.env` after the first run does not change
-passwords already stored in the database. If you need to change them, ask IT for
-help updating both places rather than deleting the volume.
+Changing the database passwords in `.env` after the first run does not change the
+passwords already stored in the database. Ask IT to update both places rather
+than deleting the volume.
 
-### Connect Google and share with your lab
+### Sharing with your lab
 
-Google Calendar and Gmail require additional setup. Once the local website
-works, follow [Google OAuth setup](#google-oauth-setup). For this Docker trial,
-register `http://localhost:8080/oauth/callback` as the redirect URI (use port
-8081 instead if you changed it above). Save the downloaded credentials as
-`server/api/google/general/credentials.json` inside the DRDB folder.
+For a shared installation, ask IT for an always-on server approved for
+participant data, a website address, HTTPS, and regular backups. Set
+`FRONTEND_URL` and `URL` to that address in the root `.env`, and register its
+Google callback URL. The included Compose file does not configure HTTPS; IT
+should place a TLS reverse proxy in front of the frontend, or expose port 8080
+only on a private network. Keep a trial on a trusted network until the default
+administrator password is changed.
 
-With the backend running, copy that file into Docker. This command works in
-Mac Terminal and Windows PowerShell:
+---
+
+## Google Workspace setup
+
+Without these steps DRDB cannot send email, create calendar events, or offer
+appointment times. Read [what DRDB uses Google for](#key-technical-points) first.
+
+### 1. Create a Google Cloud project and enable APIs
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), create a
+   project (or select one).
+2. Under **APIs & Services → Library**, enable the **Gmail API**, the **Google
+   Calendar API**, and the **Google Forms API**.
+
+### 2. Configure the OAuth consent screen
+
+1. Go to **APIs & Services → OAuth consent screen**.
+2. Choose **Internal** if every lab account is in your Google Workspace
+   organization (no verification needed), or **External** for `@gmail.com`
+   accounts.
+3. Fill in the app name and support email. DRDB requests these scopes when a lab
+   connects:
+   - `https://mail.google.com/`
+   - `https://www.googleapis.com/auth/gmail.modify`
+   - `https://www.googleapis.com/auth/gmail.send`
+   - `https://www.googleapis.com/auth/gmail.compose`
+   - `https://www.googleapis.com/auth/gmail.settings.basic`
+   - `https://www.googleapis.com/auth/gmail.labels`
+   - `https://www.googleapis.com/auth/calendar`
+   - `https://www.googleapis.com/auth/calendar.events`
+   - `https://www.googleapis.com/auth/forms.body`
+   - `https://www.googleapis.com/auth/forms.responses.readonly`
+
+> [!WARNING]
+> While an External app is in **Testing**, only addresses listed under **Test
+> users** can connect (others get `403: access_denied`), and refresh tokens
+> expire after 7 days. Publish the app before relying on it.
+
+### 3. Create OAuth credentials
+
+1. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**.
+2. Choose **Web application** (not "Desktop app").
+3. Under **Authorized redirect URIs**, add `<your DRDB address>/oauth/callback`,
+   for example `https://drdb.example.edu/oauth/callback`. For a local Docker
+   trial use `http://localhost:8080/oauth/callback`; for Vite development, also
+   add `http://localhost:5173/oauth/callback`.
+4. Click **Create** and download the JSON file.
+
+### 4. Install the credentials file
+
+Rename the file to `credentials.json` and place it at
+`server/api/google/general/credentials.json`. It should have a `"web"` key:
+
+```json
+{
+  "web": {
+    "client_id": "xxxx.apps.googleusercontent.com",
+    "project_id": "your-project-id",
+    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+    "token_uri": "https://oauth2.googleapis.com/token",
+    "client_secret": "GOCSPX-xxxx",
+    "redirect_uris": ["https://drdb.example.edu/oauth/callback"]
+  }
+}
+```
+
+For Docker, copy it into the running backend (works in Mac Terminal and Windows
+PowerShell):
 
 ```text
 docker compose cp server/api/google/general/credentials.json backend:/app/api/google/general/credentials.json
 ```
 
-Then complete the Google account connection in DRDB's **Settings**. Credentials
-and the resulting Google sign-in tokens are saved in persistent Docker storage.
-Keep credentials, tokens, and `.env` private.
+Credentials and tokens are kept in persistent Docker storage. Keep them, and
+`.env`, private.
 
-For a shared lab installation, ask IT to provide an always-on computer/server,
-a website address, HTTPS, and regular backups. Set `FRONTEND_URL` and `URL` to
-that website address in the root `.env`, and register its Google callback URL.
-The included Compose file does not configure HTTPS certificates; IT should
-place an HTTPS reverse proxy in front of the frontend. Keep the trial on a
-trusted network until the default administrator password has been changed.
+### 5. Connect each lab
+
+1. Sign in to DRDB as an **Admin** and open **Settings**.
+2. Click **Setup Google Account** (lab email) or **Setup Admin Account** (admin
+   email), and sign in with the intended Google account.
+3. When the redirect URI is registered, the code returns to DRDB automatically
+   and the window closes. Otherwise, copy the code shown and paste it into the
+   dialog.
+4. The connected address appears next to the button.
+
+| Error | Cause | Fix |
+|---|---|---|
+| `redirect_uri_mismatch` | The site's `/oauth/callback` address is not registered for the client. | Add the exact URI in the Cloud Console and to `credentials.json`. |
+| `403: access_denied` | The app is in Testing and the account is not a test user. | Add the account as a test user, or publish the app. |
+| `invalid_client` | `client_id` or `client_secret` is wrong, or the client was deleted. | Download the JSON again. |
+| A feature asks you to reconnect Google | The lab connected before that feature's scope was added. | Click the setup button again in **Settings**. |
+
+---
+
+## Running a lab installation
+
+These tasks are for **Admins, PIs, and lab managers**.
+
+### Email appearance and templates
+
+1. **Settings → Lab Email Appearance:** choose a theme (Forest, Ocean, Plum,
+   Burgundy, or Slate), optionally upload a PNG/JPEG footer logo (up to 2 MB), and
+   click **Save email appearance**.
+2. **Study → Communications:** edit study-specific confirmation, reminder, and
+   follow-up text, then click **Save All Changes**. Keep placeholders such as
+   `${{childName}}` and `${{ZoomLink}}`. Appointment cards with date, time,
+   study, location, and child names are added automatically.
+3. **Settings → Update Lab Profile:** edit lab-wide closing text and
+   transportation instructions. The lab's name, contact email, and location supply
+   the shared branding.
+
+**Preview and test.** **Study → Communications** previews the current snippet
+(including unsaved edits) and can send a test. **Scheduling dialog → Email →
+Preview email** shows the full message before it goes to a parent. **Settings →
+Reminder Email Tests** previews parent and staff reminders with fictional
+records. Test sends use a `[TEST]` subject, go only to the address you enter, and
+do not create or update appointments. They need the lab's Google connection.
+
+### Family participation availability
+
+Select **Online studies only** when adding or editing a family that cannot attend
+in person. It applies to every child in the family. Recruitment searches exclude
+flagged families for every study type except **Online**, and eligible-study
+suggestions follow the same rule. In family search, the **Participation
+availability** filter finds **In person** families, **Online studies only**
+families, or (left blank) all families. Existing families start unflagged.
+
+### Family reply tracking (pilot)
+
+Set `FAMILY_EMAIL_TRACKING_LABS` to a lab's numeric ID (or a comma-separated
+list) and restart the backend. Tracking starts on that date and covers
+confirmations, schedule updates, and reminders sent afterwards. Every five
+minutes DRDB checks each enabled lab's Gmail mailbox.
+
+- **Study appointments** lists bookings with open parent replies, including the
+  latest reply time and status, and shows **Email bounced** until a delivery
+  failure is resolved.
+- **Family replies** lets staff match unlinked messages, claim replies, open the
+  original email and booking, and record the outcome. Admins, PIs, and lab
+  managers can assign a reply to a lab member. Delivery failures and automatic
+  replies have their own filter.
+- If Gmail did not confirm an outgoing email within an hour, the queue lists it.
+  Check Sent mail, then choose **Found in Sent mail** or **Not sent** (which lets
+  a pending reminder send again).
+
+DRDB stores message identifiers, booking links, and queue history; reply bodies
+stay in Gmail. Introduction emails and replies that start a new Gmail thread are
+handled in the mailbox. In every lab, sending email from DRDB requires the sender
+to be a member of that lab; Admins can send for any lab.
+
+### Optional AI assistants
+
+DRDB has two opt-in, human-reviewed assistants: email personalization and a
+family participation summary. Nothing changes until a person accepts the
+suggestion. Cloud providers (Groq) are limited to training-set or de-identified
+families unless `*_ALLOW_REAL_DATA=true` is set after the lab approves the
+provider's data-processing terms. See
+[AI email personalization](docs/AI_Email_Personalization.rst) and
+[AI family participation summary](docs/AI_Family_Participation_Summary.rst).
+
+```env
+AI_PROVIDER=local                # lab's OpenAI-compatible server (recommended)
+AI_TIMEOUT_MS=15000
+LOCAL_LLM_BASE_URL=http://<host>:8080/v1
+LOCAL_LLM_MODEL=qwen3.8-flash-next
+LOCAL_LLM_ENABLE_THINKING=false
+
+AI_EMAIL_ENABLED=false
+AI_EMAIL_ALLOW_REAL_DATA=false
+AI_FAMILY_SUMMARY_ENABLED=false
+AI_FAMILY_SUMMARY_ALLOW_REAL_DATA=false
+```
+
+`AI_EMAIL_PROVIDER` or `AI_FAMILY_SUMMARY_PROVIDER` overrides the provider for one
+feature. For Ollama or Groq, see `server/.env.example`.
 
 ### Upgrades and database safety
 
-Activity CSV logs used by weekly reports are stored in the named volume
-`drdb_activity_logs` (prefixed with your `COMPOSE_PROJECT_NAME` if customized),
-mounted at `/app/api/logs`. They survive backend rebuilds and container recreation.
-Local `server/api/logs` files are excluded from backend images.
-
-**One-time upgrade for installations created before the activity-log volume:**
-preserve the existing container's logs before recreating it. In a Mac/Linux shell
-(or Windows WSL/Git Bash), choose a new backup directory and run:
-
-```bash
-docker compose stop backend
-mkdir drdb-activity-logs-backup
-docker compose cp backend:/app/api/logs/. ./drdb-activity-logs-backup/
-```
-
-Confirm the copy succeeded and contains the expected lab folders and CSV files
-before continuing. If Docker reports that `/app/api/logs` does not exist, that
-container has no activity logs to preserve; skip the restore command below.
-Other copy errors must be resolved before recreating the container.
-
-```bash
-docker compose build backend
-docker compose up --no-start --no-deps backend
-docker compose cp ./drdb-activity-logs-backup/. backend:/app/api/logs/
-docker compose start backend
-```
-
-The copy restores the saved logs into the new volume before the backend starts.
-Keep the backup in approved secure storage; activity logs can contain names and
-email addresses. The full system migration export currently does not include
-activity logs, so back up this volume separately when moving to another host.
-If the old container has already been removed, its logs require a prior backup.
-
-Application images and database data are separate. MariaDB uses the named
-volume `drdb_database`; it is not rebuilt or replaced when frontend/backend
-images are rebuilt. Update the application services without touching the
-database service:
+MariaDB data lives in the named volume `drdb_database`, separate from the
+application images. Update the application without touching the database
+service:
 
 ```bash
 docker compose build frontend backend
 docker compose up -d --no-deps frontend backend
 ```
 
-Do not run `docker compose pull` as the routine application upgrade command:
-it can also pull a newer MariaDB image. The volume still prevents a database
-replacement, but a database-engine upgrade can perform its own system-table or
-storage-format migrations. Treat MariaDB version changes as separate,
-backup-first maintenance and follow the MariaDB upgrade guide for the exact
-versions involved.
+Do not use `docker compose pull` as the routine upgrade: it can also pull a newer
+MariaDB image, and a database-engine upgrade can migrate system tables or storage
+formats. Treat MariaDB version changes as separate, backup-first maintenance.
 
-Do **not** use `docker compose down -v`, `docker volume rm drdb_database`, or
-`docker system prune --volumes` unless you intentionally want to delete the
-database. `docker compose down` (without `-v`) is safe: it stops and removes
-containers but preserves all named volumes.
+Do **not** run `docker compose down -v`, `docker volume rm drdb_database`, or
+`docker system prune --volumes` unless you intend to delete the database.
+`docker compose down` without `-v` is safe.
 
-Create a backup before every upgrade. These backup/restore commands are for
-Mac/Linux shells (or Windows WSL/Git Bash); ask IT to handle backups if you use
-PowerShell. Replace `YYYY-MM-DD` with today's date, check that the command succeeds
-and that the backup can be restored, and copy it to approved secure storage on
-a different computer. A database dump does not include uploaded files or Google
-credentials; use [full system migration](#full-system-migration) to export those too:
+**Back up before every upgrade.** These commands are for Mac/Linux shells (or
+Windows WSL/Git Bash); ask IT to handle backups if you use PowerShell. Replace
+`YYYY-MM-DD`, confirm the backup restores, and copy it to approved secure storage
+on another computer. A dump does not include uploads or Google credentials; use
+[full system migration](#full-system-migration) for those.
 
 ```bash
 docker compose exec -T database sh -c 'exec mariadb-dump --single-transaction -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' > drdb-backup-YYYY-MM-DD.sql
@@ -645,77 +655,180 @@ To restore into a deliberately empty database volume:
 docker compose exec -T database sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' < drdb-backup-YYYY-MM-DD.sql
 ```
 
-The compose file also persists Google credentials/tokens, branding uploads,
-and generated statistics independently of backend images. For an internet
-deployment, place a TLS-capable reverse proxy in front of port 8080 (or expose
-that port only on a private network); this compose file intentionally does not
-ship TLS certificates.
+**Activity logs.** Activity CSV logs used by weekly reports are stored in the
+named volume `drdb_activity_logs` (prefixed with `COMPOSE_PROJECT_NAME` if you
+set one), mounted at `/app/api/logs`. They survive rebuilds but are not part of
+the migration export, so back them up separately when changing hosts.
+
+<details>
+<summary>One-time upgrade for installations created before the activity-log volume</summary>
+
+Preserve the existing container's logs before recreating it:
+
+```bash
+docker compose stop backend
+mkdir drdb-activity-logs-backup
+docker compose cp backend:/app/api/logs/. ./drdb-activity-logs-backup/
+```
+
+Confirm the copy contains the expected lab folders and CSV files. If Docker
+reports that `/app/api/logs` does not exist, there are no logs to preserve; skip
+the restore command below. Resolve any other copy error before continuing.
+
+```bash
+docker compose build backend
+docker compose up --no-start --no-deps backend
+docker compose cp ./drdb-activity-logs-backup/. backend:/app/api/logs/
+docker compose start backend
+```
+
+Keep the backup in approved secure storage; activity logs can contain names and
+email addresses. If the old container has already been removed, its logs can
+only come from a prior backup.
+
+</details>
 
 ### Full system migration
 
 An active **Admin** can open **Settings → System Migration** to export an
 encrypted `.drdb-migration` archive or import one into a new deployment. The
-archive contains the full database, branding/uploads, and Google OAuth
-credentials/tokens. It therefore contains participant data and secrets: keep
-the downloaded archive and its passphrase separately in approved secure
-storage.
+archive contains the full database, branding uploads, and Google OAuth
+credentials and tokens, so it holds participant data and secrets: store the
+archive and its passphrase separately in approved secure storage.
 
-Importing is deliberately destructive. It requires typing `REPLACE THIS
-SYSTEM`, temporarily places DRDB in maintenance mode, and stores a pre-import
-backup in the backend's persistent `app_data/migration-backups` directory.
-After an import, sign in using an account from the imported system. Google may
-ask for reauthorization if the new deployment uses a different public URL.
+Importing replaces the current system. It requires typing `REPLACE THIS SYSTEM`,
+puts DRDB in maintenance mode, and saves a pre-import backup in the backend's
+persistent `app_data/migration-backups` directory. Afterwards, sign in with an
+account from the imported system. Google may ask labs to reconnect if the public
+address changed. The backend image includes the MariaDB client this feature
+needs; rebuild the backend after upgrading to a release that contains it.
 
-The backend image includes the MariaDB command-line client required by this
-feature. Rebuild the backend after upgrading to a release containing it:
+---
 
-```bash
-docker compose build backend
-docker compose up -d --no-deps backend
+## For developers and maintainers
+
+[`CLAUDE.md`](CLAUDE.md) has the full architecture notes (route → controller →
+model layout, auth, data model, API route list).
+
+### Running without Docker
+
+| Command | Directory | Description |
+|---|---|---|
+| `npm start` | `server/` | Backend with nodemon (port 3000) |
+| `npm test` | `server/` | Jest tests |
+| `npm run dev` | `client/` | Vite dev server (port 5173), proxies `/api` to port 3000 |
+| `npm run build` | `client/` | Production build to `client/dist` |
+
+In production the backend runs under PM2 and Nginx serves the built client and
+proxies `/api`. Frontend colors, logo, and fonts are covered in
+[`client/README.md`](client/README.md).
+
+### Backend environment variables
+
+For a backend run directly with Node, copy `server/.env.example` to `server/.env`.
+For Docker, use the root `.env` instead; Compose passes it to the backend. The two
+are alternatives, not merged. Process environment variables take precedence.
+Defaults are in `server/config/general.js`.
+
+```env
+JWT_KEY=your_jwt_secret
+DB_NAME=DRDB
+DB_USER=root
+DB_PASS=your_db_password
+DB_HOST=localhost
+DB_DIALECT=mariadb
+TIMEZONE=America/Toronto
+FRONTEND_URL=https://yourdomain.com
+URL=https://yourdomain.com
 ```
 
----
+`FRONTEND_URL` sets the allowed CORS origins and may list several, comma-separated.
+`URL` is the single public address used in account emails. Set both in
+production. `TZ` (database connection) and `TIMEZONE` (scheduled jobs) should
+match.
 
-## Automated Schedule
+### Scheduled jobs
 
-Cron jobs are defined in `server/jobs/scheduler.js` and registered from `server/server.js`.
+Jobs are defined in [`server/jobs/scheduler.js`](server/jobs/scheduler.js). Time
+zone resolves from the lab, then the system setting, then `TIMEZONE`.
 
-| Time | Task |
+| Kind | Jobs |
 |---|---|
-| **00:05 AM** | Update all children's ages |
-| **00:15 AM** | Auto-complete past confirmed appointments; reject stale tentative ones |
-| **00:35 AM** | Reset daily RTU counters |
-| **06:00 AM** | Release families from completed schedules |
-| **09:30 AM** | Remind primary experimenters about studies pending completion |
-| **09:35 AM** | Remind recruiters to follow up with contacted families |
-| **04:00 PM** | Send reminder emails to experimenters for next-day studies |
-| **05:00 PM** | Send reminder emails to parents for next-day studies |
-| **10:46 PM** | Update monthly/weekly study appointment summaries |
+| Per lab, editable in the app | Family reminders (17:00), experimenter reminders (16:00), completion prompts, auto-rejection prompts, availability-resume prompts |
+| Per lab, fixed | Weekly activity report (Mondays 05:00) |
+| Pollers | Family email replies (every 5 min), offered time slots (every 10 min) |
+| Nightly maintenance | Update child ages, complete past appointments, reset real-time counters, release old families, retire inactive personnel, update study summaries |
+
+### Changing the email layout in code
+
+Delivered emails are rendered on the backend; editing a Vue preview's CSS does not
+change them.
+
+| What to change | File |
+|---|---|
+| Header, footer, fonts, spacing, width, appointment-card markup | [`server/api/utils/emailLayout.js`](server/api/utils/emailLayout.js) (`renderEmail()`) |
+| Lab themes and embedded footer logo | [`server/api/services/emailBrandingService.js`](server/api/services/emailBrandingService.js) (`THEMES`, `prepareEmail()`) |
+| Confirmation/update card fields and time-zone formatting | [`server/api/services/emailMessageService.js`](server/api/services/emailMessageService.js) |
+| Parent reminders and staff schedule tables | [`server/api/utils/reminderTemplates.js`](server/api/utils/reminderTemplates.js) |
+| Confirmation greeting shared by composer and preview | [`client/src/assets/JS/emailOpenings.js`](client/src/assets/JS/emailOpenings.js) |
+| Account notification text | [`server/api/utils/userTemplates.js`](server/api/utils/userTemplates.js) |
+
+To add a theme, add an entry to `THEMES`:
+
+```js
+{ id: "navy", name: "Navy", accent: "#23405c", tint: "#f0f4f8", border: "#d5dfe8" },
+```
+
+The renderer uses `#245c54`, `#eef4f1`, and `#d5e2dc` as base accent, tint, and
+border, which `prepareEmail()` replaces with the theme's colors. Keep those tokens
+(or update the replacement logic), keep styles inline, use presentation tables for
+layout, and keep the `<!--drdb-email-logo-->` footer placeholder. After changes,
+restart the backend; for Docker run `docker compose up -d --build backend frontend`.
+
+### Database migrations
+
+SQL scripts are in [`MySQL/`](MySQL/). The backend also applies some schema
+patches at startup (for example `Family.OnlineStudyOnly` and the reply-tracking
+tables). If the database user cannot alter tables, apply the matching script
+once, such as `MySQL/migrate_online_study_only.sql` or
+`MySQL/migrate_family_email_tracking.sql`.
+
+**Upgrading from V2 to V3.** Take a full backup first; V3 changes the schema
+substantially. Follow [`migration_guide_v2_to_v3.md`](migration_guide_v2_to_v3.md):
+back up with `mysqldump`, run `databasePatch1.01.sql` and
+`migrate_age_groups.sql`, configure `.env`, set up Google OAuth, and build and
+deploy the client.
 
 ---
 
-## Recruitment & Scheduling Rules
+## Cite DRDB
 
-- **Locking:** When a family is scheduled for a study, they are locked to that lab to prevent double-booking across labs.
-- **Auto-Release:** Families are automatically released when:
-  - Their confirmed appointment has passed and is marked completed.
-  - A tentative schedule has had no update for 2 weeks (auto-rejected).
-- **Completion:** Schedules move to "Completed" status automatically based on appointment time and confirmation status.
+If DRDB supports research you publish, please cite the software. A methods paper
+is in preparation.
 
-### Family participation availability
+> Xiao, N. (2026). *DRDB: Developmental Research Database* (Version 3.3.0)
+> [Computer software]. https://github.com/naiqixiao/DRDB
 
-Select **Online studies only** when adding or editing a family that cannot attend
-in-person studies. The flag appears in family details and recruitment, and applies
-to all children in that family. Recruitment searches automatically exclude flagged
-families for every study type except **Online**. Online searches include both flagged
-and unflagged families. Eligible study suggestions apply the same rule.
+```bibtex
+@software{xiao_drdb_2026,
+  author  = {Xiao, Naiqi},
+  title   = {{DRDB}: Developmental Research Database},
+  year    = {2026},
+  version = {3.3.0},
+  url     = {https://github.com/naiqixiao/DRDB}
+}
+```
 
-Family search also has a **Participation availability** filter: **In person** excludes
-flagged families, **Online studies only** finds flagged families, and a blank filter
-includes all families.
+DRDB is developed at the [McMaster Baby Lab](https://babylab.mcmaster.ca),
+McMaster University, where it has run the participant pool since 2020. It is free
+software under the [MIT License](LICENSE), with no warranty.
 
-Existing families default to an unchecked flag; notes are not converted automatically.
-The server adds the `Family.OnlineStudyOnly` column on startup if it is missing.
-If the database user cannot alter tables, apply
-[`MySQL/migrate_online_study_only.sql`](MySQL/migrate_online_study_only.sql) once before
-starting the updated server. New Docker databases include the column automatically.
+## References
+
+- Byers-Heinlein, K., et al. (2020). Building a collaborative psychological science: Lessons learned from ManyBabies 1. *Canadian Psychology, 61*(4), 349–363. https://doi.org/10.1037/cap0000216
+- Frank, M. C., et al. (2017). A collaborative approach to infant research: Promoting reproducibility, best practices, and theory-building. *Infancy, 22*(4), 421–435. https://doi.org/10.1111/infa.12182
+- Hurwitz, L. B., Schmitt, K. L., & Olsen, M. K. (2017). Facilitating development research: Suggestions for recruiting and re-recruiting children and families. *Frontiers in Psychology, 8*, 1525. https://doi.org/10.3389/fpsyg.2017.01525
+- Nielsen, M., Haun, D., Kärtner, J., & Legare, C. H. (2017). The persistent sampling bias in developmental psychology: A call to action. *Journal of Experimental Child Psychology, 162*, 31–38. https://doi.org/10.1016/j.jecp.2017.04.017
+- Peeler, A., et al. (2021). Centralized registry for COVID-19 research recruitment: Design, development, implementation, and preliminary results. *Journal of Clinical and Translational Science, 5*(1), e152. https://doi.org/10.1017/cts.2021.819
+- Sheskin, M., et al. (2020). Online developmental science to foster innovation, access, and impact. *Trends in Cognitive Sciences, 24*(9), 675–678. https://doi.org/10.1016/j.tics.2020.06.004
+- Sugden, N. A., & Moulson, M. C. (2015). Recruitment strategies should not be randomly selected: Empirically improving recruitment success and diversity in developmental psychology research. *Frontiers in Psychology, 6*, 523. https://doi.org/10.3389/fpsyg.2015.00523
