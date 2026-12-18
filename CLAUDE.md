@@ -43,11 +43,13 @@ No project-level linting or formatting configs exist. Prettier is a server devDe
 
 **Google OAuth:** The `oAuth` middleware reads credentials from `api/google/general/credentials.json` and per-lab tokens from `api/google/labs/lab{labId}/token.json`. It supports both `"web"` and `"installed"` credential formats (use `"web"` in production).
 
-**DB config:** `server/config/general.js` reads from `.env` via `dotenv`. Connection pool config: max 40, min 0, acquire 30s, idle 10s. `freezeTableName: true` on all models.
+**DB config:** `server/config/general.js` reads from `.env` via `dotenv`. Connection pool config (hardcoded): max 10, min 0, acquire 30s, idle 10s. `freezeTableName: true` and utf8mb4 charset on all models.
 
-**Cron jobs:** Defined in `server/jobs/scheduler.js` as `SCHEDULED_JOBS` array. Two job types:
-- **Editable (lab-scoped):** `family-reminders`, `experimenter-reminders`, `auto-completion-prompt`, `auto-rejection-prompt` — can be enabled/disabled and rescheduled per-lab via `/api/jobs`. Settings persisted in `ScheduledJobSetting` model.
-- **Global (nightly maintenance):** `update-child-ages`, `past-appt-completion`, `reset-rtu-counters`, `release-old-families`, `update-study-summaries` — run once, cannot be edited.
+**Cron jobs:** Defined in `server/jobs/scheduler.js` as `SCHEDULED_JOBS` array (`EDITABLE_JOB_IDS` lists the editable ones):
+- **Editable (lab-scoped):** `family-reminders`, `experimenter-reminders`, `auto-completion-prompt`, `auto-rejection-prompt`, `availability-resume-prompt` — can be enabled/disabled and rescheduled per-lab via `/api/jobs`. Settings persisted in `ScheduledJobSetting` model.
+- **Lab-scoped, not editable:** `weekly-activity-report` (Mondays 05:00).
+- **Pollers:** `family-email-replies` (every 5 min), `schedule-time-offers` (every 10 min).
+- **Global (nightly maintenance):** `update-child-ages`, `past-appt-completion`, `reset-rtu-counters`, `release-old-families`, `auto-retire-personnel`, `update-study-summaries` — cannot be edited.
 
 Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `process.env.TIMEZONE` > `"America/Toronto"`.
 
@@ -71,6 +73,8 @@ Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `p
 /api/reengagement      — re-engagement exceptions (recruit a child again for a study)
 /api/cal               — Google Calendar integration
 /api/gmail             — Gmail integration
+/api/family-email-replies — tracked family email replies
+/api/schedule-offers   — offered appointment times (Google Forms)
 /api/extAPIs           — external API proxies
 /api/feedback          — feedback submissions
 /api/reminder          — email reminders
@@ -78,6 +82,7 @@ Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `p
 /api/jobs              — scheduled job management (enable/disable)
 /api/TestingRoom       — testing room config + calendar links
 /api/systemSetting     — system-wide settings
+/api/systemMigration   — database export/import
 /api/emailTest         — email diagnostic tool
 /api/calendarTest      — calendar diagnostic tool
 /api/ai                — AI-assisted email personalization + family participation summary
@@ -113,7 +118,7 @@ Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `p
 
 **Views:** `client/src/views/*.vue` — one view per route, lazy-loaded.
 
-**Components:** `client/src/components/` — 300+ reusable Vuetify-based components.
+**Components:** `client/src/components/` — reusable Vuetify-based components.
 
 **Rich text editor:** TipTap (`@tiptap/vue-3`) with links, tables, and underline extensions. Used for email templates and conversation notes.
 
@@ -144,7 +149,6 @@ See `server/.env.example` for the full list with defaults. Core variables:
 | `DB_PASS` | `''` | Database password |
 | `DB_HOST` | `'localhost'` | Database host |
 | `DB_DIALECT` | `'mariadb'` | Database dialect |
-| `DB_POOL_MAX` | `'40'` | DB connection pool max |
 | `FRONTEND_URL` | `'example URL'` | CORS allowed origins (comma-separated) |
 | `port` | `3000` | Server listen port |
 
