@@ -159,7 +159,7 @@ export async function loadPublicBranding(labId) {
     }
 
     const response = await api().get("systemSetting/public-branding", { params });
-    return normalizeBranding(response.data || {});
+    return { ...normalizeBranding(response.data || {}), holidayMode: response.data?.holidayMode === true };
   } catch (error) {
     return { ...DEFAULT_BRANDING };
   }

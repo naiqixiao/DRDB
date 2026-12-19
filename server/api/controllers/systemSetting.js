@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const reengagement = require("../services/reengagementService");
+const { isLoginOnBreak } = require("../services/holidayMode");
 const emailBranding = require("../services/emailBrandingService");
 
 const BRANDING_DEFAULTS = {
@@ -287,8 +288,14 @@ exports.getPublicBranding = asyncHandler(async (req, res) => {
     settingMap[row.SettingKey] = row.SettingValue;
   });
 
-  const globalBranding = buildBrandingFromSettingMap(settingMap);
   const requestedLabId = parsePositiveInt(req.query.labId);
+  const globalBranding = buildBrandingFromSettingMap(settingMap);
+  try {
+    globalBranding.holidayMode = await isLoginOnBreak(requestedLabId);
+  } catch (error) {
+    console.error("Could not load login holiday mode:", error.message);
+    globalBranding.holidayMode = false;
+  }
 
   if (!requestedLabId) {
     return res.status(200).json(globalBranding);
@@ -318,6 +325,7 @@ exports.getPublicBranding = asyncHandler(async (req, res) => {
 
   return res.status(200).json({
     ...mergedBranding,
+    holidayMode: globalBranding.holidayMode,
   });
 });
 

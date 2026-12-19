@@ -95,7 +95,24 @@
           
           <v-row>
             <v-col cols="12">
-              <v-card class="ds-card mb-6" variant="flat">
+              <section v-if="branding.holidayMode" class="break-banner mb-6">
+                <h3>enjoy the break!</h3>
+                <svg aria-hidden="true" viewBox="0 0 190 160" fill="none">
+                  <g transform="translate(95 80) rotate(9)">
+                    <path v-for="n in 16" :key="n" :transform="`rotate(${n * 22.5})`"
+                      d="M0 -59v-11" stroke="#f99c34" stroke-width="6" stroke-linecap="round" />
+                    <circle r="50" fill="#ffcf49" />
+                    <path d="M-41 -13h35v6a17 17 0 0 1-34 0z M6 -13h35l-1 6a17 17 0 0 1-34 0z"
+                      fill="#163660" stroke="#163660" stroke-width="3" stroke-linejoin="round" />
+                    <path d="M-6 -7q6 -5 12 0 M-13 21q13 14 26 0"
+                      stroke="#163660" stroke-width="4" stroke-linecap="round" />
+                    <path d="M-31 0l7 -7 M16 0l7 -7" stroke="#aee9ff" stroke-width="3" stroke-linecap="round" />
+                  </g>
+                  <path d="M5 132a13 13 0 0 1 14-13 23 23 0 0 1 45 3 12 12 0 0 1 11 10Z
+                    M135 40a10 10 0 0 1 10-10 16 16 0 0 1 31 1 9 9 0 0 1 10 9Z" fill="white" />
+                </svg>
+              </section>
+              <v-card v-else-if="brandingReady" class="ds-card mb-6" variant="flat">
                 <v-toolbar color="transparent" density="compact" class="px-2 border-bottom">
                   <v-icon class="mr-2" color="primary">mdi-car-clock</v-icon>
                   <span class="text-subtitle-1 font-weight-bold" style="font-family: var(--ds-font-family-heading); color: rgb(var(--v-theme-primary))">Upcoming In-Person Visits (All Labs)</span>
@@ -202,6 +219,7 @@ export default {
       validLogin: false,
       releaseNote: "Loading release notes...",
       branding: { ...DEFAULT_BRANDING },
+      brandingReady: false,
     };
   },
   async mounted() {
@@ -209,6 +227,7 @@ export default {
     const labId = Number.isInteger(labFromQuery) && labFromQuery > 0 ? labFromQuery : null;
 
     this.branding = await brandingService.loadPublicBranding(labId);
+    this.brandingReady = true;
     brandingService.applyBrandingToDocument(this.branding);
 
     try {
@@ -397,6 +416,25 @@ export default {
 </script>
 
 <style scoped>
+.break-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  background: #d8f5fc;
+  border-radius: 16px;
+  padding: 12px 4%;
+}
+.break-banner h3 {
+  color: #163660;
+  font: italic 800 clamp(2rem, 4vw, 3.5rem)/1.1 'Fira Sans', sans-serif;
+  letter-spacing: -0.045em;
+  transform: rotate(-3deg);
+}
+.break-banner svg {
+  width: 29%;
+  max-width: 190px;
+}
+
 .login-logo-frame {
   border-radius: 24px;
   box-shadow: 0 0 0 1px rgba(var(--v-border-color), 0.12),
