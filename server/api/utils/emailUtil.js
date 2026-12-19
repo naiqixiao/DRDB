@@ -38,7 +38,7 @@ function addressHeader(value) {
  * Encode an email message into a base64url string for the Gmail API.
  * Supports optional cc and bcc fields.
  */
-function encodeMessage({ to, from, cc, bcc, subject, body, inlineImages = [], reference }) {
+function encodeMessage({ to, from, cc, bcc, subject, body, inlineImages = [], reference, reply }) {
   const boundary = "drdb-" + crypto.randomBytes(16).toString("hex");
   const relatedBoundary = "related-" + crypto.randomBytes(16).toString("hex");
   const parts = [
@@ -48,6 +48,10 @@ function encodeMessage({ to, from, cc, bcc, subject, body, inlineImages = [], re
     `From: ${addressHeader(from)}\r\n`,
   ];
   if (reference) parts.push(`Message-ID: ${reference}\r\nX-DRDB-Reference: ${reference}\r\n`);
+  if (reply) {
+    parts.push(`In-Reply-To: ${reply.messageId}\r\n`);
+    parts.push(`References: ${reply.references.join("\r\n ")}\r\n`);
+  }
   if (cc) parts.push(`Cc: ${header(cc)}\r\n`);
   if (bcc) parts.push(`Bcc: ${header(bcc)}\r\n`);
   parts.push(`Subject: ${encodedWords(header(subject))}\r\n\r\n`);
@@ -142,7 +146,7 @@ async function sendAdminEmail({ to, cc, bcc, subject, htmlBody, lab, layout = {}
  * @param {string[]} [options.labelNames] - Gmail label names to attach
  * @returns {Promise} Gmail API send result
  */
-async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody, labelNames, lab, layout = {}, tracking }) {
+async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody, labelNames, lab, layout = {}, tracking, reply }) {
   const gmail = google.gmail({ version: "v1", auth: oAuth2Client });
 
   const prepared = await prepareEmail({ htmlBody, subject, lab, ...layout });
@@ -172,20 +176,20 @@ async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody
     }
   }
 
-  const tracker = tracking && require("../services/familyEmailTracking");
-  const { send, alreadySent } = (tracker && await tracker.prepareSend(
+  const tracker = (tracking || reply) && require("../services/familyEmailTracking");
+  const { send, alreadySent } = reply ? { send: await reply.reserve() } : (tracker && await tracker.prepareSend(
     gmail, lab.id, { ...tracking, recipient: to }
   )) || {};
   if (alreadySent) return { data: { id: alreadySent.messageId, threadId: alreadySent.threadId } };
   const raw = encodeMessage({
     to, from, cc, bcc, subject, body: prepared.htmlBody,
-    inlineImages: prepared.inlineImages, reference: send?.reference,
+    inlineImages: prepared.inlineImages, reference: send?.reference, reply,
   });
 
   let result;
   try {
     result = await gmail.users.messages.send({
-      userId: "me", requestBody: { raw, labelIds },
+      userId: "me", requestBody: { raw, labelIds, ...(reply ? { threadId: reply.threadId } : {}) },
     }, { retry: false });
   } catch (error) {
     const status = Number(error.response?.status ?? error.code);

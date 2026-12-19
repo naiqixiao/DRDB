@@ -43,7 +43,10 @@ const incoming = (data, reply) => data.id === reply.messageId && data.threadId =
   !data.labelIds?.some(label => label === "SENT" || label === "DRAFT");
 
 function fromAddress(message) {
-  const from = message.payload?.headers?.find(h => h.name.toLowerCase() === "from")?.value || "";
+  return senderAddress(message.payload?.headers?.find(h => h.name.toLowerCase() === "from")?.value || "");
+}
+
+function senderAddress(from) {
   const value = (from.match(/<([^<>]+)>/)?.[1] || from).trim();
   return /^[^\s<>@,]+@[^\s<>@,]+$/.test(value) ? value : null;
 }
@@ -89,9 +92,28 @@ async function replySenders(labId, replies, { refresh = false } = {}) {
   return result;
 }
 
+// Only a single, unambiguous mailbox can be used for a reply. Never pass
+// the raw incoming address list or arbitrary header text to the MIME encoder.
+function replyEnvelope(headers, reply) {
+  const raw = (headers["reply-to"] || headers.from || "").trim();
+  const to = raw.match(/^(?:(?:"[^"\r\n]*"[ \t]*|[^<>,;\r\n]*)<([^<>]+)>|([^<>]+))$/);
+  const recipient = (to?.[1] || to?.[2] || "").trim();
+  const messageId = (headers["message-id"] || "").trim();
+  if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+$/i.test(recipient) ||
+      recipient.length > 254 || mailbox(recipient) === mailbox(reply.account) ||
+      !/^<[^<>\s\x00-\x1f]+>$/.test(messageId) || messageId.length > 500 || !reply.threadId) return null;
+  const ids = (headers.references || "").match(/<[^<>\s\x00-\x1f]+>/g) || [];
+  const subject = (headers.subject || "").replace(/[\r\n]+/g, " ");
+  const sender = senderAddress(headers.from || "");
+  return { recipient, differentRecipient: mailbox(sender) !== mailbox(recipient), messageId, threadId: reply.threadId,
+    references: [...ids.filter(id => id.length <= 500).slice(-15), messageId],
+    subject: !subject || /^re:/i.test(subject) ? subject : `Re: ${subject}` };
+}
+
 // Fetch only the recorded inbound message, never a caller-supplied Gmail ID.
-async function previewReply(labId, reply) {
-  const gmail = google.gmail({ version: "v1", auth: getLabOAuth2Client(labId) });
+async function previewReply(labId, reply, context = {}) {
+  const auth = getLabOAuth2Client(labId);
+  const gmail = google.gmail({ version: "v1", auth });
   const { data: profile } = await gmail.users.getProfile({ userId: "me" });
   if (!mailbox(reply.account) || mailbox(profile.emailAddress) !== mailbox(reply.account)) {
     throw Object.assign(new Error("Mailbox mismatch"), { code: "REPLY_MAILBOX_MISMATCH" });
@@ -99,6 +121,8 @@ async function previewReply(labId, reply) {
   const { data } = await gmail.users.messages.get({ userId: "me", id: reply.messageId, format: "full" });
   if (!incoming(data, reply)) return null;
   const headers = Object.fromEntries((data.payload?.headers || []).map(h => [h.name.toLowerCase(), h.value]));
+  context.auth = auth;
+  context.envelope = replyEnvelope(headers, reply);
   const body = messageText(data.payload);
   return {
     subject: headers.subject || "(No subject)", from: headers.from || "", receivedAt: reply.receivedAt,

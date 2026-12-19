@@ -58,7 +58,7 @@
 </template>
 
 <script>
-import { Editor, EditorContent, Extension } from '@tiptap/vue-3';
+import { Editor, EditorContent, Extension, Node as EditorNode } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
 import Underline from '@tiptap/extension-underline';
@@ -71,6 +71,7 @@ export default {
   name: 'RichTextEditor',
   components: { EditorContent },
   props: {
+    offerHtml: { type: String, default: "" },
     modelValue: {
       type: String,
       default: '',
@@ -91,10 +92,26 @@ export default {
     },
   },
   mounted() {
+    const offerHtml = this.offerHtml;
     this.editor = new Editor({
       content: this.modelValue || '',
       extensions: [
         StarterKit,
+        ...(offerHtml ? [EditorNode.create({
+          name: "timeOffer",
+          group: "block",
+          atom: true,
+          parseHTML: () => [{ tag: 'div[data-time-offer="true"]' }],
+          renderHTML: () => ["div", { "data-time-offer": "true" }],
+          addNodeView: () => () => {
+            const dom = document.createElement("div");
+            dom.className = "pa-3 my-2 rounded border";
+            dom.contentEditable = "false";
+            dom.innerHTML = offerHtml;
+            dom.addEventListener("click", event => event.preventDefault());
+            return { dom };
+          },
+        })] : []),
         // Preserve the offer email's red emphasis through edits and serialization.
         Extension.create({
           name: 'submitEmphasis',

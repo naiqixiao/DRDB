@@ -304,10 +304,11 @@ export default {
       return ["TBD", "Rescheduling"].includes(item.Status)
         && !(item.Completed === true || Number(item.Completed) === 1);
     },
-    // Offer times: open TBD or Rescheduling schedules, and TBD schedules the
-    // stale job closed (docs/google-forms-time-slot-offers-plan.md).
+    // Offer times: open TBD, Rescheduling or No Show schedules, and TBD schedules
+    // the stale job closed (docs/google-forms-time-slot-offers-plan.md).
     canOfferTimes(item) {
-      return this.isOpenSchedule(item) || (item.Status === "Rejected" &&
+      const completed = item.Completed === true || Number(item.Completed) === 1;
+      return this.isOpenSchedule(item) || (item.Status === "No Show" && !completed) || (item.Status === "Rejected" &&
         item.ClosedBy === "auto-completion" && item.StatusBeforeClosure === "TBD");
     },
     openOffer(item) {

@@ -22,8 +22,20 @@
           </template>
         </v-alert>
 
+        <template v-if="replyMode && !state.canOffer">
+          <v-alert v-if="!insertIntoEmail && state.scheduleStatus === 'Confirmed'" type="info" variant="tonal">
+            <strong>This appointment is confirmed.</strong>
+            <p class="mt-2">To offer alternatives, open the appointment, select
+              <strong>Reschedule (need to follow-up)</strong> and save the change.
+              Skip the separate email in the appointment editor if you plan to reply here.</p>
+            <p class="mt-2">Your draft will stay open. Saving the change affects the current booking.</p>
+          </v-alert>
+          <p v-else-if="!error">Time offers are available for TBD, rescheduling or no-show appointments.
+            This appointment is currently {{ state.scheduleStatus }}.</p>
+        </template>
+
         <!-- Composer: reuses the normal email composer, preview and send flow. -->
-        <template v-if="mode === 'composer' && offer">
+        <template v-else-if="mode === 'composer' && offer">
           <p class="text-body-2 mb-3">
             Review the draft before sending. You can also use <strong>Copy reply</strong> to paste it into the
             family's original email thread.
@@ -196,7 +208,13 @@
         <ScheduleActionLog :entries="actionLogs" />
       </div>
       <v-card-actions v-if="!loading" class="flex-wrap px-4">
-        <template v-if="mode === 'composer'">
+        <template v-if="replyMode && !state.canOffer">
+          <v-btn variant="text" @click="close">{{ insertIntoEmail ? 'Back to email' : 'Back to reply' }}</v-btn>
+          <v-spacer />
+          <v-btn v-if="!insertIntoEmail && state.scheduleStatus === 'Confirmed'" color="primary" variant="flat"
+            @click="$emit('edit-appointment')">Open appointment</v-btn>
+        </template>
+        <template v-else-if="mode === 'composer'">
           <v-btn variant="text" :disabled="busy" @click="mode = 'offer'">Back</v-btn>
           <v-spacer />
           <v-btn variant="text" :disabled="busy" @click="copyReply">{{ copied ? 'Copied' : 'Copy reply' }}</v-btn>
@@ -207,7 +225,7 @@
         <template v-else-if="mode === 'offer'">
           <v-btn v-if="offer.current" variant="text" color="error" :disabled="busy" @click="withdraw">Withdraw</v-btn>
           <v-spacer />
-          <template v-if="offer.current && offer.status === 'responded' && offer.response && offer.response.slot">
+          <template v-if="!replyMode && offer.current && offer.status === 'responded' && offer.response && offer.response.slot">
             <v-btn variant="text" :loading="checkingBooking" :disabled="busy" @click="checkBooking">Check room</v-btn>
             <v-btn color="primary" variant="flat" :loading="checkingBooking" :disabled="busy" @click="book">
               {{ bookingWarned ? 'Book anyway' : 'Book this time' }}</v-btn>
@@ -215,13 +233,13 @@
           <v-btn v-if="state.canOffer" variant="text" :disabled="busy" @click="startReplace">
             {{ offer.current ? 'Replace offer' : 'New offer' }}</v-btn>
           <v-btn v-if="offer.status === 'active'" color="primary" variant="flat" :disabled="busy"
-            @click="mode = 'composer'">Draft email</v-btn>
+            @click="prepareDraft">{{ insertIntoEmail ? 'Insert into email' : replyMode ? 'Insert into reply' : 'Draft email' }}</v-btn>
         </template>
         <template v-else>
           <v-btn v-if="replacing" variant="text" :disabled="busy" @click="cancelReplace">Back</v-btn>
           <v-spacer />
           <v-btn color="primary" variant="flat" :loading="busy" :disabled="!canCreate" @click="createOffer(false)">
-            Create form</v-btn>
+            {{ replyMode ? 'Create form and insert' : 'Create form' }}</v-btn>
         </template>
       </v-card-actions>
     </v-card>
@@ -268,8 +286,10 @@ export default {
   components: { ScheduleActionLog, emailComponent },
   props: {
     schedule: { type: Object, required: true },
+    replyMode: Boolean,
+    insertIntoEmail: Boolean,
   },
-  emits: ['close', 'book', 'changed'],
+  emits: ['close', 'book', 'changed', 'insert', 'edit-appointment'],
   data: () => ({
     loading: true,
     busy: false,
@@ -320,7 +340,7 @@ export default {
     },
     composerOffer() {
       return this.offer && {
-        id: this.offer.id, links: this.offer.links, expiresAt: this.offer.expiresAt, timeZone: this.offer.timeZone, prefilled: this.offer.prefilled,
+        id: this.offer.id, replyHtml: this.offer.replyHtml, links: this.offer.links, expiresAt: this.offer.expiresAt, timeZone: this.offer.timeZone, prefilled: this.offer.prefilled,
       };
     },
     canCreate() {
@@ -501,8 +521,10 @@ export default {
         const holds = data.offer?.holds;
         if (holds?.state === 'placing') this.addLog('Calendar placement interrupted', false);
         else if (holds?.count || holds?.error) this.addLog('Create tentative calendar events', !holds.error, holds.error);
-        this.mode = data.offer?.status === 'active' ? 'composer' : 'offer';
+        this.mode = !this.replyMode && data.offer?.status === 'active' ? 'composer' : 'offer';
         this.$emit('changed', this.state.scheduleStatus);
+        if (this.replyMode && data.offer?.status === 'active' && !holds?.error && holds?.state !== 'placing')
+          this.insertOffer();
       } catch (error) {
         const data = error.response?.data || {};
         if (error.response && error.response.status < 504) this.pendingRequest = null;
@@ -533,6 +555,25 @@ export default {
           ? '\n\nIf none of these times work, open this link and tell us which days and times suit you:\n' + none.url
           : '\n\nPlease choose a time in this form and press Submit. If none of these times work, choose "None of these times work" and tell us what suits you:\n' + none.url) +
         `\n\nPlease respond by ${this.formatTime(this.offer.expiresAt)}. We will confirm your appointment separately.`;
+    },
+    insertOffer() {
+      if (!this.offer.replyHtml) {
+        this.error = 'This form cannot be inserted. Refresh the offer and check the server version.';
+        return;
+      }
+      this.$emit('insert', this.offer);
+    },
+    async prepareDraft() {
+      if (!this.replyMode) {
+        this.mode = 'composer';
+        return;
+      }
+      this.busy = true;
+      try {
+        if (await this.verifyDraft()) this.insertOffer();
+      } finally {
+        this.busy = false;
+      }
     },
     async verifyDraft() {
       try {

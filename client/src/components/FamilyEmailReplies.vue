@@ -103,9 +103,7 @@
         {{ item.expiresAt ? formatDate(item.expiresAt) : "—" }}
       </template>
       <template #item.responded="{ item }">
-        <v-chip size="small" variant="tonal" :color="item.responded ? 'success' : 'warning'">
-          {{ item.responded ? "Form received" : "Waiting for parent" }}
-        </v-chip>
+        <OfferResponseStatus :offer="item" />
       </template>
       <template #item.actions="{ item }">
         <div class="reply-actions">
@@ -116,6 +114,7 @@
     </v-data-table>
     <v-dialog
       :model-value="Boolean(previewBooking)"
+      :persistent="composing || busy"
       max-width="720"
       scrollable
       aria-label="Email preview"
@@ -131,6 +130,7 @@
           <v-btn
             icon="mdi-close"
             aria-label="Close email preview"
+            :disabled="busy || composing"
             @click="closePreview"
           />
         </v-toolbar>
@@ -224,13 +224,67 @@
             <div v-else class="text-body-1" style="white-space: pre-wrap">
               {{ preview.text || "No readable message text. Attachments are not shown." }}
             </div>
+            <section v-if="composing" ref="composer" class="mt-4 pa-4 rounded border">
+              <h3 class="text-subtitle-1 font-weight-bold">Reply to family</h3>
+              <div class="text-body-2">From {{ preview.compose.from }}</div>
+              <div class="text-body-2">To <strong>{{ preview.compose.recipient }}</strong></div>
+              <div class="text-body-2 mb-3">{{ preview.compose.subject || "(No subject)" }}</div>
+              <v-alert v-if="preview.compose.differentRecipient" type="warning" density="compact" class="mb-3">
+                The email requests replies at a different address from the sender. Verify the recipient before sending.
+              </v-alert>
+              <div class="d-flex align-center ga-2 mb-3">
+                <span class="text-caption">Reply template</span>
+                <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-calendar-multiple"
+                  :disabled="busy || staleReply || preview.compose.canOffer == null" @click="showReplyOffer = true">
+                  {{ replyOffer ? "Review offer" : "Offer times" }}
+                </v-btn>
+              </div>
+              <p v-if="preview.compose.canOffer == null" class="text-caption mb-2">
+                This server does not support time offers in replies yet.
+              </p>
+              <v-textarea v-model="draft" :label="replyOffer ? 'Message above the times (optional)' : 'Your reply'" variant="outlined" rows="5"
+                maxlength="10000" :disabled="busy" hide-details autofocus />
+              <div v-if="replyOffer" class="mt-3">
+                <div class="d-flex align-center ga-2 mb-2">
+                  <strong>Included in your reply</strong>
+                  <v-spacer />
+                  <v-btn size="small" variant="text" :disabled="busy" @click="removeOffer">
+                    Remove from reply
+                  </v-btn>
+                </div>
+                <div class="offer-email-block rounded border pa-3 text-body-2" @click.prevent v-html="offerHtml"></div>
+                <div class="text-caption mt-2">
+                  Sending marks this conversation Waiting for parent. Removing this block or discarding the draft
+                  leaves the form and any tentative holds active. Use Review offer to withdraw it.
+                </div>
+              </div>
+              <v-select v-else v-model="afterSend" class="mt-4" label="After sending"
+                :items="followUpOptions" :disabled="busy" density="compact" hide-details />
+            </section>
+            <v-alert v-if="sendError" type="warning" density="compact" class="mt-3">{{ sendError }}</v-alert>
+            <v-alert v-if="sentNotice" :type="queueUpdated ? 'success' : 'warning'" class="mt-3" density="compact">
+              {{ sentNotice }}
+            </v-alert>
+            <p v-if="preview.compose?.assigneeId && !owns(preview.compose)" class="text-caption mt-3">
+              Another researcher is handling this reply.
+            </p>
           </template>
           <v-progress-linear v-else indeterminate aria-label="Loading email preview" />
         </v-card-text>
-        <v-card-actions>
+        <v-card-actions v-if="composing">
+          <v-btn :disabled="busy" @click="discardReply">Discard</v-btn>
+          <v-spacer />
+          <v-btn variant="flat" color="primary" prepend-icon="mdi-send" :loading="busy"
+            :disabled="(!draft.trim() && !replyOffer) || staleReply || busy || showReplyOffer" @click="sendReply">Send reply</v-btn>
+        </v-card-actions>
+        <v-card-actions v-else class="flex-wrap">
           <v-btn v-if="previewError" @click="previewEmail(previewBooking)">Retry</v-btn>
           <v-spacer />
-          <v-btn @click="closePreview">Close</v-btn>
+          <v-btn :disabled="busy" @click="closePreview">Close</v-btn>
+          <v-btn v-if="canReply" color="primary" variant="tonal" prepend-icon="mdi-reply"
+            :disabled="busy || staleReply" @click="startReply">
+            {{ preview.compose.assigneeId ? "Reply" : "Claim & reply" }}
+          </v-btn>
           <v-btn
             v-if="preview && previewBooking.scheduleId"
             color="primary"
@@ -243,6 +297,9 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+    <ScheduleTimeOfferDialog v-if="showReplyOffer && preview?.compose" reply-mode
+      :schedule="{ id: preview.compose.scheduleId }" @close="showReplyOffer = false"
+      @changed="onOfferChanged" @insert="insertOffer" @edit-appointment="editForOffer" />
     <v-dialog v-model="open" max-width="850" height="80dvh" scrollable>
       <v-card>
         <v-toolbar density="compact" color="transparent">
@@ -337,9 +394,7 @@
                 <div v-for="offer in timeOffers" :key="offer.scheduleId"
                   class="d-flex flex-wrap align-center ga-2 py-2 border-b">
                   <strong>{{ offer.family }}</strong> · Booking #{{ offer.scheduleId }}
-                  <v-chip size="small" :color="offer.responded ? 'success' : 'warning'">
-                    {{ offer.responded ? "Form received" : "Waiting for parent" }}
-                  </v-chip>
+                  <OfferResponseStatus :offer="offer" />
                   <span class="text-caption">Sent {{ formatDate(offer.sentAt) }}</span>
                   <span v-if="!offer.responded" class="text-caption">Expires {{ formatDate(offer.expiresAt) }}</span>
                   <v-spacer />
@@ -569,7 +624,10 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
+import DOMPurify from "dompurify";
+import ScheduleTimeOfferDialog from "./ScheduleTimeOfferDialog.vue";
+import OfferResponseStatus from "./OfferResponseStatus.vue";
 import ReplyAssignmentActions from "./ReplyAssignmentActions.vue";
 import { hasDifferentSender, splitReply } from "@/utils/familyReplyDisplay";
 import { startReplyChecks } from "@/utils/replyChecks";
@@ -668,6 +726,112 @@ const summarizing = ref(false);
 const staleReply = ref(false);
 let previewRequest = 0;
 
+const composing = ref(false);
+const composer = ref(null);
+const draft = ref("");
+const afterSend = ref("in-progress");
+const followUpOptions = [
+  { title: "Keep in progress", value: "in-progress" },
+  { title: "Waiting for parent", value: "waiting" },
+  { title: "Resolve as answered", value: "answered" },
+];
+const sendError = ref("");
+const sentNotice = ref("");
+const queueUpdated = ref(false);
+const canReply = computed(() => {
+  const target = preview.value?.compose;
+  return target && !sentNotice.value && (!target.assigneeId || owns(target));
+});
+
+const showReplyOffer = ref(false);
+const resumeOffer = ref(false);
+
+async function editForOffer() {
+  showReplyOffer.value = false;
+  await openAppointment(previewBooking.value, true);
+}
+
+const replyOffer = ref(null);
+const offerHtml = computed(() => DOMPurify.sanitize(replyOffer.value?.replyHtml || "", {
+  ALLOWED_TAGS: ["p", "strong", "ul", "li", "a"], ALLOWED_ATTR: ["href", "style"],
+}));
+
+function removeOffer() {
+  replyOffer.value = null;
+  sendError.value = "";
+}
+
+function onOfferChanged() {
+  removeOffer();
+  load();
+}
+
+async function insertOffer(offer) {
+  if (offer.scheduleId !== preview.value?.compose?.scheduleId) return;
+  replyOffer.value = offer;
+  showReplyOffer.value = false;
+  sendError.value = "";
+  await nextTick();
+  composer.value?.querySelector(".offer-email-block")?.scrollIntoView({ block: "nearest" });
+}
+
+function discardReply() {
+  resumeOffer.value = false;
+  showReplyOffer.value = false;
+  removeOffer();
+  composing.value = false;
+  draft.value = "";
+  sendError.value = "";
+}
+
+async function startReply() {
+  if (!canReply.value || busy.value) return;
+  const requestId = previewRequest;
+  const target = preview.value.compose;
+  if (!target.assigneeId) {
+    const claimed = await update({ ...previewBooking.value, assigneeId: null }, "claim");
+    if (requestId !== previewRequest) return;
+    if (!claimed) {
+      sendError.value = error.value || "Unable to claim this reply. Refresh the preview.";
+      return;
+    }
+    target.assigneeId = store.userID;
+  }
+  sendError.value = "";
+  afterSend.value = previewBooking.value.status === "waiting" ? "waiting" : "in-progress";
+  composing.value = true;
+  await nextTick();
+  composer.value?.scrollIntoView({ block: "nearest" });
+}
+
+async function sendReply() {
+  if (!canReply.value || busy.value || staleReply.value || showReplyOffer.value || (!draft.value.trim() && !replyOffer.value)) return;
+  const requestId = previewRequest;
+  const { compose, replyId } = preview.value;
+  busy.value = true;
+  sendError.value = "";
+  try {
+    const { data } = await api().post(`family-email-replies/${previewBooking.value.id}/reply`, {
+      replyId, scheduleId: compose.scheduleId, recipient: compose.recipient,
+      text: draft.value, afterSend: replyOffer.value ? "waiting" : afterSend.value,
+      timeOfferId: replyOffer.value?.id,
+    }, { params: { lab: store.lab }, timeout: 60000 });
+    if (requestId !== previewRequest) return;
+    if (!data?.sent) throw new Error("Unconfirmed send");
+    discardReply();
+    queueUpdated.value = data.updated;
+    sentNotice.value = data.updated ? `Reply sent to ${compose.recipient}.`
+      : "Reply sent. Check the current follow-up status before taking further action.";
+    await load();
+  } catch (failure) {
+    if (requestId !== previewRequest) return;
+    sendError.value = failure.response?.data?.message ||
+      "Delivery is unconfirmed. Check Sent mail before trying again.";
+  } finally {
+    busy.value = false;
+  }
+}
+
 async function summarize() {
   const requestId = previewRequest;
   if (summarizing.value || !preview.value?.aiProvider) return;
@@ -698,6 +862,8 @@ async function summarize() {
 }
 
 function closePreview() {
+  discardReply();
+  sentNotice.value = "";
   previewRequest++;
   guidance.value = null;
   guidanceError.value = "";
@@ -760,7 +926,7 @@ const offerHeaders = [
   { title: "Family", key: "family" },
   { title: "Offer sent", key: "sentAt" },
   { title: "Form expires", key: "expiresAt" },
-  { title: "Status", key: "responded" },
+  { title: "Family response", key: "responded" },
   { title: "Actions", key: "actions", sortable: false },
 ];
 const bookingHeaders = [
@@ -897,6 +1063,7 @@ async function update(item, action, values = {}) {
       { params: { lab } }
     );
     if (lab === store.lab) await load();
+    return true;
   } catch (failure) {
     if (lab === store.lab)
       error.value = failure.response?.data?.message || "Unable to update the reply.";
@@ -923,7 +1090,7 @@ async function resolveSend(send, action) {
   }
 }
 
-async function openAppointment(item) {
+async function openAppointment(item, keepDraft = false) {
   const fromPreview = Boolean(previewBooking.value);
   const requestId = previewRequest;
   const lab = store.lab;
@@ -936,16 +1103,18 @@ async function openAppointment(item) {
     if (lab !== store.lab || (fromPreview && requestId !== previewRequest)) return;
     if (fromPreview) {
       if (data.id !== item.scheduleId) {
-        previewError.value = "The linked appointment changed. Refresh Family replies.";
+        const target = keepDraft ? sendError : previewError;
+        target.value = "The linked appointment changed. Refresh Family replies.";
         return;
       }
-      closePreview();
+      if (keepDraft) resumeOffer.value = true;
+      else closePreview();
     }
     // Keep the queue mounted under the appointment so its tab, scroll and edits survive.
     emit("open-appointment", data);
   } catch (failure) {
     if (lab !== store.lab || (fromPreview && requestId !== previewRequest)) return;
-    const target = fromPreview ? previewError : error;
+    const target = keepDraft ? sendError : fromPreview ? previewError : error;
     target.value =
       failure.response?.data?.message || "Unable to open the linked appointment.";
   } finally {
@@ -1023,7 +1192,13 @@ watch(open, (value) => {
 watch(
   () => props.appointmentOpen,
   (visible) => {
-    if (!visible && enabled.value) load();
+    if (visible || !enabled.value) return;
+    load();
+    if (resumeOffer.value && composing.value) {
+      resumeOffer.value = false;
+      // Remount to read the saved booking status, even if the editor was cancelled.
+      showReplyOffer.value = true;
+    }
   }
 );
 watch(view, () => {
@@ -1033,6 +1208,17 @@ watch(view, () => {
 </script>
 
 <style scoped>
+.offer-email-block :deep(ul) {
+  padding-inline-start: 1.5rem;
+  margin-block: 0.75rem;
+}
+.offer-email-block :deep(p + p) {
+  margin-top: 0.75rem;
+}
+.offer-email-block :deep(a) {
+  color: rgb(var(--v-theme-primary));
+}
+
 .reply-table :deep(.v-data-table__tr > td) {
   padding-block: 0.625rem;
   vertical-align: middle;

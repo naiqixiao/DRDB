@@ -7,10 +7,11 @@ const SLOT_FORMAT = "YYYY-MM-DDTHH:mm";
 const MAX_SLOTS = 3;
 const DEFAULT_DURATION = 60;
 const RESPONSE_WINDOW_DAYS = 7;
-const OPEN_STATUSES = ["TBD", "Rescheduling"];
+// No Show: the missed-visit email can offer new times directly.
+const OPEN_STATUSES = ["TBD", "Rescheduling", "No Show"];
 // A stale schedule the auto-completion job rejected. Its offer form stays open
 // until expiry, and a response reopens the schedule.
-const REACTIVATABLE_STATUSES = ["TBD", "Rescheduling"];
+const REACTIVATABLE_STATUSES = ["TBD", "Rescheduling", "No Show"];
 
 function httpError(status, message, extra = {}) {
   return Object.assign(new Error(message), { status, ...extra });
@@ -204,7 +205,7 @@ function scheduleState(schedule) {
   return "closed";
 }
 
-/** Offer times appears on open TBD/Rescheduling schedules and auto-rejected TBD ones. */
+/** Offer times appears on open TBD/Rescheduling/No Show schedules and auto-rejected TBD ones. */
 function canOffer(schedule) {
   const state = scheduleState(schedule);
   return state === "open" || (state === "auto-rejected" && schedule.StatusBeforeClosure === "TBD");

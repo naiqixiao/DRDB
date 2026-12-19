@@ -4,6 +4,7 @@ const { randomBytes } = require("crypto");
 const moment = require("moment-timezone");
 const { Op, UniqueConstraintError } = require("sequelize");
 const model = require("../models/DRDB");
+const { timeOfferEmail } = require("./timeOfferEmail");
 const rules = require("./scheduleTimeOfferRules");
 const forms = require("./googleFormsOffer");
 const { getEffectiveTimezone } = require("./timezoneService");
@@ -259,7 +260,7 @@ async function createOffer({ scheduleId, labId, requester, requestId, previousId
   const duration = rules.parseDuration(durationMinutes);
   const parsed = rules.parseSlots(slots, timeZone, duration);
   if (!rules.canOffer(schedule)) {
-    throw httpError(409, "Times can be offered only on open TBD or Rescheduling schedules, or on TBD schedules closed as stale.");
+    throw httpError(409, "Times can be offered only on open TBD, Rescheduling or No Show schedules, or on TBD schedules closed as stale.");
   }
   const current = await model.scheduleTimeOffer.findOne({ where: { ActiveScheduleId: schedule.id } });
   if (replace ? !current || current.id !== previousId || current.status !== previousStatus : current) {
@@ -560,6 +561,7 @@ function serialize(offer, extra = {}) {
     responderUrl: plain.responderUrl,
     editUrl: plain.editUrl,
     links: plain.links || [],
+    replyHtml: plain.status === "active" ? timeOfferEmail(plain) : null,
     prefilled: Boolean(plain.prefillEntry),
     durationMinutes: plain.durationMinutes,
     online: Boolean(plain.online),

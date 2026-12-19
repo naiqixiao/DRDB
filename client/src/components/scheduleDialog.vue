@@ -134,7 +134,15 @@
                 <v-icon size="20" color="primary">mdi-email-edit-outline</v-icon>
                 <span class="text-subtitle-2 font-weight-bold" style="color: rgb(var(--v-theme-primary))">Compose Email</span>
                 <v-spacer></v-spacer>
-                <v-select 
+                <template v-if="rescheduleId && offerEmail">
+                  <v-btn variant="tonal" color="primary" prepend-icon="mdi-calendar-multiple"
+                    :disabled="loadingStatus || emailButtonIconShow" @click="offerPicker = true">
+                    {{ rescheduleOffer ? 'Review offer' : 'Offer times' }}
+                  </v-btn>
+                  <v-btn v-if="rescheduleOffer && !emailButtonIconShow" variant="text" :disabled="loadingStatus"
+                    @click="rescheduleOffer = null">Remove from email</v-btn>
+                </template>
+                <v-select
                   v-show="emailSelectionShow" 
                   hide-details 
                   variant="outlined" 
@@ -150,11 +158,17 @@
 
               <!-- Email component -->
               <v-card-text class="pt-2 pb-2 dialog-step-body">
-                <emailComponent 
+                <v-alert v-if="rescheduleOffer && !emailButtonIconShow" type="info" density="compact"
+                  variant="tonal" class="mb-2">
+                  The offered times are included below. Removing them from the email leaves the form and
+                  tentative holds active. To cancel them, select Review offer and then Withdraw.
+                </v-alert>
+                <emailComponent
                   ref="emailComponentRef"
                   hide-preview-button
                   :dialog="emailDialog" 
                   :emailType="emailType"
+                  :timeOffer="rescheduleOffer"
                   :appointments="emailAppointments" 
                   :appointmentTime="studyDateTime"
                   :familyInfo="currentFamily"
@@ -187,7 +201,8 @@
                   <v-btn 
                     variant="tonal"
                     color="primary"
-                    @click="sendEmail" 
+                    @click="sendEmail"
+                    :disabled="!!rescheduleOffer && emailButtonIconShow"
                     :loading="loadingStatus"
                     prepend-icon="mdi-send"
                   >
@@ -302,6 +317,10 @@
 
       </v-stepper>
 
+      <ScheduleTimeOfferDialog v-if="offerPicker && rescheduleId" :schedule="{ id: rescheduleId }"
+        reply-mode insert-into-email @close="offerPicker = false" @changed="rescheduleOffer = null"
+        @insert="insertRescheduleOffer" />
+
       <v-dialog v-model="datePicker" max-width="360px">
         <v-card variant="outlined">
           <v-date-picker 
@@ -349,6 +368,7 @@
 <script>
 import dateTimePicker from '@/components/dateTimePicker.vue';
 import appointmentDetails from '@/components/appointmentDetails.vue';
+import ScheduleTimeOfferDialog from './ScheduleTimeOfferDialog.vue';
 import ScheduleActionLog from './ScheduleActionLog.vue';
 import emailComponent from '@/components/emailComponent.vue';
 import moment from "moment";
@@ -362,6 +382,9 @@ import studyService from "@/services/study";
 
 import { useMainStore } from "@/stores/mainStore";
 
+// Schedule statuses whose follow-up email can offer new times (server: scheduleTimeOfferRules).
+const OFFER_STATUSES = ["Rescheduling", "No Show"];
+
 export default {
   setup() {
     const store = useMainStore();
@@ -370,6 +393,7 @@ export default {
   name: "scheduleDialog",
   components: {
     ScheduleActionLog,
+    ScheduleTimeOfferDialog,
     dateTimePicker,
     appointmentDetails,
     emailComponent,
@@ -397,6 +421,9 @@ export default {
     Note: "",
     nextContactNote: "",
     emailDialog: false,
+    rescheduleId: null,
+    rescheduleOffer: null,
+    offerPicker: false,
     emailAppointments: [],
     disableStep12: true,
     disableStep23: true,
@@ -524,6 +551,10 @@ export default {
         }
 
         this.scheduleButtonIconShow = true;
+        // Rescheduling and No Show emails can include offered times.
+        const savedReschedule = [updatedSchedule, newSchedule].find(row => OFFER_STATUSES.includes(row.Status));
+        this.rescheduleId = savedReschedule?.id ?? null;
+        this.rescheduleOffer = null;
 
         const statusArray = ['Confirmed', 'Left a message', 'Interested', 'Update appointment time', 'Reschedule (need to follow-up)', 'No Show', 'Cancelled'];
         this.emailAppointments = newAppointments.newAppointments.concat(newAppointments.updatedAppointments).filter(app => {
@@ -604,6 +635,9 @@ export default {
           const updatedSchedule = await this.updateSchedule(updatedAppointmentsList, this.createdScheduleInSession);
           this.createdScheduleInSession = updatedSchedule;
           this.$emit("updatedSchedule", updatedSchedule);
+          // An offer belongs to one Rescheduling/No Show schedule; drop it if the status changed.
+          this.rescheduleId = OFFER_STATUSES.includes(updatedSchedule.Status) ? updatedSchedule.id : null;
+          if (!this.rescheduleId) this.rescheduleOffer = null;
         }
 
         this.scheduleButtonIconShow = true;
@@ -852,6 +886,9 @@ export default {
       this.Note = "";
       this.nextContactNote = "";
       this.emailDialog = false;
+      this.rescheduleId = null;
+      this.rescheduleOffer = null;
+      this.offerPicker = false;
       this.emailSelectionShow = false;
       this.emailAppointments = [];
       this.skipConfirmationEmailStatus = false;
@@ -960,6 +997,15 @@ export default {
       this.$emit('close-dialog');
     },
 
+    insertRescheduleOffer(offer) {
+      if (Number(offer.scheduleId) !== Number(this.rescheduleId) || !this.offerEmail) return;
+      this.offerPicker = false;
+      this.rescheduleOffer = { ...offer };
+      this.$refs.emailComponentRef?.insertRescheduleBlock();
+      this.skipConfirmationEmailStatus = false;
+      this.disableStep23 = true;
+    },
+
     async previewScheduleEmail() {
       this.emailQuickPreviewLoading = true;
       try { await this.$refs.emailComponentRef?.previewEmail(); }
@@ -967,6 +1013,7 @@ export default {
     },
 
     async sendEmail() {
+      if (this.loadingStatus || (this.rescheduleOffer && this.emailButtonIconShow)) return;
       this.loadingStatus = true;
       let success = false;
       try {
@@ -979,11 +1026,23 @@ export default {
         this.emailButtonText = "Email sent!";
         this.emailButtonIconShow = true;
         this.disableStep23 = false;
-        this.addLog("Send Email", true, "Successfully sent email.");
+        this.addLog("Send Email", true, this.rescheduleOffer ? "Sent email with offered times." : "Successfully sent email.");
+        if (this.rescheduleOffer?.expiresAt) this.offerNextContact(this.rescheduleOffer.expiresAt);
       } else {
         this.addLog("Send Email", false, "Failed to send email.");
       }
       this.loadingStatus = false;
+    },
+
+    // DRDB notifies staff when the family submits the form, so follow up only if
+    // the offer expires without a response.
+    offerNextContact(expiresAt) {
+      const tz = this.store.timeZone;
+      const today = moment().tz(tz).format("YYYY-MM-DD");
+      const expiry = moment(expiresAt).tz(tz);
+      this.contactDate = expiry.clone().add(1, "day").format("YYYY-MM-DD");
+      this.nextContactNote = "Sent offered times on " + today + ". The form expires on " +
+        expiry.format("YYYY-MM-DD h:mm A") + ". Follow up if the family has not chosen a time.";
     },
 
     skipConfirmationEmail(val) {
@@ -1032,6 +1091,11 @@ export default {
         }
         this.stepperPage = "2";
         this.emailDialog = true;
+        // Rescheduling / No Show: start with the offered-times picker. Closing it
+        // keeps the plain "reply with your availability" email.
+        if (this.offerEmail && this.rescheduleId && !this.rescheduleOffer) {
+          this.offerPicker = true;
+        }
       }
 
       this.loadingStatus = false;
@@ -1064,6 +1128,9 @@ export default {
     },
   },
   computed: {
+    offerEmail() {
+      return ["Reschedule", "noShowReminder"].includes(this.emailType);
+    },
     step2Editable() {
       if (Number(this.stepperPage) >= 2) return true;
       if (this.stepperPage === '3') return true;

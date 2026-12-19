@@ -9,6 +9,7 @@ jest.mock("../api/models/DRDB", () => ({
   family: { update: jest.fn() }, familyEmailEvent: { create: jest.fn() },
   sequelize: { transaction: fn => fn({ LOCK: { UPDATE: "UPDATE" } }) },
   familyEmailReply: { update: jest.fn(), findOne: jest.fn(), findAll: jest.fn(), count: jest.fn() },
+  scheduleTimeOfferSlot: { findAll: jest.fn() },
   scheduleTimeOffer: { findAll: jest.fn() },
   familyEmailMailbox: { findAll: jest.fn() }, familyEmailSend: { findAll: jest.fn() },
   personnel: { findAll: jest.fn() }, schedule: { findAll: jest.fn() },
@@ -183,15 +184,39 @@ describe("time offers in the open queue", () => {
   const send = { id: 20, scheduleId: 15, actorId: 1, operationKey: "offer:7:abc", createdAt: new Date(3000) };
   const offer = { id: 7, ActiveScheduleId: 15, status: "active" };
   const row = { ...root, status: "in-progress", receivedAt: new Date(1000), assigneeId: 1 };
-  async function queue({ current = offer, sends = [send], replies = [], items = [row] } = {}) {
-    model.scheduleTimeOffer.findAll.mockResolvedValue([current]);
+  async function queue({ current = offer, offers = [current], sends = [send], replies = [], items = [row] } = {}) {
+    model.scheduleTimeOffer.findAll.mockResolvedValue(offers);
     model.familyEmailSend.findAll.mockResolvedValueOnce([]).mockResolvedValue(sends);
     model.familyEmailReply.findAll.mockResolvedValueOnce(items).mockResolvedValueOnce(items).mockResolvedValue(replies);
     model.familyEmailMailbox.findAll.mockResolvedValue([]);
     model.personnel.findAll.mockResolvedValue([]);
-    model.schedule.findAll.mockResolvedValue([{ id: 15, Family: { NamePrimary: "Test" }, Appointments: [{ Study: { FK_Lab: 2 } }] }]);
+    model.schedule.findAll.mockResolvedValue(offers.map(entry => ({
+      id: entry.ActiveScheduleId, Family: { NamePrimary: "Test" }, Appointments: [{ Study: { FK_Lab: 2 } }],
+    })));
     return (await request(app).get("/replies").expect(200)).body;
   }
+  test("shows selected and suggested times newest response first, even after a separate email", async () => {
+    const offers = [
+      offer,
+      { id: 8, ActiveScheduleId: 16, status: "responded", respondedAt: new Date(5000), selectedSlotId: 51 },
+      { id: 9, ActiveScheduleId: 17, status: "responded", respondedAt: new Date(6000), preferredText: "Tuesday 2–4 PM" },
+      { id: 10, ActiveScheduleId: 18, status: "responded", respondedAt: new Date(4000) },
+    ];
+    const sends = offers.map(entry => ({
+      ...send, scheduleId: entry.ActiveScheduleId, operationKey: `offer:${entry.id}:abc`,
+    }));
+    const label = "Monday, December 21, 2026 at 3:00 PM (EST)";
+    model.scheduleTimeOfferSlot.findAll.mockResolvedValue([{ id: 51, offerId: 8, label }]);
+    const replies = [{ scheduleId: 16, kind: "parent", receivedAt: new Date(7000) }];
+    const data = await queue({ offers, sends, replies, items: [] });
+    expect(data.timeOffers).toMatchObject([
+      { scheduleId: 17, preferredText: "Tuesday 2–4 PM" },
+      { scheduleId: 16, selected: true, chosenTime: label },
+      { scheduleId: 18, selected: false, preferredText: null },
+      { scheduleId: 15, responded: false },
+    ]);
+    expect(model.scheduleTimeOfferSlot.findAll).toHaveBeenCalledTimes(1);
+  });
   test("confirmed resends create one wait without inventing an incoming message", async () => {
     const data = await queue({ sends: [send, { ...send, id: 19 }], items: [] });
     expect(data.items).toEqual([]);

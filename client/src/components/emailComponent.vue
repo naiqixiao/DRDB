@@ -57,7 +57,7 @@
     <!-- Email body editor with floating AI tools -->
     <div class="email-editor-area">
       <div class="email-body-wrapper">
-        <RichTextEditor v-model="emailBody" />
+        <RichTextEditor :key="offerBlock ? timeOffer.id : 0" v-model="emailBody" :offer-html="offerBlock" />
       </div>
 
       <div
@@ -156,12 +156,11 @@
 </template>
 
 <script>
-import { offerInstructions } from '@/utils/offerEmail';
+import { availabilityRequest, insertOfferMarker, offerMarker } from '@/utils/offerEmail';
 import email from "@/services/email";
 import family from "@/services/family";
 import ai from "@/services/ai";
 import moment from "moment";
-import momentTz from "moment-timezone";
 import { buildConfirmationOpening } from "@/assets/JS/emailOpenings";
 import DOMPurify from "dompurify";
 import RichTextEditor from "@/components/RichTextEditor.vue";
@@ -210,6 +209,7 @@ export default {
       emailAddress: "",
       emailUpdate: false,
       emailBody: "",
+      replacedRequest: false,
       emailSubject: "",
       personalizationLoading: false,
       personalizationError: "",
@@ -249,6 +249,7 @@ export default {
       this.resetPersonalization();
       this.resetPolish();
       this.emailBody = this.generateEmailBody();
+      if (this.offerBlock) this.insertRescheduleBlock();
 
       switch (this.emailType) {
         case "Confirmation":
@@ -355,6 +356,7 @@ export default {
           subject: this.emailSubject,
           body: this.emailBody,
         });
+        if (this.offerBlock) return;
         if (!result.data.polishedBody) {
           this.polishError = "The AI provider did not return a polished draft. Your current draft is unchanged.";
         } else {
@@ -397,6 +399,17 @@ export default {
         .replace(/'/g, "&#039;");
     },
 
+    insertRescheduleBlock() {
+      if (this.emailBody.includes(offerMarker)) {
+        const first = this.emailBody.indexOf(offerMarker) + offerMarker.length;
+        this.emailBody = this.emailBody.slice(0, first) + this.emailBody.slice(first).replaceAll(offerMarker, "");
+        return;
+      }
+      const updated = insertOfferMarker(this.emailBody);
+      this.replacedRequest = this.emailBody.includes(availabilityRequest) && !updated.includes(availabilityRequest);
+      this.emailBody = updated;
+    },
+
     generateEmailBody() {
       const opening = this.emailOpening();
       const location = this.store.transportationInstructions;
@@ -425,7 +438,7 @@ export default {
       let emailObj = "";
 
       if (this.emailType === "TimeOffer") {
-        emailObj = opening + this.timeOfferBody() + closing;
+        emailObj = opening + offerMarker + closing;
       } else if (this.emailType === "ThankYou") {
         emailObj = opening + studyInfo + TYclosing;
       } else {
@@ -460,13 +473,13 @@ export default {
             opening = "<p>Dear " + parentName + ",</p><p>We are " + this.store.labName + ". We would love to have you and " + this.childNames() + " to participate in our study.</p><p>Here is the information about the study:</p>";
             break;
           case "Reschedule":
-            opening = "<p>Dear " + parentName + ",</p><p>I'm happy to schedule another visit for you and " + this.childNames() + ".</p><p>We would appreciate it if you could provide us with your availability by replying to this email. We will do our best to find a time that works for you.</p>";
+            opening = "<p>Dear " + parentName + ",</p><p>I'm happy to schedule another visit for you and " + this.childNames() + ".</p><p>" + availabilityRequest + "</p>";
             break;
           case "cancelledReminder":
             opening = "<p>Dear " + parentName + ",</p><p>We are sorry for the cancellation of " + this.childNames() + "'s study appointment. We are looking forward to your visit soon.</p><p>We would appreciate it if you could provide us with your availability by replying to this email. We will do our best to find a time that works for you and " + this.childNames() + ".</p>";
             break;
           case "noShowReminder":
-            opening = "<p>Dear " + parentName + ",</p><p>We missed you and " + this.childNames() + " today. We hope everything is okay.</p><p>We understand that life can get busy and unpredictable sometimes. We're happy to reschedule your child's visit our lab, if you're still interested in participation.</p><p>We would appreciate it if you could provide us with your availability by replying to this email. We will do our best to find a time that works for you and " + this.childNames() + ".</p>";
+            opening = "<p>Dear " + parentName + ",</p><p>We missed you and " + this.childNames() + " today. We hope everything is okay.</p><p>We understand that life can get busy and unpredictable sometimes. We're happy to reschedule your child's visit to our lab, if you're still interested in participating.</p><p>" + availabilityRequest + "</p>";
             break;
           case "Follow-up":
             if (this.reengagement) {
@@ -501,22 +514,6 @@ export default {
         return opening;
       }
       return "";
-    },
-
-    // A list of the offered times, each linking to the same Google Form with
-    // that time selected (docs/google-forms-time-slot-offers-plan.md).
-    timeOfferBody() {
-      const offer = this.timeOffer;
-      if (!offer?.links?.length) return "";
-      const none = offer.links[offer.links.length - 1];
-      const times = offer.links.slice(0, -1);
-      const zone = offer.timeZone || this.store.timeZone;
-      const deadline = offer.expiresAt ? momentTz(offer.expiresAt).tz(zone).format("dddd, MMMM D [at] h:mm A z") : "";
-      const link = (url, text) => "<a href='" + this.escapeHtml(url) + "'>" + this.escapeHtml(text) + "</a>";
-      const list = "<ul>" + times.map((item) => "<li>" + (offer.prefilled ? link(item.url, item.label) : this.escapeHtml(item.label)) + "</li>").join("") + "</ul>";
-      return offerInstructions(offer.prefilled, list, link(none.url, "open the form")) +
-        (deadline ? "<p>Please respond by " + this.escapeHtml(deadline) + ". " : "<p>") +
-        "We will confirm your appointment separately once we hear from you.</p>";
     },
 
     emailStudyInfo() {
@@ -678,7 +675,9 @@ export default {
         this.emailPreviewHtml = data.htmlBody;
         this.emailPreviewOpen = true;
       } catch (error) {
-        this.$refs.confirmD.open('Preview unavailable', 'Unable to load the email preview. Please try again.', { color: 'error', noconfirm: true });
+        this.$refs.confirmD.open('Preview unavailable', error.code === 'INVALID_OFFER' ? error.message
+          : error.response?.data?.code === 'OFFER_CHANGED' ? error.response.data.error
+          : 'Unable to load the email preview. Please try again.', { color: 'error', noconfirm: true });
       } finally {
         this.emailPreviewLoading = false;
       }
@@ -686,6 +685,10 @@ export default {
 
     outgoingEmail() {
       let formattedEmail = this.emailBody;
+      // The server fills the placeholder from the saved offer; the editor only shows a copy.
+      if (this.offerBlock && formattedEmail.split(offerMarker).length !== 2) {
+        throw Object.assign(new Error("Review the offer and insert it once before continuing."), { code: "INVALID_OFFER" });
+      }
       formattedEmail = formattedEmail.replace(/<p>/g, "<p style='margin: 0 0 1em 0; padding: 0; font-size: 12pt;'>");
 
       const [studyLabel, gmailLabels] = this.studyLabels(this.appointments);
@@ -697,7 +700,7 @@ export default {
         subject: this.emailSubject,
         body: formattedEmail,
         labelNames: gmailLabels,
-        ...(this.emailType === "TimeOffer" && this.timeOffer?.id ? {
+        ...((this.emailType === "TimeOffer" || this.offerBlock) && this.timeOffer?.id ? {
           timeOfferId: this.timeOffer.id,
           appointmentIds: this.appointments.map(appointment => appointment.id).filter(Boolean),
         } : {}),
@@ -734,7 +737,8 @@ export default {
         return true; // Used by parent to know it succeeded
       } catch (error) {
         console.error(error);
-        const message = error.response?.data?.code === 'EMAIL_ACCEPTANCE_UNCERTAIN'
+        const message = error.code === "INVALID_OFFER" ? error.message
+          : ["EMAIL_ACCEPTANCE_UNCERTAIN", "OFFER_CHANGED"].includes(error.response?.data?.code)
           ? error.response.data.error
           : 'Email delivery could not be confirmed. Check Sent mail before trying again.';
         this.$refs.confirmD.open('Email Error', message, { color: 'error', noconfirm: true });
@@ -782,8 +786,14 @@ export default {
         this.appointments.length > 0 &&
         Boolean(this.familyInfo.id);
     },
+    offerBlock() {
+      if (!["Reschedule", "noShowReminder", "TimeOffer"].includes(this.emailType) || !this.timeOffer?.replyHtml) return "";
+      return DOMPurify.sanitize(this.timeOffer.replyHtml, {
+        ALLOWED_TAGS: ["p", "strong", "ul", "li", "a"], ALLOWED_ATTR: ["href", "style"],
+      });
+    },
     canPolish() {
-      return this.appointments.length > 0 &&
+      return !this.offerBlock && this.appointments.length > 0 &&
         Boolean(this.familyInfo.id) &&
         Boolean(this.emailBody && this.emailBody.trim());
     },
@@ -804,6 +814,13 @@ export default {
     },
   },
   watch: {
+    offerBlock(html, oldHtml) {
+      if (!this.dialog || !["Reschedule", "noShowReminder"].includes(this.emailType)) return;
+      this.resetPolish();
+      if (html) this.insertRescheduleBlock();
+      else if (oldHtml) this.emailBody = this.emailBody.replaceAll(offerMarker,
+        this.replacedRequest ? "<p>" + availabilityRequest + "</p>" : "");
+    },
     dialog(val) {
       if (val) {
         this.initializeEmail();

@@ -6,6 +6,8 @@ const checkAuth = require("../middleware/check-auth");
 const model = require("../models/DRDB");
 const { enabled, checkReplies, resolveUncertainSend, uncertainSince } = require("../services/familyEmailTracking");
 const { replyProvider, replyText, summarizeReply } = require("../services/aiReplyGuidance");
+const { canOffer } = require("../services/scheduleTimeOfferRules");
+const { sendFamilyReply } = require("../services/sendFamilyReply");
 const { previewReply, replySenders } = require("../services/familyReplyPreview");
 const { getRequester } = require("../services/reengagementService");
 const { findScheduleForLab } = require("../services/scheduleService");
@@ -47,9 +49,9 @@ async function visibleBookings(labId, ids, { transaction, contacts = false } = {
   const unique = [...new Set(ids.filter(Boolean))];
   if (!unique.length) return bookings;
   const rows = await model.schedule.findAll({
-    where: { id: unique }, transaction, lock: contacts && transaction?.LOCK.UPDATE, attributes: ["id", "AppointmentTime", "Status", "Completed"],
+    where: { id: unique }, transaction, lock: contacts && transaction?.LOCK.UPDATE, attributes: ["id", "AppointmentTime", "Status", "Completed", "ClosedBy", "StatusBeforeClosure"],
     include: [
-      { model: model.family, required: true, attributes: contacts ? ["id", "NamePrimary", "Email", "Phone", "CellPhone"] : ["NamePrimary"], where: { TrainingSet: false } },
+      { model: model.family, required: true, attributes: contacts ? ["id", "NamePrimary", "Email", "Phone", "CellPhone"] : ["id", "NamePrimary"], where: { TrainingSet: false } },
       { model: model.appointment, attributes: ["id"],
         include: [{ model: model.study, attributes: ["FK_Lab"] }] },
     ],
@@ -76,7 +78,7 @@ async function bookingIds(labId, replies) {
 async function timeOfferActivity(labId) {
   const offers = await model.scheduleTimeOffer.findAll({
     where: { labId, ActiveScheduleId: { [Op.ne]: null }, status: ["active", "responded"] },
-    attributes: ["id", "ActiveScheduleId", "status", "expiresAt", "respondedAt"],
+    attributes: ["id", "ActiveScheduleId", "status", "expiresAt", "respondedAt", "selectedSlotId", "preferredText"],
   });
   const current = new Map(offers.map(offer => [offer.ActiveScheduleId, offer]));
   if (!current.size) return [];
@@ -100,15 +102,32 @@ async function timeOfferActivity(labId) {
   });
   for (const reply of replies) {
     const send = latest.get(reply.scheduleId);
-    if (send && reply.receivedAt >= send.createdAt && (reply.kind === "parent" || reply.sendId === send.id))
+    if (send && current.get(reply.scheduleId).status === "active" &&
+        reply.receivedAt >= send.createdAt && (reply.kind === "parent" || reply.sendId === send.id))
       latest.delete(reply.scheduleId);
   }
-  return Array.from(latest.values()).filter(send => bookings.has(send.scheduleId)).map(send => {
+  const visible = Array.from(latest.values()).filter(send => bookings.has(send.scheduleId));
+  const selected = visible.map(send => current.get(send.scheduleId))
+    .filter(offer => offer.status === "responded" && offer.selectedSlotId);
+  const slots = selected.length ? await model.scheduleTimeOfferSlot.findAll({
+    where: { id: selected.map(offer => offer.selectedSlotId), offerId: selected.map(offer => offer.id) },
+    attributes: ["id", "offerId", "label"],
+  }) : [];
+  const labels = new Map(slots.map(slot => [`${slot.offerId}:${slot.id}`, slot.label]));
+  return visible.map(send => {
     const offer = current.get(send.scheduleId);
     return { scheduleId: send.scheduleId, family: bookings.get(send.scheduleId).Family.NamePrimary,
       sentAt: send.createdAt, senderId: send.actorId, expiresAt: offer.expiresAt,
-      responded: offer.status === "responded" };
-  });
+      responded: offer.status === "responded",
+      ...(offer.status === "responded" ? {
+        respondedAt: offer.respondedAt,
+        selected: Boolean(offer.selectedSlotId),
+        chosenTime: labels.get(`${offer.id}:${offer.selectedSlotId}`) || null,
+        preferredText: offer.preferredText || null,
+      } : {}),
+    };
+  }).sort((a, b) => Number(b.responded) - Number(a.responded) ||
+    (b.respondedAt || b.sentAt) - (a.respondedAt || a.sentAt));
 }
 
 // The booking list spans all pages of the reply queue.
@@ -381,9 +400,10 @@ const loadPreview = asyncHandler(async (req, res, next) => {
     return unavailable("This reply is linked to a different appointment. Refresh Family replies.");
   }
   try {
-    const preview = await previewReply(labId, latest);
+    const context = {};
+    const preview = await previewReply(labId, latest, context);
     if (!preview) return unavailable("Gmail did not return the expected incoming message for this conversation.");
-    res.locals = { ...res.locals, preview, booking, replyId: latest.id, kind: root.kind, resolved: root.status === "resolved" };
+    res.locals = { ...res.locals, ...context, root, preview, booking, replyId: latest.id, kind: root.kind, resolved: root.status === "resolved" };
   } catch (error) {
     if (error.code === "REPLY_MAILBOX_MISMATCH") {
       return unavailable("This reply belongs to a different Gmail account. Check the lab’s Google connection in Settings.");
@@ -397,9 +417,39 @@ const loadPreview = asyncHandler(async (req, res, next) => {
 });
 
 router.get("/:id/preview", loadPreview, (req, res) => {
-  const { preview, replyId } = res.locals;
-  res.json({ ...preview, replyId, aiProvider: replyText(preview) ? replyProvider() : null });
+  const { preview, replyId, envelope, root, booking, resolved } = res.locals;
+  const compose = envelope && booking && root.kind === "parent" && !resolved ? {
+    recipient: envelope.recipient, differentRecipient: envelope.differentRecipient, subject: envelope.subject, from: root.account,
+    assigneeId: root.assigneeId ?? null, scheduleId: booking.id, canOffer: canOffer(booking),
+  } : null;
+  res.json({ ...preview, replyId, compose, aiProvider: replyText(preview) ? replyProvider() : null });
 });
+
+router.post("/:id/reply", loadPreview, asyncHandler(async (req, res) => {
+  const { root, envelope, booking, replyId, resolved } = res.locals;
+  const { text, afterSend, recipient, timeOfferId } = req.body || {};
+  if (timeOfferId != null && (!Number.isSafeInteger(timeOfferId) || timeOfferId < 1 ||
+      !canOffer(booking) || afterSend !== "waiting")) {
+    return res.status(409).json({ message: "This booking cannot accept the time offer. Review the appointment before sending." });
+  }
+  if (typeof text !== "string" || (!text.trim() && !timeOfferId) || text.length > 10000 ||
+      !["in-progress", "waiting", "answered"].includes(afterSend)) {
+    return res.status(400).json({ message: "Enter a reply of up to 10,000 characters and choose a follow-up status." });
+  }
+  if (resolved || root.kind !== "parent" || !booking || !envelope ||
+      root.assigneeId !== req.replyUser.id || replyId !== req.body.replyId ||
+      booking.id !== req.body.scheduleId || recipient !== envelope.recipient) {
+    return res.status(409).json({ message: "Verify the assignment, appointment and recipient. Reopen the preview before sending." });
+  }
+  try {
+    const updated = await sendFamilyReply(res.locals, req.replyUser.id, text.trim(), afterSend, latestReply, timeOfferId);
+    res.json({ sent: true, updated });
+  } catch (error) {
+    if (error.code === "REPLY_CONFLICT") return res.status(409).json({ message: error.message });
+    const uncertain = error.code === "EMAIL_ACCEPTANCE_UNCERTAIN";
+    res.status(502).json({ message: uncertain ? error.message : "Could not send this reply. Check the lab’s Gmail connection." });
+  }
+}));
 
 // Re-read the authorized message instead of accepting email text from the browser.
 router.post("/:id/guidance", loadPreview, asyncHandler(async (req, res) => {

@@ -3,13 +3,37 @@ const model = require("../models/DRDB");
 const { messageOptions } = require("../services/emailMessageService");
 const { prepareEmail } = require("../services/emailBrandingService");
 const { sendLabEmail, getLabOAuth2Client } = require("../utils/emailUtil");
+const { fillOfferMarker } = require("../services/timeOfferEmail");
+
+const offerChanged = res => res.status(409).json({ code: "OFFER_CHANGED",
+  error: "The offer changed or a time has passed. Review the offered times before sending." });
+
+// The browser sends only an offer ID and a placeholder; the links, times and
+// deadline always come from the saved offer.
+async function offerEmailBody(labId, { timeOfferId, appointmentIds, body }) {
+  if (!Number.isSafeInteger(Number(timeOfferId)) || !Array.isArray(appointmentIds) || !appointmentIds.length) return null;
+  const offer = await model.scheduleTimeOffer.findOne({
+    where: { id: Number(timeOfferId), labId },
+    include: [{ model: model.scheduleTimeOfferSlot, as: "Slots", attributes: ["startAt"] }],
+  });
+  const html = fillOfferMarker(body, offer);
+  if (!html) return null;
+  const count = await model.appointment.count({
+    where: { id: appointmentIds, FK_Schedule: offer.ActiveScheduleId },
+  });
+  return count === new Set(appointmentIds).size ? html : null;
+}
 
 exports.send = asyncHandler(async (req, res) => {
-  const emailContent = req.body;
+  const emailContent = { ...req.body };
 
   try {
     const lab = await model.lab.findByPk(emailContent.lab);
     if (!lab) return res.status(404).json({ error: "Lab not found" });
+    if (emailContent.timeOfferId) {
+      emailContent.body = await offerEmailBody(lab.id, emailContent);
+      if (!emailContent.body) return offerChanged(res);
+    }
     const options = await messageOptions(emailContent, lab);
     const result = await sendLabEmail(req.oAuth2Client, {
       to: emailContent.to,
@@ -35,7 +59,12 @@ exports.send = asyncHandler(async (req, res) => {
 exports.preview = asyncHandler(async (req, res) => {
   const lab = await model.lab.findByPk(req.body.lab);
   if (!lab) return res.status(404).json({ error: "Lab not found" });
-  const options = await messageOptions(req.body, lab);
+  const content = { ...req.body };
+  if (content.timeOfferId) {
+    content.body = await offerEmailBody(lab.id, content);
+    if (!content.body) return offerChanged(res);
+  }
+  const options = await messageOptions(content, lab);
   const { htmlBody } = await prepareEmail(options, { preview: true });
   res.json({ htmlBody, appointmentIncluded: Boolean(options.details?.length) });
 });
