@@ -2,30 +2,58 @@
   <v-alert v-if="!enabled && error && !store.trainingMode" type="warning" class="mb-4">
     {{ error }} <v-btn variant="text" @click="refreshReplies">Retry</v-btn>
   </v-alert>
-  <div v-if="enabled && !store.trainingMode" class="mb-4">
-    <v-btn
-      prepend-icon="mdi-email-arrow-left-outline"
-      variant="tonal"
-      color="primary"
-      @click="open = true"
-    >
-      Family replies
-    </v-btn>
-    <v-btn
-      variant="text"
-      icon="mdi-refresh"
-      aria-label="Refresh bookings with replies"
-      :loading="loading || checking"
-      @click="refreshReplies"
-    />
+  <v-card v-if="enabled && !store.trainingMode" class="ds-card mb-6" variant="flat">
+    <!-- Collapsible like Upcoming Appointments; the queue button and refresh stay in the header. -->
+    <v-toolbar color="transparent" density="compact" class="px-2" style="cursor: pointer"
+      @click="tablesExpanded = !tablesExpanded">
+      <v-icon class="mr-2" color="primary">mdi-email-arrow-left-outline</v-icon>
+      <span class="text-subtitle-1 font-weight-bold"
+        style="font-family: var(--ds-font-family-heading); color: rgb(var(--v-theme-primary))">
+        Family Communication
+      </span>
+      <v-btn
+        variant="text"
+        icon="mdi-refresh"
+        size="small"
+        class="ml-1"
+        aria-label="Refresh bookings with replies"
+        :loading="loading || checking"
+        @click.stop="refreshReplies"
+      />
+      <template v-if="!tablesExpanded">
+        <v-chip size="small" variant="tonal" class="ml-2">{{ bookings.length }} replies</v-chip>
+        <v-chip size="small" variant="tonal" class="ml-2">{{ timeOffers.length }} offers</v-chip>
+      </template>
+      <v-spacer />
+      <v-btn
+        prepend-icon="mdi-email-arrow-left-outline"
+        variant="tonal"
+        color="primary"
+        size="small"
+        @click.stop="open = true"
+      >
+        Family replies
+      </v-btn>
+      <v-btn
+        :icon="tablesExpanded ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+        variant="text"
+        size="small"
+        aria-label="Family communication tables"
+        :aria-expanded="tablesExpanded"
+      />
+    </v-toolbar>
     <v-alert
       v-if="!open && (error || syncWarning)"
-      class="mt-2"
+      class="mx-4 mb-2"
       type="warning"
       density="compact"
     >
       {{ error || syncWarning }} Check Gmail for recent replies.
     </v-alert>
+    <v-expand-transition>
+    <div v-show="tablesExpanded">
+    <v-divider />
+    <v-card-text class="pt-2 pb-4">
     <v-tabs v-model="tableTab" color="primary" density="compact" class="mt-2"
       aria-label="Family communication">
       <v-tab value="emails" aria-controls="family-email-table">
@@ -120,6 +148,9 @@
         </div>
       </template>
     </v-data-table>
+    </v-card-text>
+    </div>
+    </v-expand-transition>
     <v-dialog
       :model-value="Boolean(previewBooking)"
       :persistent="composing || busy"
@@ -628,7 +659,7 @@
       </v-card>
     </v-dialog>
     <v-snackbar v-model="showNotice" :timeout="2200">{{ noticeText }}</v-snackbar>
-  </div>
+  </v-card>
 </template>
 
 <script setup>
@@ -918,6 +949,9 @@ const searching = ref(false);
 const error = ref("");
 const items = ref([]);
 const tableTab = ref("emails");
+// Remember whether the tables are folded, so the section stays out of the way.
+const tablesExpanded = ref(localStorage.getItem("drdb.familyTablesExpanded") !== "false");
+watch(tablesExpanded, (value) => localStorage.setItem("drdb.familyTablesExpanded", String(value)));
 const bookings = ref([]);
 const timeOffers = ref([]);
 // Both tables show a fixed number of rows so the page layout does not jump.
