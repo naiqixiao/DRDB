@@ -28,7 +28,7 @@
     "pinia": "^3.0.4",
     "pinia-plugin-persistedstate": "^4.7.1",
     "sass": "^1.97.2",
-    "vue": "^3.5.24",
+    "vue": "^3.5.48",
     "vue-chartjs": "^5.3.3",
     "vue-router": "^4.6.4",
     "vuetify": "^3.11.6",
