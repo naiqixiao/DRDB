@@ -32,9 +32,15 @@ function parseCsv(text) {
   });
 }
 
+// log.js writes "MM/DD/YYYY" and "H:m", but older files may pad differently.
+// Since moment 2.31, strict single-letter tokens (H, m, M, D) reject a leading
+// zero, so list padded and unpadded forms explicitly.
+const DATE_FORMATS = ['MM/DD/YYYY', 'M/D/YYYY'];
+const TIMESTAMP_FORMATS = DATE_FORMATS.flatMap(date => ['H:m', 'H:mm', 'HH:mm'].map(time => `${date} ${time}`));
+
 function timestamp(row, zone = LOG_ZONE) {
   const raw = `${row.Date} ${row.Time}`;
-  const m = moment.tz(raw, ['MM/DD/YYYY H:m', 'M/D/YYYY H:m'], true, zone);
+  const m = moment.tz(raw, TIMESTAMP_FORMATS, true, zone);
   if (!m.isValid()) return null;
   // Reject repeated wall-clock minutes during the autumn DST transition.
   const format = 'MM/DD/YYYY HH:mm';
@@ -81,7 +87,7 @@ function analyze(rows, members, start, end) {
     const isLogin = row.Type === 'Log in';
     const isAction = /^(Family|Child|Appointment|Study|Experimenter Assignment|Conversation) (Created|Updated|Delete|Deleted|Complete|Removed|Merged|Added|Remind|update)$/.test(row.Type);
     if ((isLogin || isAction) && !time) {
-      const date = moment(row.Date, ['MM/DD/YYYY', 'M/D/YYYY'], true);
+      const date = moment(row.Date, DATE_FORMATS, true);
       // An unreadable date cannot be placed outside the reporting week safely.
       const nearWeek = !date.isValid() || (date.format('YYYY-MM-DD') >= start.clone().tz(LOG_ZONE).subtract(1, 'day').format('YYYY-MM-DD') && date.format('YYYY-MM-DD') <= end.clone().tz(LOG_ZONE).format('YYYY-MM-DD'));
       if (nearWeek) {
