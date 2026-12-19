@@ -37,7 +37,7 @@
     "mysql2": "^3.18.1",
     "node-cron": "^3.0.3",
     "node-fetch": "^2.7.0",
-    "nodemon": "^2.0.20",
+    "nodemon": "^3.1.14",
     "sequelize": "^5.22.5",
     "sequelize-auto": "^0.5.4",
     "swagger-jsdoc": "^6.2.8",
