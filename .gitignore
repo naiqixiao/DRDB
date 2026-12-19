@@ -66,6 +66,7 @@ pm2_logs.txt
 .agents/
 .github/*
 !.github/workflows/
+!.github/dependabot.yml
 .vscode/
 backups/
 stats/

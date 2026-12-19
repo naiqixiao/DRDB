@@ -1,0 +1,42 @@
+version: 2
+updates:
+  # The server runs on the prod box (Node 24). Patch and minor updates come in
+  # one weekly PR; "Server prod check" installs and loads it on Node 24.
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      server-minor-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      server-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
+    ignore:
+      # Major versions (Sequelize 6, Express 5, node-fetch 3, mariadb 3, ...)
+      # need code changes and testing against the real database, so they are
+      # upgraded by hand rather than by Dependabot PRs.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # The client is built on a workstation and only dist/ is copied to prod, so
+  # its dependencies don't depend on the prod server's Node version.
+  - package-ecosystem: npm
+    directory: /client
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      client-minor-patch:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      client-security:
+        applies-to: security-updates
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

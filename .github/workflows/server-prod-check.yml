@@ -1,0 +1,40 @@
+name: Server prod check
+
+# Installs the server the way prod does (Node 24, runtime dependencies only)
+# and loads app.js, so a dependency that needs a newer Node or a module that
+# isn't installed fails here instead of crashing PM2 after a deploy.
+on:
+  pull_request:
+    paths:
+      - "server/**"
+      - ".github/workflows/server-prod-check.yml"
+  push:
+    branches: [master]
+    paths:
+      - "server/**"
+      - ".github/workflows/server-prod-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node24:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # Keep in step with the prod server (unofficial glibc-217 build).
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install runtime dependencies (engine-strict, from server/.npmrc)
+        run: npm ci --omit=dev --no-audit --no-fund
+      - name: Load app.js
+        # The database connection is async, so this needs no MariaDB: it fails
+        # only on missing modules, syntax errors or crashes while loading.
+        run: node -e "require('./app'); console.log('app.js loaded on Node ' + process.version); process.exit(0)"
