@@ -46,9 +46,13 @@
       item-value="id"
       density="compact"
       mobile-breakpoint="sm"
-      :items-per-page="-1"
+      v-model:page="emailPage"
+      :items-per-page="PAGE_ROWS"
       hide-default-footer
     >
+      <template #bottom>
+        <TablePager v-model:page="emailPage" :total="bookings.length" label="replies" />
+      </template>
       <template #item.family="{ item }">
         <strong>{{ item.family || "Unknown family" }}</strong>
         <div class="text-caption text-medium-emphasis">Booking #{{ item.scheduleId }}</div>
@@ -90,10 +94,14 @@
       item-value="scheduleId"
       density="compact"
       mobile-breakpoint="sm"
-      :items-per-page="-1"
+      v-model:page="offerPage"
+      :items-per-page="PAGE_ROWS"
       hide-default-footer
       no-data-text="No current time offers sent through DRDB."
     >
+      <template #bottom>
+        <TablePager v-model:page="offerPage" :total="timeOffers.length" label="offers" />
+      </template>
       <template #item.family="{ item }">
         <strong>{{ item.family || "Unknown family" }}</strong>
         <div class="text-caption text-medium-emphasis">Booking #{{ item.scheduleId }}</div>
@@ -629,6 +637,7 @@ import DOMPurify from "dompurify";
 import ScheduleTimeOfferDialog from "./ScheduleTimeOfferDialog.vue";
 import OfferResponseStatus from "./OfferResponseStatus.vue";
 import ReplyAssignmentActions from "./ReplyAssignmentActions.vue";
+import TablePager, { PAGE_ROWS } from "./TablePager.vue";
 import { hasDifferentSender, splitReply } from "@/utils/familyReplyDisplay";
 import { startReplyChecks } from "@/utils/replyChecks";
 import api from "@/services/api";
@@ -911,6 +920,12 @@ const items = ref([]);
 const tableTab = ref("emails");
 const bookings = ref([]);
 const timeOffers = ref([]);
+// Both tables show a fixed number of rows so the page layout does not jump.
+const emailPage = ref(1);
+const offerPage = ref(1);
+const lastPage = (count) => Math.max(1, Math.ceil(count / PAGE_ROWS));
+watch(() => bookings.value.length, (count) => { emailPage.value = Math.min(emailPage.value, lastPage(count)); });
+watch(() => timeOffers.value.length, (count) => { offerPage.value = Math.min(offerPage.value, lastPage(count)); });
 const respondedCount = computed(() => timeOffers.value.filter(offer => offer.responded).length);
 const view = ref("open");
 const offset = ref(0);
@@ -1137,6 +1152,8 @@ watch(
     emailChange.value = null;
     items.value = [];
     tableTab.value = "emails";
+    emailPage.value = 1;
+    offerPage.value = 1;
     bookings.value = [];
     timeOffers.value = [];
     links.value = {};
@@ -1219,7 +1236,15 @@ watch(view, () => {
   color: rgb(var(--v-theme-primary));
 }
 
+/* Header plus PAGE_ROWS (5) uniform rows: a short last page keeps the table's height. */
+.reply-table {
+  --reply-row: 72px;
+}
+.reply-table :deep(.v-table__wrapper) {
+  min-height: calc(40px + 5 * var(--reply-row));
+}
 .reply-table :deep(.v-data-table__tr > td) {
+  height: var(--reply-row);
   padding-block: 0.625rem;
   vertical-align: middle;
 }
