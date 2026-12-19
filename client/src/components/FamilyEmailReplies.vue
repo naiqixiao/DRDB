@@ -21,8 +21,8 @@
         @click.stop="refreshReplies"
       />
       <template v-if="!tablesExpanded">
-        <v-chip size="small" variant="tonal" class="ml-2">{{ bookings.length }} replies</v-chip>
-        <v-chip size="small" variant="tonal" class="ml-2">{{ timeOffers.length }} offers</v-chip>
+        <v-chip size="small" variant="tonal" class="ml-2">{{ $countLabel(bookings.length, "reply", "replies") }}</v-chip>
+        <v-chip size="small" variant="tonal" class="ml-2">{{ $countLabel(timeOffers.length, "offer") }}</v-chip>
       </template>
       <v-spacer />
       <v-btn
