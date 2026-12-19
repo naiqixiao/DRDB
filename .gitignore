@@ -102,3 +102,7 @@ AGENTS.md
 database_dumps/
 *.dump.sql
 *_dump.sql
+
+# Local demo (fake Google state and credentials)
+server/demo/runtime/
+server/demo/runtime-real/

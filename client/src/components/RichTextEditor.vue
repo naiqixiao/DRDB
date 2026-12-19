@@ -58,7 +58,7 @@
 </template>
 
 <script>
-import { Editor, EditorContent } from '@tiptap/vue-3';
+import { Editor, EditorContent, Extension } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
 import Underline from '@tiptap/extension-underline';
@@ -95,6 +95,22 @@ export default {
       content: this.modelValue || '',
       extensions: [
         StarterKit,
+        // Preserve the offer email's red emphasis through edits and serialization.
+        Extension.create({
+          name: 'submitEmphasis',
+          addGlobalAttributes() {
+            return [{
+              types: ['bold'],
+              attributes: {
+                highlightSubmit: {
+                  default: false,
+                  parseHTML: el => ['#b91c1c', 'rgb(185, 28, 28)'].includes(el.style.color),
+                  renderHTML: attrs => attrs.highlightSubmit ? { style: 'color:#b91c1c' } : {},
+                },
+              },
+            }];
+          },
+        }),
         Underline,
         Link.configure({
           openOnClick: false,

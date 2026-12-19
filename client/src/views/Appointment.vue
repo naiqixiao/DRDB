@@ -217,9 +217,12 @@
             <span>Studies within this week</span>
           </v-tooltip>
 
-          <v-btn variant="tonal" color="secondary" size="small" prepend-icon="mdi-phone-clock" @click="followupSearch">
-            Follow-ups
-          </v-btn>
+          <v-badge :model-value="followUpResponses > 0" :content="followUpResponses" color="error">
+            <v-btn variant="tonal" color="secondary" size="small" prepend-icon="mdi-phone-clock" @click="followupSearch"
+              :aria-label="followUpResponses ? `Follow-ups, ${followUpResponses} unread responses first` : 'Follow-ups'">
+              Follow-ups
+            </v-btn>
+          </v-badge>
 
           <v-spacer></v-spacer>
 
@@ -262,6 +265,7 @@
       <v-card-text class="pa-0">
         <ScheduleTable 
           ref="scheduleTable"
+          :key="resultsKey"
           :Schedules="Schedules" 
           @rowSelected="updateFamily" 
           nofItems="6"
@@ -370,6 +374,7 @@ export default {
       datePickerAfter: null,
       datePickerBefore: null,
       Schedules: [],
+      resultsKey: 0,
       scheduleSearchLimit: 100,
       scheduleSearchOffset: 0,
       scheduleSearchTotal: 0,
@@ -525,6 +530,7 @@ export default {
       }
 
       const payload = result.data || {};
+      if (mode === "followups") this.resultsKey++;
       this.Schedules = payload.schedules || [];
 
       const pagination = payload.pagination || {};
@@ -654,6 +660,9 @@ export default {
   },
 
   computed: {
+    followUpResponses() {
+      return this.offerBadges.followUps?.[this.store.trainingMode ? "training" : "working"]?.length || 0;
+    },
     currentScheduleResultStart() {
       if (!this.scheduleSearchActive || this.Schedules.length === 0) return 0;
       return this.scheduleSearchOffset + 1;

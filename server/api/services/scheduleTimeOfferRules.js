@@ -143,11 +143,29 @@ function answerText(response, questionId) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+// Forms returns times as "HH:MM" (sometimes with seconds).
+function formatTime(value) {
+  const match = /^(\d{1,2}):(\d{2})/.exec(value || "");
+  return match ? moment(`${match[1]}:${match[2]}`, "H:mm").format("h:mm A") : "";
+}
+
+/** "Tuesday, December 29, 2026, between 9:00 AM and 12:00 PM. Note: ..." */
+function formatPreference({ date, from, to, notes }) {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(date || "") ? moment(date, "YYYY-MM-DD").format("dddd, MMMM D, YYYY") : (date || "");
+  const start = formatTime(from);
+  const end = formatTime(to);
+  const range = start && end ? `between ${start} and ${end}` : start ? `from ${start}` : end ? `until ${end}` : "";
+  const when = [day, range].filter(Boolean).join(", ");
+  if (!when) return notes || "";
+  return [`${when[0].toUpperCase()}${when.slice(1)}.`, notes && `Note: ${notes}`].filter(Boolean).join(" ");
+}
+
 /**
  * Returns the first valid submission inside the offer window, or null.
- * The choice must match a saved label exactly, or be "None" with a preferred time.
+ * The choice must match a saved label exactly, or be "None" with a preferred
+ * date, time range or note. Older forms had only the note question.
  */
-function pickResponse(responses, { choiceQuestionId, preferredQuestionId, slots, createdAt, expiresAt }) {
+function pickResponse(responses, { choiceQuestionId, preferredQuestionId, dateQuestionId, fromQuestionId, toQuestionId, slots, createdAt, expiresAt }) {
   const from = new Date(createdAt).getTime();
   const until = new Date(expiresAt).getTime();
   const sorted = [...(responses || [])]
@@ -159,9 +177,15 @@ function pickResponse(responses, { choiceQuestionId, preferredQuestionId, slots,
     const choice = answerText(response, choiceQuestionId);
     const slot = slots.find((item) => item.label === choice);
     if (slot && at < new Date(slot.startAt).getTime()) return { responseId: response.responseId, respondedAt: new Date(at), slotId: slot.id, preferredText: null };
-    const preferred = answerText(response, preferredQuestionId);
-    if (choice === NONE_LABEL && preferred) {
-      return { responseId: response.responseId, respondedAt: new Date(at), slotId: null, preferredText: preferred.slice(0, 2000) };
+    if (choice !== NONE_LABEL) continue;
+    const preferred = formatPreference({
+      date: answerText(response, dateQuestionId), from: answerText(response, fromQuestionId),
+      to: answerText(response, toQuestionId), notes: answerText(response, preferredQuestionId),
+    });
+    // The one-page form permits a decline without an alternative. Never
+    // discard that reply or invent a suggestion on the family's behalf.
+    if (preferred || dateQuestionId) {
+      return { responseId: response.responseId, respondedAt: new Date(at), slotId: null, preferredText: preferred.slice(0, 2000) || null };
     }
   }
   return null;
@@ -211,6 +235,7 @@ module.exports = {
   slotConflicts,
   offerExpiry,
   pickResponse,
+  formatPreference,
   scheduleState,
   canOffer,
   isActivePerson,

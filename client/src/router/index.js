@@ -80,6 +80,11 @@ import { useMainStore } from '@/stores/mainStore'
 
 router.beforeEach((to, from, next) => {
   const authStore = useMainStore()
+
+  // Signed out: go to Login, then come back (email links such as ?offerSchedule=).
+  if (!authStore.isUserLoggedIn && to.name !== 'Login') {
+    return next({ name: 'Login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} });
+  }
   
   // If they are logged in BUT have a temporary password AND it is the first run, force them to the setup wizard
   if (authStore.isUserLoggedIn && authStore.temporaryPassword && authStore.isFirstRun && to.path !== '/setup') {

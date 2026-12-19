@@ -156,6 +156,7 @@
 </template>
 
 <script>
+import { offerInstructions } from '@/utils/offerEmail';
 import email from "@/services/email";
 import family from "@/services/family";
 import ai from "@/services/ai";
@@ -475,7 +476,7 @@ export default {
             opening = "<p>Dear " + parentName + ",</p><p>This is " + this.store.labName + ". We hope this email finds you well!</p><p>We are writing to follow up with our previous email regarding inviting " + this.childNames() + " to participate in our study.</p><p>We would appreciate it if you could provide us with your availability by replying to this email. We will do our best to find a time that works for you and " + this.childNames() + ".</p>";
             break;
           case "TimeOffer":
-            opening = "<p>Dear " + this.escapeHtml(parentName) + ",</p><p>Thank you for your interest in our study with " + this.escapeHtml(this.childNames()) + "! Here are some times that could work for your visit:</p>";
+            opening = "<p>Dear " + this.escapeHtml(parentName) + ",</p><p>Thank you for your interest in our study with " + this.escapeHtml(this.childNames()) + "!</p>";
             break;
           case "ThankYou":
             opening = "<p>Dear " + parentName + ",</p><p>Thank you so much for participating in our study with " + this.childNames() + "! We had a wonderful time with you both! :-) </p>";
@@ -513,10 +514,8 @@ export default {
       const deadline = offer.expiresAt ? momentTz(offer.expiresAt).tz(zone).format("dddd, MMMM D [at] h:mm A z") : "";
       const link = (url, text) => "<a href='" + this.escapeHtml(url) + "'>" + this.escapeHtml(text) + "</a>";
       const list = "<ul>" + times.map((item) => "<li>" + (offer.prefilled ? link(item.url, item.label) : this.escapeHtml(item.label)) + "</li>").join("") + "</ul>";
-      const how = offer.prefilled
-        ? "<p>Click the time that works best for you. The form opens with that time selected; please press <strong>Submit</strong> to send it to us. If none of these times work, " + link(none.url, "open the form") + ", choose \u201cNone of these times work\u201d, and tell us which days and times suit you.</p>"
-        : "<p>Please " + link(none.url, "open this form") + " and choose the time that works best, then press <strong>Submit</strong>. If none of these times work, choose \u201cNone of these times work\u201d and tell us which days and times suit you.</p>";
-      return list + how + (deadline ? "<p>Please respond by " + this.escapeHtml(deadline) + ". " : "<p>") +
+      return offerInstructions(offer.prefilled, list, link(none.url, "open the form")) +
+        (deadline ? "<p>Please respond by " + this.escapeHtml(deadline) + ". " : "<p>") +
         "We will confirm your appointment separately once we hear from you.</p>";
     },
 

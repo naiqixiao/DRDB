@@ -1,5 +1,6 @@
 // Offer appointment times to a family with one Google Form per offer.
 // See docs/google-forms-time-slot-offers-plan.md.
+const { randomBytes } = require("crypto");
 const moment = require("moment-timezone");
 const { Op, UniqueConstraintError } = require("sequelize");
 const model = require("../models/DRDB");
@@ -25,7 +26,7 @@ async function loadSchedule(scheduleId, labId, transaction) {
         { model: model.study, attributes: ["id", "StudyName", "StudyType", "FK_TestingRoom", "FK_Lab"] },
         { model: model.child, attributes: ["id", "Name"] },
       ] },
-      { model: model.family, attributes: ["id", "AssignedLab"] },
+      { model: model.family, attributes: ["id", "AssignedLab", "NamePrimary"] },
     ],
     transaction, lock: Boolean(transaction),
   });
@@ -208,16 +209,38 @@ async function reserve(scheduleId, labId, requester, values) {
   }
 }
 
+// Month-end dates clamp to the last day of the following month in lab time.
+// Use a broad SQL cutoff for short months and daylight-saving transitions.
+const formRemovalAt = offer => moment.tz(offer.createdAt, offer.timeZone).add(1, "month").toDate();
+const settledStatuses = ["responded", "expired", "replaced", "withdrawn", "closed", "failed"];
+const oldForms = () => ({
+  formId: { [Op.ne]: null }, formState: "closed", status: { [Op.in]: settledStatuses },
+  createdAt: { [Op.lte]: new Date(Date.now() - 27 * 86400000) },
+});
+
+async function removeOldForm(auth, offer) {
+  if (!offer.formId || offer.formState !== "closed" || !settledStatuses.includes(offer.status) ||
+      !offer.createdAt || !(formRemovalAt(offer) <= Date.now())) return;
+  // A failed or inaccessible Drive request leaves the row eligible for retry.
+  await forms.trashForm(auth, offer.formId);
+  await model.scheduleTimeOffer.update({
+    formState: "trashed", links: null, responderUrl: null, editUrl: null, prefillEntry: null,
+  }, { where: { id: offer.id, labId: offer.labId, formId: offer.formId, formState: "closed" } });
+}
+
+const needsClosure = offer => !["closed", "trashed"].includes(offer.formState);
+const queueClosure = offer => needsClosure(offer) ? { formState: "close-pending" } : {};
+
 async function closeFormSafely(auth, offer) {
-  if (!offer.formId || offer.formState === "closed") return true;
+  if (!offer.formId || !needsClosure(offer)) return true;
   try {
     await forms.closeForm(auth, offer.formId);
-    await model.scheduleTimeOffer.update({ formState: "closed" }, { where: { id: offer.id } });
+    await model.scheduleTimeOffer.update({ formState: "closed" }, { where: { id: offer.id, formState: { [Op.ne]: "trashed" } } });
     return true;
   } catch (error) {
     // The polling job retries close-pending forms.
     console.warn("[time-offer] Could not close form; will retry", offer.id, error.response?.status || error.message);
-    await model.scheduleTimeOffer.update({ formState: "close-pending" }, { where: { id: offer.id, formState: { [Op.ne]: "closed" } } });
+    await model.scheduleTimeOffer.update({ formState: "close-pending" }, { where: { id: offer.id, formState: { [Op.notIn]: ["closed", "trashed"] } } });
     return false;
   }
 }
@@ -242,7 +265,7 @@ async function createOffer({ scheduleId, labId, requester, requestId, previousId
   if (replace ? !current || current.id !== previousId || current.status !== previousStatus : current) {
     throw httpError(409, "This schedule already has an offer. Reopen it, or replace it to send new times.", { code: "ACTIVE_OFFER" });
   }
-  if (schedule.Status === "Rejected" && schedule.Family?.AssignedLab && Number(schedule.Family.AssignedLab) !== Number(labId)) {
+  if (schedule.Family?.AssignedLab && Number(schedule.Family.AssignedLab) !== Number(labId)) {
     const other = await model.lab.findByPk(schedule.Family.AssignedLab, { attributes: ["LabName"] });
     throw httpError(409, `The family is now assigned to ${other?.LabName || "another lab"}, so this schedule cannot be reopened.`);
   }
@@ -262,6 +285,7 @@ async function createOffer({ scheduleId, labId, requester, requestId, previousId
     timeZone, expiresAt: rules.offerExpiry(parsed),
   });
 
+  const placeHolds = !online && Boolean(room.calendarId);
   let form;
   try {
     form = await forms.createOfferForm(auth, parsed.map((slot) => slot.label), async (formId) => {
@@ -269,7 +293,7 @@ async function createOffer({ scheduleId, labId, requester, requestId, previousId
         where: { id: offer.id, ReservationKey: schedule.id, status: "creating" },
       });
       if (!saved) throw httpError(409, "The creation request expired.");
-    });
+    }, formTitles(schedule));
   } catch (error) {
     await offer.update({ status: "failed", ReservationKey: null, formId: error.formId || null, formState: error.formId ? "close-pending" : "closed" });
     if (error.formId) await closeFormSafely(auth, offer);
@@ -299,8 +323,8 @@ async function createOffer({ scheduleId, labId, requester, requestId, previousId
       }
       if (previous?.id !== current?.id || previous?.status !== current?.status) throw httpError(409, "Another offer was saved for this schedule first.", { code: "ACTIVE_OFFER" });
       if (previous) {
-        await previous.update({ status: "replaced", ActiveScheduleId: null, closedAt: new Date(),
-          formState: previous.formState === "closed" ? "closed" : "close-pending" }, { transaction });
+        await previous.update({ status: "replaced", ActiveScheduleId: null, closedAt: new Date(), ...releaseIfHeld(previous),
+          ...queueClosure(previous) }, { transaction });
       }
       if (locked.Status === "Rejected") {
         const result = await reactivateSchedule(locked, labId, transaction);
@@ -308,8 +332,11 @@ async function createOffer({ scheduleId, labId, requester, requestId, previousId
       }
       await model.scheduleTimeOfferSlot.bulkCreate(parsed.map((slot) => ({
         offerId: offer.id, startAt: slot.startAt, endAt: slot.endAt, timeZone, label: slot.label,
+        // Persist IDs before contacting Calendar, including for a lost insert response.
+        calendarEventId: placeHolds ? randomBytes(16).toString("hex") : null,
       })), { transaction });
       await offer.update({
+        holdState: placeHolds ? "placing" : "none", holdCalendarId: placeHolds ? room.calendarId : null,
         ...form, status: "active", ReservationKey: null, ActiveScheduleId: schedule.id, formState: "open",
       }, { transaction });
     });
@@ -323,8 +350,199 @@ async function createOffer({ scheduleId, labId, requester, requestId, previousId
     await closeFormSafely(auth, { id: offer.id, formId: form.formId, formState: "open" });
     throw error;
   }
-  if (previous) await closeFormSafely(auth, previous);
+  if (previous) {
+    await closeFormSafely(auth, previous);
+    await releaseHolds(auth, previous.id);
+  }
+  if (placeHolds) {
+    try {
+      await createHolds(auth, offer.id, room, schedule);
+    } catch (error) {
+      // The offer is already committed. The poller recovers interrupted placements.
+      console.warn("[time-offer] Calendar placement interrupted", offer.id, error.message);
+    }
+  }
   return getOffer({ scheduleId: schedule.id, labId });
+}
+
+// ─── Tentative holds on the room calendar ────────────────────────────
+
+// Google's classic event palette (what the Calendar API reports).
+const EVENT_COLORS = {
+  1: "#a4bdfc", 2: "#7ae7bf", 3: "#dbadff", 4: "#ff887c", 5: "#fbd75b", 6: "#ffb878",
+  7: "#46d6db", 8: "#e1e1e1", 9: "#5484ed", 10: "#51b749", 11: "#dc2127",
+};
+const HOLD_COLOR_ORDER = ["8", "5", "3", "6", "7"];
+
+const HOLD_LIFETIME_MS = 48 * 60 * 60 * 1000;
+const OUTSTANDING_HOLDS = ["held", "ask", "kept"];
+const holdDeadline = (offer) => new Date(+new Date(offer.createdAt) + HOLD_LIFETIME_MS);
+const interruptedHolds = () => ({
+  holdState: "placing", updatedAt: { [Op.lte]: new Date(Date.now() - STALE_RESERVATION_MS) },
+});
+const dueHolds = () => ({
+  holdState: { [Op.in]: OUTSTANDING_HOLDS },
+  createdAt: { [Op.lte]: new Date(Date.now() - HOLD_LIFETIME_MS) },
+});
+
+// Persist cleanup alongside the rejection, without changing form eligibility.
+async function queueRejectedHolds(scheduleIds, transaction) {
+  const where = { FK_Schedule: { [Op.in]: scheduleIds }, holdState: { [Op.in]: OUTSTANDING_HOLDS } };
+  const [count] = await model.scheduleTimeOffer.update({ holdState: "release" }, { where, transaction });
+  if (!count) return [];
+  return model.scheduleTimeOffer.findAll({
+    attributes: ["id", "labId"], raw: true, transaction,
+    where: { ...where, holdState: "release" },
+  });
+}
+
+async function removeQueuedHolds(offers) {
+  for (const offer of offers) {
+    try {
+      await releaseHolds(getLabOAuth2Client(offer.labId), offer.id);
+    } catch (error) {
+      console.warn("[time-offer] Hold cleanup queued for retry", offer.id, error.message);
+    }
+  }
+}
+
+const releaseIfHeld = (offer) => (offer.holdState === "held" ? { holdState: "release" } : {});
+const calendarApi = (auth) => require("googleapis").google.calendar({ version: "v3", auth });
+
+function rgb(hex) {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  return match ? [0, 2, 4].map((i) => parseInt(match[1].slice(i, i + 2), 16)) : null;
+}
+
+/** An event color that stands out from the calendar's own color. */
+async function holdColor(auth, calendarId) {
+  let background = null;
+  try {
+    ({ data: { backgroundColor: background } } = await calendarApi(auth).calendarList.get({ calendarId }));
+  } catch {
+    // The room calendar may not be in the lab account's list; any color works then.
+  }
+  const base = rgb(background);
+  if (!base) return HOLD_COLOR_ORDER[0];
+  const distance = (id) => Math.hypot(...rgb(EVENT_COLORS[id]).map((v, i) => v - base[i]));
+  return HOLD_COLOR_ORDER.find((id) => distance(id) > 120) ||
+    HOLD_COLOR_ORDER.reduce((best, id) => (distance(id) > distance(best) ? id : best));
+}
+
+function formTitles(schedule) {
+  return {
+    // Anyone with the responder link can read this title.
+    title: "Choose a study visit time",
+    documentTitle: `DRDB offer · schedule #${schedule.id}`,
+  };
+}
+
+/** One transparent, tentative event per offered time, so the room calendar shows them. */
+async function createHolds(auth, offerId, room, schedule) {
+  if (!room?.calendarId) return;
+  const slots = await model.scheduleTimeOfferSlot.findAll({ where: { offerId }, order: [["startAt", "ASC"]] });
+  let colorId;
+  let failed = 0;
+  let lastError = null;
+  for (const slot of slots) {
+    try {
+      colorId ||= await holdColor(auth, room.calendarId);
+      const { data } = await calendarApi(auth).events.insert({
+        calendarId: room.calendarId,
+        sendUpdates: "none",
+        requestBody: {
+          id: slot.calendarEventId,
+          summary: "Tentative study visit",
+          description: "Offered appointment time. " +
+            "It expires after 48 hours or sooner if the family responds or the schedule is rejected or cancelled. It does not book the room.\n" +
+            scheduleLink(schedule.id),
+          start: { dateTime: new Date(slot.startAt).toISOString(), timeZone: slot.timeZone },
+          end: { dateTime: new Date(slot.endAt).toISOString(), timeZone: slot.timeZone },
+          status: "tentative",
+          transparency: "transparent",
+          colorId,
+          extendedProperties: { private: { drdbOfferId: String(offerId), drdbSlotId: String(slot.id) } },
+        },
+      });
+      if (data.id !== slot.calendarEventId) throw new Error("Calendar returned an unexpected event ID.");
+    } catch (error) {
+      failed++;
+      lastError = error.response?.data?.error?.message || error.message;
+      console.warn("[time-offer] Could not add a calendar hold", offerId, slot.id, error.response?.status || error.message);
+    }
+  }
+  // Serialize finalization against booking, rejection, replacement and response
+  // recording. A late insert acknowledgement must not restore a released hold.
+  const remove = await model.sequelize.transaction(async transaction => {
+    const fresh = await model.schedule.findByPk(schedule.id, { transaction, lock: true });
+    const offer = await model.scheduleTimeOffer.findByPk(offerId, { transaction, lock: true });
+    if (!offer || offer.holdState !== "placing") return false;
+    let holdState = "release";
+    if (!failed && holdDeadline(offer) > Date.now()) {
+      if (fresh?.Status === "Confirmed" && ["active", "closed"].includes(offer.status)) holdState = "ask";
+      else if (offer.status === "active" && rules.scheduleState(fresh) === "open") holdState = "held";
+    }
+    await offer.update({
+      holdState,
+      holdError: failed ? `Could not place all calendar holds. The batch was queued for removal. ${lastError}`.slice(0, 255) : null,
+    }, { transaction });
+    return holdState === "release";
+  });
+  if (remove) await releaseHolds(auth, offerId);
+}
+
+/** Removes the holds of an offer marked "release". Safe to repeat; polling retries failures. */
+async function releaseHolds(auth, offerId) {
+  const offer = await model.scheduleTimeOffer.findByPk(offerId, { attributes: ["id", "holdState", "holdCalendarId"] });
+  if (offer?.holdState !== "release") return;
+  const slots = await model.scheduleTimeOfferSlot.findAll({ where: { offerId, calendarEventId: { [Op.ne]: null } } });
+  let left = 0;
+  for (const slot of slots) {
+    try {
+      await calendarApi(auth).events.delete({ calendarId: offer.holdCalendarId, eventId: slot.calendarEventId, sendUpdates: "none" });
+    } catch (error) {
+      const status = Number(error.response?.status ?? error.code);
+      if (![404, 410].includes(status)) {
+        left++;
+        console.warn("[time-offer] Could not remove a calendar hold; will retry", offerId, slot.id, status || error.message);
+        continue;
+      }
+    }
+    await slot.update({ calendarEventId: null });
+  }
+  if (!left) await model.scheduleTimeOffer.update({ holdState: "released" }, { where: { id: offerId, holdState: "release" } });
+}
+
+/** Holds still on the calendar for this schedule's offers, for the confirm prompt. */
+async function scheduleHolds({ scheduleId, labId }) {
+  const schedule = await loadSchedule(scheduleId, labId);
+  const offers = await model.scheduleTimeOffer.findAll({
+    where: { labId, FK_Schedule: schedule.id, holdState: { [Op.in]: ["held", "ask", "kept"] } },
+    include: [{ model: model.scheduleTimeOfferSlot, as: "Slots", where: { calendarEventId: { [Op.ne]: null } } }],
+  });
+  return {
+    count: offers.reduce((n, offer) => n + offer.Slots.length, 0),
+    offers: offers.map((offer) => ({
+      id: offer.id, status: offer.status, holdState: offer.holdState,
+      slots: offer.Slots.map((slot) => ({ id: slot.id, label: slot.label })),
+    })),
+  };
+}
+
+/** Staff choose to remove the holds, or keep them (only asked once the offer is settled). */
+async function decideHolds({ scheduleId, labId, remove, auth }) {
+  const schedule = await loadSchedule(scheduleId, labId);
+  const where = { labId, FK_Schedule: schedule.id };
+  if (remove) {
+    const offers = await model.scheduleTimeOffer.findAll({ where: { ...where, holdState: { [Op.in]: ["held", "ask", "kept"] } } });
+    for (const offer of offers) {
+      await model.scheduleTimeOffer.update({ holdState: "release" }, { where: { id: offer.id, holdState: offer.holdState } });
+      await releaseHolds(auth, offer.id);
+    }
+  } else {
+    await model.scheduleTimeOffer.update({ holdState: "kept" }, { where: { ...where, holdState: { [Op.in]: ["held", "ask"] } } });
+  }
+  return scheduleHolds({ scheduleId, labId });
 }
 
 // ─── Reading ─────────────────────────────────────────────────────────
@@ -338,6 +556,7 @@ function serialize(offer, extra = {}) {
     scheduleId: plain.FK_Schedule,
     status: plain.status,
     formState: plain.formState,
+    formRemovalAt: formRemovalAt(plain),
     responderUrl: plain.responderUrl,
     editUrl: plain.editUrl,
     links: plain.links || [],
@@ -357,6 +576,12 @@ function serialize(offer, extra = {}) {
       reactivationBlocked: plain.reactivationBlocked,
     } : null,
     notification: plain.respondedAt ? { recipientId: plain.notifyRecipientId, emailState: plain.emailState } : null,
+    holds: {
+      state: plain.holdState || "none",
+      expiresAt: holdDeadline(plain),
+      count: slots.filter((slot) => slot.calendarEventId).length,
+      error: plain.holdError || null,
+    },
     ...extra,
   };
 }
@@ -402,10 +627,11 @@ async function withdrawOffer({ offerId, labId, auth }) {
   if (!offer.ActiveScheduleId || !CURRENT.includes(offer.status)) throw httpError(409, "This offer is already closed.");
   const [changed] = await model.scheduleTimeOffer.update({
     status: "withdrawn", ActiveScheduleId: null, closedAt: new Date(),
-    formState: offer.formState === "closed" ? "closed" : "close-pending",
+    ...queueClosure(offer), ...releaseIfHeld(offer),
   }, { where: { id: offer.id, status: offer.status, ActiveScheduleId: offer.FK_Schedule } });
   if (!changed) throw httpError(409, "The offer changed. Reopen it before withdrawing.");
   await closeFormSafely(auth, offer);
+  await releaseHolds(auth, offer.id);
   return serialize(await findLabOffer(offerId, labId));
 }
 
@@ -491,13 +717,22 @@ async function badges({ labId, requesterId }) {
     attributes: ["id", "FK_Schedule", "respondedAt", "reactivationBlocked"],
     where: { labId, notifyRecipientId: requesterId, status: "responded", badgeSeenAt: null },
   });
-  if (!offers.length) return { count: 0, scheduleIds: [] };
+  const followUps = { working: [], training: [] };
+  if (!offers.length) return { count: 0, scheduleIds: [], followUps };
+  const today = moment.tz(await getEffectiveTimezone(labId)).format("YYYY-MM-DD");
   const open = await model.schedule.findAll({
-    attributes: ["id"], where: { id: { [Op.in]: offers.map((offer) => offer.FK_Schedule) }, ...OPEN_SCHEDULE },
+    attributes: ["id", "DeferredUntil", "Completed"],
+    where: { id: { [Op.in]: offers.map((offer) => offer.FK_Schedule) }, ...OPEN_SCHEDULE },
+    include: [{ model: model.family, attributes: ["NoMoreContact", "TrainingSet"] }],
   });
+  // Blocked reactivations remain accessible through the response alert only.
+  for (const row of open) {
+    if (row.Completed == null || row.Family?.NoMoreContact !== 0 || row.DeferredUntil > today) continue;
+    followUps[row.Family.TrainingSet ? "training" : "working"].push(row.id);
+  }
   const ids = new Set(open.map((schedule) => schedule.id));
   const scheduleIds = [...new Set(offers.filter((offer) => ids.has(offer.FK_Schedule) || offer.reactivationBlocked).map((offer) => offer.FK_Schedule))];
-  return { count: scheduleIds.length, scheduleIds };
+  return { count: scheduleIds.length, scheduleIds, followUps };
 }
 
 /** Current offer per schedule, for the schedule table. */
@@ -517,6 +752,7 @@ async function summaries({ labId, scheduleIds, requesterId }) {
     status: offer.status,
     expiresAt: offer.expiresAt,
     respondedAt: offer.respondedAt,
+    selected: Boolean(offer.selectedSlotId),
     preferred: Boolean(offer.preferredText),
     unseen: offer.status === "responded" && !offer.badgeSeenAt && Number(offer.notifyRecipientId) === Number(requesterId),
   }]));
@@ -524,16 +760,31 @@ async function summaries({ labId, scheduleIds, requesterId }) {
 
 // ─── Schedule changes and polling ────────────────────────────────────
 
-async function finish(offer, status, transaction) {
+// A confirmed booking asks staff about the holds; any other ending removes them.
+async function finish(offer, status, transaction, schedule) {
+  const confirmed = status === "closed" && schedule?.Status === "Confirmed";
   await offer.update({
     status, ActiveScheduleId: null, closedAt: new Date(),
-    formState: offer.formState === "closed" ? "closed" : "close-pending",
+    ...(offer.holdState === "held" ? { holdState: confirmed ? "ask" : "release" } : {}),
+    ...queueClosure(offer),
   }, { transaction });
 }
 
 // Never infer expiry from a clock check alone. Only a complete read started
 // after the deadline can settle an unanswered offer.
 async function reconcileOffer(offer, schedule, auth) {
+  // Calendar cleanup is independent of Forms reads, including failed final reads.
+  if (OUTSTANDING_HOLDS.includes(offer.holdState) &&
+      (holdDeadline(offer) <= Date.now() || rules.scheduleState(schedule) === "auto-rejected")) {
+    await model.scheduleTimeOffer.update({ holdState: "release" }, {
+      where: { id: offer.id, holdState: { [Op.in]: OUTSTANDING_HOLDS } },
+    });
+    await offer.reload();
+  }
+  if (auth && offer.holdState === "release") {
+    await releaseHolds(auth, offer.id);
+    await offer.reload();
+  }
   if (!CURRENT.includes(offer.status)) return;
   const closed = rules.scheduleState(schedule) === "closed";
   if (offer.status === "active" && !closed) {
@@ -551,7 +802,7 @@ async function reconcileOffer(offer, schedule, auth) {
       if (!locked?.ActiveScheduleId) return;
       const state = rules.scheduleState(fresh);
       if (state === "closed" || (locked.status === "responded" && state !== "open")) {
-        await finish(locked, "closed", transaction);
+        await finish(locked, "closed", transaction, fresh);
       }
     });
     await offer.reload();
@@ -569,6 +820,7 @@ async function onScheduleChanged(scheduleId) {
     if (offer.status !== before || offer.formState === "close-pending") {
       await closeFormSafely(getLabOAuth2Client(offer.labId), offer);
     }
+    await releaseHolds(getLabOAuth2Client(offer.labId), offer.id);
   } catch (error) {
     console.warn("[time-offer] Schedule change follow-up failed; the polling job will retry", scheduleId, error.message);
   }
@@ -589,6 +841,7 @@ async function recordResponse(offer, auth, finalRead) {
   const slots = await model.scheduleTimeOfferSlot.findAll({ where: { offerId: offer.id } });
   const picked = rules.pickResponse(responses, {
     choiceQuestionId: offer.choiceQuestionId, preferredQuestionId: offer.preferredQuestionId,
+    dateQuestionId: offer.dateQuestionId, fromQuestionId: offer.fromQuestionId, toQuestionId: offer.toQuestionId,
     slots, createdAt: offer.createdAt, expiresAt: offer.expiresAt,
   });
   if (!picked && !finalRead) return false;
@@ -597,8 +850,8 @@ async function recordResponse(offer, auth, finalRead) {
     const schedule = await model.schedule.findByPk(offer.FK_Schedule, { transaction, lock: true });
     const locked = await model.scheduleTimeOffer.findByPk(offer.id, { transaction, lock: true });
     if (!locked || locked.status !== "active" || locked.ActiveScheduleId !== offer.FK_Schedule) return;
-    if (rules.scheduleState(schedule) === "closed") return finish(locked, "closed", transaction);
-    if (!picked) return finish(locked, "expired", transaction);
+    if (rules.scheduleState(schedule) === "closed") return finish(locked, "closed", transaction, schedule);
+    if (!picked) return finish(locked, "expired", transaction, schedule);
 
     const recipient = await resolveRecipient(locked, schedule);
     let reactivation = { ok: false, message: null };
@@ -610,12 +863,14 @@ async function recordResponse(offer, auth, finalRead) {
       selectedSlotId: picked.slotId, preferredText: picked.preferredText,
       reactivated: reactivation.ok, reactivationBlocked: reactivation.ok ? null : reactivation.message,
       notifyRecipientId: recipient?.person.id || null, emailState: recipient ? "pending" : "unassigned",
-      formState: locked.formState === "closed" ? "closed" : "close-pending",
+      ...releaseIfHeld(locked),
+      ...queueClosure(locked),
       // An offer whose schedule could not be reopened is no longer current.
       ...(reactivation.message ? { ActiveScheduleId: null } : {}),
     }, { transaction });
     recorded = true;
   });
+  await releaseHolds(auth, offer.id);
   return recorded;
 }
 
@@ -653,7 +908,7 @@ async function sendNotification(offer) {
     const when = moment(offer.respondedAt).tz(offer.timeZone).format("MMM D, YYYY [at] h:mm A z");
     const answer = slot
       ? `<p>They chose <strong>${escapeHtml(slot.label)}</strong>.</p>`
-      : `<p>The family suggested a different time. Review their message in DRDB.</p>`;
+      : `<p>None of the offered times worked. Review the response in DRDB.</p>`;
     const notes = [
       offer.reactivated ? "<p>The schedule had been closed as stale, so DRDB restored its previous status.</p>" : "",
       offer.reactivationBlocked ? `<p>The schedule had been closed as stale and could not be reopened: ${escapeHtml(offer.reactivationBlocked)}</p>` : "",
@@ -668,7 +923,7 @@ async function sendNotification(offer) {
     await sendLabEmail(auth, {
       from: `${lab.LabName}<${lab.Email}>`,
       to: `${recipient.Name}<${recipient.Email}>`,
-      subject: slot ? "A family chose an appointment time" : "A family suggested a different appointment time",
+      subject: slot ? "A family chose an appointment time" : "A family declined the offered times",
       htmlBody,
       lab: { id: lab.id, LabName: lab.LabName, Email: lab.Email },
       layout: { category: "Staff notification" },
@@ -695,11 +950,17 @@ async function pollLab(labId) {
     return;
   }
   const offers = await model.scheduleTimeOffer.findAll({
-    where: { labId, [Op.or]: [{ status: "responded", emailState: "unassigned" }, { status: "active" }, { formState: "close-pending" }, { ActiveScheduleId: { [Op.ne]: null } }] },
+    where: { labId, [Op.or]: [{ status: "responded", emailState: "unassigned" }, { status: "active" }, { formState: "close-pending" }, { ActiveScheduleId: { [Op.ne]: null } }, { holdState: "release" }, dueHolds(), interruptedHolds(), oldForms()] },
   });
   for (const offer of offers) {
     try {
-      if (CURRENT.includes(offer.status)) {
+      if (offer.holdState === "placing" && Date.now() - +new Date(offer.updatedAt) >= STALE_RESERVATION_MS) {
+        await model.scheduleTimeOffer.update({
+          holdState: "release", holdError: "Calendar placement was interrupted. The tentative events were scheduled for removal.",
+        }, { where: { id: offer.id, holdState: "placing" } });
+        await offer.reload();
+      }
+      if (CURRENT.includes(offer.status) || OUTSTANDING_HOLDS.includes(offer.holdState)) {
         const schedule = await model.schedule.findByPk(offer.FK_Schedule);
         await reconcileOffer(offer, schedule, auth);
       }
@@ -712,6 +973,8 @@ async function pollLab(labId) {
         }
       }
       if (offer.formState === "close-pending") await closeFormSafely(auth, offer);
+      if (offer.holdState === "release") await releaseHolds(auth, offer.id);
+      await removeOldForm(auth, offer);
     } catch (error) {
       console.warn("[time-offer] Polling failed for offer", offer.id, error.response?.status || error.message);
     }
@@ -740,6 +1003,7 @@ async function pollAll() {
       { status: "responded", emailState: "unassigned" },
       { status: "active" }, { formState: "close-pending" }, { ActiveScheduleId: { [Op.ne]: null } },
       { emailState: { [Op.in]: ["pending", "failed"] }, emailAttempts: { [Op.lt]: MAX_EMAIL_ATTEMPTS } },
+      { holdState: "release" }, dueHolds(), interruptedHolds(), oldForms(),
     ] },
     group: ["labId"],
   });
@@ -772,10 +1036,17 @@ async function applyBooking(input, labId, transaction, requesterId) {
     throw httpError(409, "The selected time or schedule changed. Reopen the offer before booking.");
   }
   input.BookedDurationMinutes = offer.durationMinutes;
-  await finish(offer, "closed", transaction);
+  await finish(offer, "closed", transaction, { Status: "Confirmed" });
 }
 
 module.exports = {
+  scheduleHolds,
+  decideHolds,
+  releaseHolds,
+  queueRejectedHolds,
+  removeQueuedHolds,
+  holdColor,
+  formTitles,
   checkAvailability,
   createOffer,
   getOffer,

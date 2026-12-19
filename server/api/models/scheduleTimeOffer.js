@@ -19,10 +19,15 @@ module.exports = (db) => {
     editUrl: T.STRING(512),
     choiceQuestionId: T.STRING(64),
     preferredQuestionId: T.STRING(64),
+    // Date and time-range questions for "None of these times work".
+    // Empty on forms made before they existed.
+    dateQuestionId: T.STRING(64),
+    fromQuestionId: T.STRING(64),
+    toQuestionId: T.STRING(64),
     // Empty when the prefill entry could not be read; links are then plain.
     prefillEntry: T.STRING(64),
     links: T.JSON,
-    // open | close-pending | closed
+    // open | close-pending | closed | trashed
     formState: { type: T.STRING(16), allowNull: false, defaultValue: "open" },
     createdBy: { type: T.INTEGER, allowNull: false },
     recruiterId: T.INTEGER,
@@ -43,6 +48,12 @@ module.exports = (db) => {
     // none | unassigned | pending | sending | sent | failed | review
     emailState: { type: T.STRING(16), allowNull: false, defaultValue: "none" },
     emailAttempts: { type: T.INTEGER, allowNull: false, defaultValue: 0 },
+    // Tentative events on the room calendar, one per offered time:
+    // none | placing | held | release (to remove) | released | ask (schedule confirmed;
+    // staff decide) | kept (staff chose to keep them)
+    holdState: { type: T.STRING(16), allowNull: true, defaultValue: "none" },
+    holdCalendarId: T.STRING(255),
+    holdError: T.STRING(255),
     badgeSeenAt: T.DATE,
     closedAt: T.DATE,
   }, {
@@ -62,6 +73,8 @@ module.exports = (db) => {
     timeZone: { type: T.STRING(64), allowNull: false },
     // The exact choice text in the form; responses return this text.
     label: { type: T.STRING(255), allowNull: false },
+    // The tentative hold on the room calendar, until it is removed.
+    calendarEventId: T.STRING(255),
   }, { indexes: [{ fields: ["offerId"] }] });
 
   scheduleTimeOffer.hasMany(scheduleTimeOfferSlot, { foreignKey: "offerId", as: "Slots", onDelete: "CASCADE" });

@@ -93,7 +93,7 @@
             @click.stop="openOffer(item)">
             <span v-if="offerSummaries[item.id].unseen" class="offer-dot" aria-label="New response"></span>
             {{ offerSummaries[item.id].status === 'responded'
-              ? (offerSummaries[item.id].preferred ? 'Family suggested a time' : 'Family chose a time')
+              ? (offerSummaries[item.id].selected ? 'Family chose a time' : offerSummaries[item.id].preferred ? 'Family suggested a time' : 'No times worked')
               : 'Times offered' }}
           </v-chip>
         </div>

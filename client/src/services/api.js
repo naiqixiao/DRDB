@@ -24,14 +24,22 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response && error.response.status === 401) {
-            console.warn("Session expired. Redirecting to Login.");
+        if (error.response?.status === 401) {
             const store = useMainStore();
+            // Ignore a late response from a previous login or a public request.
+            if (!store.token || error.config?.headers?.Authorization !== `Bearer ${store.token}`) {
+                return Promise.reject(error);
+            }
+            console.warn("Session expired. Redirecting to Login.");
             store.clearAll();
             
-            if (router.currentRoute.value.name !== 'Login') {
-                router.push({ name: 'Login' });
-            }
+            // Wait for the first navigation so the return path is the real page.
+            router.isReady().then(() => {
+                const current = router.currentRoute.value;
+                if (!store.token && current.name !== 'Login') {
+                    router.push({ name: 'Login', query: { redirect: current.fullPath } });
+                }
+            });
         }
         return Promise.reject(error);
     }

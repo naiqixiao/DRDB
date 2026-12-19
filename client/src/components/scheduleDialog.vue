@@ -107,15 +107,7 @@
 
               <!-- action buttons -->
               <v-card-actions class="px-4 py-2 d-flex align-center">
-                <!-- Compact action log -->
-                <div v-if="actionLogs.length" style="flex: 1; display: flex; flex-direction: column; gap: 2px; overflow: hidden; min-width: 0; margin-right: 16px">
-                  <div v-for="(entry, i) in actionLogs" :key="i" style="display: flex; align-items: center; gap: 6px; min-width: 0">
-                    <v-icon :color="entry.success ? 'success' : 'error'" size="14">{{ entry.success ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</v-icon>
-                    <span style="font-size: 0.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; color: #555">{{ entry.action }}</span>
-                    <span style="font-size: 0.65rem; white-space: nowrap; color: #999">{{ entry.time }}</span>
-                    <v-chip size="x-small" :color="entry.success ? 'success' : 'error'" variant="flat" label style="min-width: 36px; justify-content: center">{{ entry.success ? 'OK' : 'FAIL' }}</v-chip>
-                  </div>
-                </div>
+                <ScheduleActionLog :entries="actionLogs" />
                 <v-spacer></v-spacer>
                 <div class="d-flex align-center" style="gap: 12px; flex-shrink: 0">
                   <v-btn 
@@ -153,7 +145,6 @@
                   @update:model-value="emailTypeChange($event)"
                   style="max-width: 280px;"
                 ></v-select>
-                <v-btn variant="tonal" color="primary" size="small" prepend-icon="mdi-eye-outline" :loading="emailQuickPreviewLoading" :disabled="loadingStatus" @click="previewScheduleEmail">Preview email</v-btn>
                 <v-btn icon="mdi-close" variant="text" size="small" @click="close"></v-btn>
               </div>
 
@@ -173,15 +164,7 @@
 
               <!-- Action bar -->
               <v-card-actions class="px-4 py-2 d-flex align-center">
-                <!-- Compact action log -->
-                <div v-if="actionLogs.length" style="flex: 1; display: flex; flex-direction: column; gap: 2px; overflow: hidden; min-width: 0; margin-right: 16px">
-                  <div v-for="(entry, i) in actionLogs" :key="i" style="display: flex; align-items: center; gap: 6px; min-width: 0">
-                    <v-icon :color="entry.success ? 'success' : 'error'" size="14">{{ entry.success ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</v-icon>
-                    <span style="font-size: 0.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; color: #555">{{ entry.action }}</span>
-                    <span style="font-size: 0.65rem; white-space: nowrap; color: #999">{{ entry.time }}</span>
-                    <v-chip size="x-small" :color="entry.success ? 'success' : 'error'" variant="flat" label style="min-width: 36px; justify-content: center">{{ entry.success ? 'OK' : 'FAIL' }}</v-chip>
-                  </div>
-                </div>
+                <ScheduleActionLog :entries="actionLogs" />
                 <v-spacer></v-spacer>
                 <div class="d-flex align-center flex-wrap" style="gap: 12px; flex-shrink: 0">
                   <v-tooltip location="top">
@@ -199,6 +182,8 @@
                     </template>
                     <span>Check this box to skip emailing to parents.</span>
                   </v-tooltip>
+                  <v-btn variant="tonal" prepend-icon="mdi-eye-outline" :loading="emailQuickPreviewLoading"
+                    :disabled="loadingStatus" @click="previewScheduleEmail">Preview</v-btn>
                   <v-btn 
                     variant="tonal"
                     color="primary"
@@ -305,15 +290,7 @@
 
               <!-- Action bar (same pattern as Steps 1 & 2) -->
               <v-card-actions class="px-4 py-2 d-flex align-center">
-                <!-- Compact action log -->
-                <div v-if="actionLogs.length" style="flex: 1; display: flex; flex-direction: column; gap: 2px; overflow: hidden; min-width: 0; margin-right: 16px">
-                  <div v-for="(entry, i) in actionLogs" :key="i" style="display: flex; align-items: center; gap: 6px; min-width: 0">
-                    <v-icon :color="entry.success ? 'success' : 'error'" size="14">{{ entry.success ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</v-icon>
-                    <span style="font-size: 0.7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; color: #555">{{ entry.action }}</span>
-                    <span style="font-size: 0.65rem; white-space: nowrap; color: #999">{{ entry.time }}</span>
-                    <v-chip size="x-small" :color="entry.success ? 'success' : 'error'" variant="flat" label style="min-width: 36px; justify-content: center">{{ entry.success ? 'OK' : 'FAIL' }}</v-chip>
-                  </div>
-                </div>
+                <ScheduleActionLog :entries="actionLogs" />
                 <v-spacer></v-spacer>
                 <div class="d-flex align-center" style="gap: 12px; flex-shrink: 0">
                   <v-btn variant="elevated" color="primary" @click="finalizeSchedule">Complete</v-btn>
@@ -372,6 +349,7 @@
 <script>
 import dateTimePicker from '@/components/dateTimePicker.vue';
 import appointmentDetails from '@/components/appointmentDetails.vue';
+import ScheduleActionLog from './ScheduleActionLog.vue';
 import emailComponent from '@/components/emailComponent.vue';
 import moment from "moment";
 
@@ -391,6 +369,7 @@ export default {
   },
   name: "scheduleDialog",
   components: {
+    ScheduleActionLog,
     dateTimePicker,
     appointmentDetails,
     emailComponent,
@@ -777,7 +756,25 @@ export default {
       }
       delete updatedSchedule.offerBooking;
       await this.syncScheduleCalendar(updatedSchedule);
+      if (status === 'Confirmed') await this.askAboutOfferHolds(scheduleRef.id);
       return { ...updatedSchedule, DeferredUntil: saved.DeferredUntil, DeferredNote: saved.DeferredNote };
+    },
+
+    // Times offered by Google Form leave tentative holds on the room calendar.
+    // Once the appointment is booked, staff decide whether to remove them.
+    async askAboutOfferHolds(scheduleId) {
+      try {
+        const { data } = await scheduleOffers.holds(scheduleId);
+        if (!data.count) return;
+        const times = data.offers.flatMap((offer) => offer.slots.map((slot) => `• ${slot.label}`)).join('\n');
+        const remove = window.confirm(`This family still has ${data.count} tentative ${data.count === 1 ? 'hold' : 'holds'} ` +
+          `on the room calendar from offered times:\n\n${times}\n\nRemove them now? Choose Cancel to keep them until 48 hours after the offer was created.`);
+        await scheduleOffers.decideHolds(scheduleId, remove);
+        this.addLog("Offered-time calendar holds", true, remove ? "Tentative holds removed." : "Tentative holds kept.");
+      } catch (error) {
+        // The booking is saved; the holds can still be removed from the Offer times dialog.
+        this.addLog("Offered-time calendar holds", false, this.saveErrorMessage(error));
+      }
     },
 
     async recheckOffer(booking) {

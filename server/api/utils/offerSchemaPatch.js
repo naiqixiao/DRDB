@@ -21,6 +21,13 @@ module.exports = async function patchOfferSchema(qi) {
     ["ScheduleTimeOffer", "requestId", DataTypes.STRING(64)],
     ["ScheduleTimeOfferBookingCheck", "firstKnownState", DataTypes.STRING(16)],
     ["ScheduleTimeOfferBookingCheck", "everTaken", DataTypes.BOOLEAN],
+    ["ScheduleTimeOffer", "dateQuestionId", DataTypes.STRING(64)],
+    ["ScheduleTimeOffer", "fromQuestionId", DataTypes.STRING(64)],
+    ["ScheduleTimeOffer", "toQuestionId", DataTypes.STRING(64)],
+    ["ScheduleTimeOffer", "holdState", DataTypes.STRING(16)],
+    ["ScheduleTimeOffer", "holdCalendarId", DataTypes.STRING(255)],
+    ["ScheduleTimeOffer", "holdError", DataTypes.STRING(255)],
+    ["ScheduleTimeOfferSlot", "calendarEventId", DataTypes.STRING(255)],
   ]) {
     if (!exists(table)) continue;
     const columns = await qi.describeTable(table);

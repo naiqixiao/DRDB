@@ -437,15 +437,12 @@ export default {
     const branding = await brandingService.loadPublicBranding(this.store.lab);
     brandingService.applyBrandingToDocument(branding);
 
-    try {
-      await login.check_login();
-    } catch (error) {
-      if (error.response && error.response.status === 401) {
-        this.store.clearAll();
-
-        if (this.$route.name !== "Login") {
-          this.$router.push({ name: "Login" });
-        }
+    // The shared API interceptor handles expired sessions and the return path.
+    if (this.store.token) {
+      try {
+        await login.check_login();
+      } catch (error) {
+        if (error.response?.status !== 401) console.warn("Could not verify the current session.");
       }
     }
     refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute);

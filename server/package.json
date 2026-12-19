@@ -5,7 +5,11 @@
   "main": "index.js",
   "scripts": {
     "test": "cross-env NODE_ENV=test jest",
-    "start": "node server.js"
+    "start": "node server.js",
+    "demo:reset": "node demo/reset.js",
+    "demo": "node demo/start.js",
+    "demo:google:reset": "node demo/resetReal.js",
+    "demo:google": "cross-env DEMO_GOOGLE=real node demo/start.js"
   },
   "author": "",
   "license": "ISC",

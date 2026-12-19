@@ -6,11 +6,18 @@ const { NONE_LABEL } = require("./scheduleTimeOfferRules");
 
 const FORMS_URL = "https://forms.googleapis.com/v1/forms";
 const FORM_SCOPES = [
+  "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/forms.body",
   "https://www.googleapis.com/auth/forms.responses.readonly",
 ];
 const CHOICE_TITLE = "Which time works for your family?";
-const PREFERRED_TITLE = "What days and times would work better for your family?";
+const DATE_TITLE = "Which date would work better?";
+const FROM_TITLE = "Earliest start time";
+const TO_TITLE = "Latest end time";
+const PREFERRED_TITLE = "Anything else we should know?";
+const DESCRIPTION = "Choose one time and press Submit. If none of these times work, choose " +
+  "\"None of these times work\" and tell us a date and the range of times that would suit you. " +
+  "The lab will contact you to confirm your appointment.";
 
 /** True, false, or null when the saved token does not list its scopes. */
 function hasFormsScopes(labId) {
@@ -57,28 +64,34 @@ function setPublished(auth, formId, { published, accepting }) {
 }
 
 /**
- * Creates and publishes the offer form. On failure the error carries `formId`
- * when Google created a form, so the caller can close it.
+ * Creates and publishes the offer form: one page, so families submit without
+ * a Next button. The choice is required; the date, time range and note are
+ * read only when the family picks "None of these times work".
+ * On failure the error carries `formId` when Google created a form, so the
+ * caller can close it. `titles` is { title, documentTitle }.
  */
-async function createOfferForm(auth, labels, saveFormId) {
+async function createOfferForm(auth, labels, saveFormId, titles = {}) {
+  const title = (titles.title || "Choose a study appointment time").slice(0, 300);
+  const documentTitle = (titles.documentTitle || title).slice(0, 300);
   const { data: { formId } } = await auth.request({
     url: `${FORMS_URL}?unpublished=true`,
     method: "POST",
-    data: { info: { title: "Choose a study appointment time" } },
+    data: { info: { title, documentTitle } },
   });
   const url = `${FORMS_URL}/${encodeURIComponent(formId)}`;
   try {
     await saveFormId(formId);
+    const question = (index, itemTitle, body, extra = {}) => ({ createItem: { location: { index }, item: {
+      title: itemTitle, ...extra, questionItem: { question: { required: false, ...body } },
+    } } });
     const { data: created } = await auth.request({
       url: `${url}:batchUpdate`,
       method: "POST",
       data: {
         includeFormInResponse: false,
         requests: [
-          { updateFormInfo: {
-            info: { description: "Please choose one time and press Submit. The lab will contact you to confirm your appointment." },
-            updateMask: "description",
-          } },
+          // Forms ignores info.title on create for some accounts; set it again.
+          { updateFormInfo: { info: { title, description: DESCRIPTION }, updateMask: "title,description" } },
           { updateSettings: { settings: { emailCollectionType: "DO_NOT_COLLECT" }, updateMask: "emailCollectionType" } },
           { createItem: { location: { index: 0 }, item: {
             title: CHOICE_TITLE,
@@ -87,40 +100,18 @@ async function createOfferForm(auth, labels, saveFormId) {
             } } },
           } } },
           { createItem: { location: { index: 1 }, item: {
-            title: "Suggest a different time",
-            description: "Tell us which days and times suit you, and we will get back to you.",
-            pageBreakItem: {},
+            title: "If none of these times work",
+            description: "Tell us a date and the times that would suit your family. Leave this part blank if you chose a time above.",
+            textItem: {},
           } } },
-          { createItem: { location: { index: 2 }, item: {
-            title: PREFERRED_TITLE,
-            questionItem: { question: { required: true, textQuestion: { paragraph: true } } },
-          } } },
+          question(2, DATE_TITLE, { dateQuestion: { includeYear: true, includeTime: false } }),
+          question(3, FROM_TITLE, { timeQuestion: { duration: false } }),
+          question(4, TO_TITLE, { timeQuestion: { duration: false } }),
+          question(5, PREFERRED_TITLE, { textQuestion: { paragraph: true } }),
         ],
       },
     });
-    const [choice, pageBreak, preferred] = created.replies.slice(2).map((reply) => reply.createItem);
-    const choiceQuestionId = choice.questionId[0];
-    // Google Forms cannot show a field conditionally within one section, so
-    // "None" jumps to the second section and every proposed time submits.
-    await auth.request({
-      url: `${url}:batchUpdate`,
-      method: "POST",
-      data: { requests: [{ updateItem: {
-        location: { index: 0 },
-        item: {
-          itemId: choice.itemId,
-          title: CHOICE_TITLE,
-          questionItem: { question: { questionId: choiceQuestionId, required: true, choiceQuestion: {
-            type: "RADIO",
-            options: [
-              ...labels.map((value) => ({ value, goToAction: "SUBMIT_FORM" })),
-              { value: NONE_LABEL, goToSectionId: pageBreak.itemId },
-            ],
-          } } },
-        },
-        updateMask: "questionItem.question.choiceQuestion.options",
-      } }] },
-    });
+    const [choice, , date, from, to, preferred] = created.replies.slice(2).map((reply) => reply.createItem);
     await setPublished(auth, formId, { published: true, accepting: true });
     const { data: { responderUri } } = await auth.request({ url });
     const responderUrl = new URL(responderUri);
@@ -142,7 +133,10 @@ async function createOfferForm(auth, labels, saveFormId) {
       formId,
       responderUrl: responderUrl.href,
       editUrl: `https://docs.google.com/forms/d/${encodeURIComponent(formId)}/edit`,
-      choiceQuestionId,
+      choiceQuestionId: choice.questionId[0],
+      dateQuestionId: date.questionId[0],
+      fromQuestionId: from.questionId[0],
+      toQuestionId: to.questionId[0],
       preferredQuestionId: preferred.questionId[0],
       prefillEntry,
       links: buildLinks(responderUrl.href, prefillEntry, labels),
@@ -161,6 +155,23 @@ async function closeForm(auth, formId) {
     if (Number(error.response?.status ?? error.code) === 404) return;
     throw error;
   }
+}
+
+// Use only the individual file ID returned when DRDB created the offer.
+async function trashForm(auth, formId) {
+  if (!/^[A-Za-z0-9_-]+$/.test(formId)) throw new Error("Invalid offer form ID");
+  const url = `https://www.googleapis.com/drive/v3/files/${formId}`;
+  const { data: file } = await auth.request({
+    url, method: "GET", params: { fields: "id,mimeType,trashed" },
+  });
+  if (file.id !== formId || file.mimeType !== "application/vnd.google-apps.form") {
+    throw new Error("Drive file is not the expected Google Form");
+  }
+  if (file.trashed) return;
+  const { data } = await auth.request({
+    url, method: "PATCH", params: { fields: "id,trashed" }, data: { trashed: true },
+  });
+  if (data.id !== formId || !data.trashed) throw new Error("Drive did not confirm form removal");
 }
 
 async function listResponses(auth, formId) {
@@ -183,12 +194,18 @@ function isGoogleAuthError(error) {
 }
 
 module.exports = {
+  CHOICE_TITLE,
+  DATE_TITLE,
+  FROM_TITLE,
+  TO_TITLE,
+  PREFERRED_TITLE,
   FORM_SCOPES,
   hasFormsScopes,
   readPrefillEntry,
   buildLinks,
   createOfferForm,
   closeForm,
+  trashForm,
   listResponses,
   isGoogleAuthError,
 };

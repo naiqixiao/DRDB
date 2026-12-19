@@ -14,6 +14,12 @@ CREATE TABLE IF NOT EXISTS `ScheduleTimeOffer` (
   `editUrl` VARCHAR(512) NULL,
   `choiceQuestionId` VARCHAR(64) NULL,
   `preferredQuestionId` VARCHAR(64) NULL,
+  `dateQuestionId` VARCHAR(64) NULL,
+  `fromQuestionId` VARCHAR(64) NULL,
+  `toQuestionId` VARCHAR(64) NULL,
+  `holdState` VARCHAR(16) NULL DEFAULT 'none',
+  `holdCalendarId` VARCHAR(255) NULL,
+  `holdError` VARCHAR(255) NULL,
   `prefillEntry` VARCHAR(64) NULL,
   `links` JSON NULL,
   `formState` VARCHAR(16) NOT NULL DEFAULT 'open',
@@ -55,6 +61,7 @@ CREATE TABLE IF NOT EXISTS `ScheduleTimeOfferSlot` (
   `endAt` DATETIME NOT NULL,
   `timeZone` VARCHAR(64) NOT NULL,
   `label` VARCHAR(255) NOT NULL,
+  `calendarEventId` VARCHAR(255) NULL,
   `createdAt` DATETIME NOT NULL,
   `updatedAt` DATETIME NOT NULL,
   PRIMARY KEY (`id`),
@@ -91,3 +98,12 @@ ALTER TABLE `ScheduleTimeOffer`
   ADD UNIQUE INDEX IF NOT EXISTS `offer_lab_request` (`labId`, `requestId`),
   ADD UNIQUE INDEX IF NOT EXISTS `offer_form_response` (`formId`, `responseId`),
   DROP INDEX IF EXISTS `responseId`;
+-- Date and time-range questions, and tentative room-calendar holds.
+ALTER TABLE `ScheduleTimeOffer`
+  ADD COLUMN IF NOT EXISTS `dateQuestionId` VARCHAR(64) NULL,
+  ADD COLUMN IF NOT EXISTS `fromQuestionId` VARCHAR(64) NULL,
+  ADD COLUMN IF NOT EXISTS `toQuestionId` VARCHAR(64) NULL,
+  ADD COLUMN IF NOT EXISTS `holdState` VARCHAR(16) NULL DEFAULT 'none',
+  ADD COLUMN IF NOT EXISTS `holdCalendarId` VARCHAR(255) NULL,
+  ADD COLUMN IF NOT EXISTS `holdError` VARCHAR(255) NULL;
+ALTER TABLE `ScheduleTimeOfferSlot` ADD COLUMN IF NOT EXISTS `calendarEventId` VARCHAR(255) NULL;

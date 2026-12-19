@@ -14,6 +14,13 @@ export default {
     return api().post(`schedule-offers/schedule/${scheduleId}`,
       payload, { timeout: 90000 });
   },
+  // Tentative room-calendar holds still standing for a schedule's offers.
+  holds(scheduleId) {
+    return api().get(`schedule-offers/schedule/${scheduleId}/holds`);
+  },
+  decideHolds(scheduleId, remove) {
+    return api().post(`schedule-offers/schedule/${scheduleId}/holds`, { remove });
+  },
   withdraw(offerId) {
     return api().post(`schedule-offers/${offerId}/withdraw`);
   },

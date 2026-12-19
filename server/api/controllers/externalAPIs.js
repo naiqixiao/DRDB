@@ -79,8 +79,7 @@ exports.googleCredentialsURL = asyncHandler(async (req, res) => {
       "https://www.googleapis.com/auth/calendar.events",
       "https://www.googleapis.com/auth/gmail.modify",
       "https://www.googleapis.com/auth/gmail.labels",
-      "https://www.googleapis.com/auth/forms.body",
-      "https://www.googleapis.com/auth/forms.responses.readonly"
+      ...require("../services/googleFormsOffer").FORM_SCOPES
     ];
 
     const credentialsPath = "api/google/general/credentials.json";

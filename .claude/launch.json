@@ -4,14 +4,76 @@
     {
       "name": "client",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "client", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "client",
+        "run",
+        "dev"
+      ],
       "port": 5173
     },
     {
       "name": "server",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "server", "start"],
+      "runtimeArgs": [
+        "--prefix",
+        "server",
+        "start"
+      ],
       "port": 3000
+    },
+    {
+      "name": "demo-server",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "server",
+        "run",
+        "demo"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "demo-google-server",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "server",
+        "run",
+        "demo:google"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "demo-server-alt",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "PORT=3100",
+        "DEMO_URL=http://localhost:5174",
+        "npm",
+        "--prefix",
+        "server",
+        "run",
+        "demo"
+      ],
+      "port": 3100
+    },
+    {
+      "name": "client-alt",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DRDB_API_TARGET=http://localhost:3100",
+        "npm",
+        "--prefix",
+        "client",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5174",
+        "--strictPort"
+      ],
+      "port": 5174
     }
   ]
 }

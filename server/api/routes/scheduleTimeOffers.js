@@ -54,6 +54,16 @@ router.get("/schedule/:scheduleId", handle((req) => offers.getOffer({
   scheduleId: req.params.scheduleId, labId: req.offerLab, requesterId: req.offerUser.id,
 })));
 
+// Tentative room-calendar holds still standing for this schedule's offers.
+router.get("/schedule/:scheduleId/holds", handle((req) => offers.scheduleHolds({
+  scheduleId: req.params.scheduleId, labId: req.offerLab,
+})));
+
+// Staff decide after booking: { remove: true } deletes the holds, false keeps them.
+router.post("/schedule/:scheduleId/holds", handle((req) => offers.decideHolds({
+  scheduleId: req.params.scheduleId, labId: req.offerLab, remove: req.body.remove === true, auth: googleAuth(req),
+})));
+
 router.post("/schedule/:scheduleId/availability", handle((req) => offers.checkAvailability({
   scheduleId: req.params.scheduleId, labId: req.offerLab,
   slots: req.body.slots, durationMinutes: req.body.durationMinutes, auth: googleAuth(req),

@@ -220,6 +220,17 @@ export default {
     }
   },
   methods: {
+    // Return to the page that sent the user here (for example an email link),
+    // but only to an in-app path.
+    afterLoginRoute() {
+      const target = this.$route.query.redirect;
+      if (typeof target === "string" && /^\/[^/\\]/.test(target) && !/^\/(setup)?(\?|$)/.test(target)) {
+        const route = this.$router.resolve(target);
+        if (route.matched.length && !["Login", "Setup Wizard"].includes(route.name)) return route.fullPath;
+      }
+      return { name: "Family information" };
+    },
+
     async login() {
       const { valid } = await this.$refs.formLogin.validate();
       if (valid) {
@@ -282,7 +293,7 @@ export default {
               this.store.setAdminEmailStatus(false);
               console.log("Could not load google profile", e);
             }
-            this.$router.push({ name: "Family information" });
+            this.$router.push(this.afterLoginRoute());
           }
         } catch (error) {
           this.error = error.response ? error.response.data.error : error.message;
@@ -353,7 +364,7 @@ export default {
         this.changeTemporaryPassword = false;
         await this.$refs.confirmD.open('Welcome!', 'Your password is set! Welcome!', { color: 'success', noconfirm: true });
         this.close();
-        this.$router.push({ name: "Family information" });
+        this.$router.push(this.afterLoginRoute());
       } catch (error) {
         this.error = error.response ? error.response.data.error : error.message;
       } finally {

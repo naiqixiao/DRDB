@@ -162,6 +162,7 @@ async function closeAsRejected(ids, guards, statusList, labFilter = {}) {
 
   const closedAt = new Date();
   let closed = 0;
+  let pendingHolds = [];
   await model.sequelize.transaction(async (transaction) => {
     const eligible = await selectStillEligible(
       ids,
@@ -187,7 +188,13 @@ async function closeAsRejected(ids, guards, statusList, labFilter = {}) {
       );
       closed += count;
     }
+    if (closed) {
+      pendingHolds = await require("../services/scheduleTimeOfferService").queueRejectedHolds(eligible, transaction);
+    }
   });
+  if (pendingHolds.length) {
+    await require("../services/scheduleTimeOfferService").removeQueuedHolds(pendingHolds);
+  }
   return closed;
 }
 

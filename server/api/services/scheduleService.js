@@ -169,7 +169,18 @@ async function searchSchedulesWithPagination(queryString, options = {}) {
 
 exports.searchSchedulesWithPagination = searchSchedulesWithPagination;
 
-async function searchFollowUpsWithPagination(where, options) {
+async function searchFollowUpsWithPagination(where, options, priorityIds = []) {
+  const replies = priorityIds.filter(id => Number.isSafeInteger(id) && id > 0);
+  const priorityOrder = [];
+  if (replies.length) {
+    // An incoming reply needs review even before the planned next contact.
+    // Keep the lab, training, deferral and do-not-contact filters intact.
+    const { "$Family.NextContactDate$": nextContact, ...filters } = where;
+    where = { ...filters, [Op.or]: [
+      { id: { [Op.in]: replies } }, { "$Family.NextContactDate$": nextContact },
+    ] };
+    priorityOrder.push([Sequelize.literal("`Schedule`.`id` IN (" + replies.join(",") + ")"), "DESC"]);
+  }
   const { limit, offset } = normalizePagination(options);
   const page = await model.schedule.findAll({
     attributes: ["id", "DeferredUntil"],
@@ -177,6 +188,7 @@ async function searchFollowUpsWithPagination(where, options) {
     include: buildScheduleCountInclude(),
     group: ["Schedule.id", "Schedule.DeferredUntil"],
     order: [
+      ...priorityOrder,
       [Sequelize.literal("`Schedule`.`DeferredUntil` IS NULL"), "ASC"],
       ["DeferredUntil", "ASC"],
       ["id", "ASC"],

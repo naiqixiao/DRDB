@@ -52,6 +52,7 @@
             <div v-if="offer.response.preferredText" class="mt-1" style="white-space: pre-wrap">
               They suggested: {{ offer.response.preferredText }}
             </div>
+            <div v-else-if="!offer.response.slot">No alternative time was provided.</div>
             <div class="text-caption mt-1">Responded {{ formatTime(offer.response.respondedAt) }}.
               A response does not book anything until you confirm it.</div>
             <div v-if="offer.notification?.emailState === 'unassigned'" class="text-caption">
@@ -77,19 +78,22 @@
             </ul>
           </v-alert>
 
-          <v-alert v-if="offer.current && !offer.prefilled" type="warning" variant="tonal" density="compact" class="mb-4">
+          <v-alert v-if="offer.status === 'active' && !offer.prefilled" type="warning" variant="tonal" density="compact" class="mb-4">
             DRDB could not prepare links with each time selected, so the email uses one form link. Families choose the
             time in the form.
           </v-alert>
 
+          <p v-if="offer.formState === 'trashed'" class="text-body-2 mb-2">
+            The Google Form was moved to Drive Trash. The offer history is still available here.
+          </p>
           <v-table density="compact" class="mb-2">
             <thead>
-              <tr><th>Offered time</th><th class="text-right">Form link</th></tr>
+              <tr><th>Offered time</th><th v-if="offer.links.length" class="text-right">Form link</th></tr>
             </thead>
             <tbody>
-              <tr v-for="(link, index) in offer.links" :key="index">
+              <tr v-for="(link, index) in (offer.links.length ? offer.links : offer.slots)" :key="index">
                 <td>{{ link.label }}</td>
-                <td class="text-right">
+                <td v-if="link.url" class="text-right">
                   <a :href="link.url" target="_blank" rel="noopener noreferrer">Open</a>
                 </td>
               </tr>
@@ -97,13 +101,30 @@
           </v-table>
           <a v-if="offer.editUrl" :href="offer.editUrl" target="_blank" rel="noopener noreferrer" class="text-body-2">
             Review the form in Google Forms</a>
+          <p v-if="offer.editUrl && offer.formRemovalAt" class="text-caption">
+            Scheduled for removal from Google Drive on {{ formatTime(offer.formRemovalAt) }}.
+          </p>
+          <div v-if="offer.holds && (offer.holds.count || offer.holds.error)" class="d-flex align-center flex-wrap mt-3" style="gap: 8px">
+            <v-icon size="18" color="grey-darken-1">mdi-calendar-clock</v-icon>
+            <span class="text-body-2">
+              <template v-if="offer.holds.count">
+                {{ offer.holds.count }} tentative {{ offer.holds.count === 1 ? 'hold' : 'holds' }} on the room calendar.
+                <template v-if="offer.holds.state === 'release'">Removal pending.</template>
+                <template v-else-if="offer.holds.expiresAt">Hold deadline: {{ formatTime(offer.holds.expiresAt) }}.</template>
+                <template v-if="offer.status === 'active'">A reply or schedule rejection releases holds early.</template>
+              </template>
+              <span v-if="offer.holds.error" class="text-warning">{{ offer.holds.error }}</span>
+            </span>
+            <v-btn v-if="offer.holds.count && !offer.current" size="small" variant="text" color="primary"
+              :loading="busy" @click="removeHolds">Remove holds</v-btn>
+          </div>
           <p v-if="!offer.current" class="text-body-2 mt-3">This offer is closed. Create a new offer to send other times.</p>
         </template>
 
         <!-- Time picker -->
         <template v-else>
           <v-alert v-if="!state.formsReady" type="warning" variant="tonal" density="compact" class="mb-4">
-            The lab's Google connection does not include Google Forms yet.
+            Offering times requires Google Forms access and Drive permission to remove old offer forms.
             <router-link to="/settings" @click="close">Reconnect Google in Settings</router-link> before offering
             times.
           </v-alert>
@@ -167,6 +188,9 @@
       </v-card-text>
 
       <v-divider />
+      <div v-if="actionLogs.length" class="px-4 pt-2" role="status">
+        <ScheduleActionLog :entries="actionLogs" />
+      </div>
       <v-card-actions v-if="!loading" class="flex-wrap px-4">
         <template v-if="mode === 'composer'">
           <v-btn variant="text" :disabled="busy" @click="mode = 'offer'">Back</v-btn>
@@ -223,7 +247,6 @@
       </v-card>
     </v-dialog>
 
-    <v-snackbar v-model="snackbar" :timeout="3000" color="success">{{ snackbarText }}</v-snackbar>
   </v-dialog>
 </template>
 
@@ -231,13 +254,14 @@
 import moment from 'moment-timezone';
 import offers from '@/services/scheduleOffers';
 import { conflictRange } from '@/utils/conflictRange';
+import ScheduleActionLog from './ScheduleActionLog.vue';
 import emailComponent from '@/components/emailComponent.vue';
 
 let rowKey = 0;
 const newRow = () => ({ key: ++rowKey, date: '', hour: 9, minute: '00', menu: false, state: null, conflicts: [], checking: false });
 
 export default {
-  components: { emailComponent },
+  components: { ScheduleActionLog, emailComponent },
   props: {
     schedule: { type: Object, required: true },
   },
@@ -271,8 +295,7 @@ export default {
     checkTimer: null,
     checkSeq: 0,
     confirmRoom: false,
-    snackbar: false,
-    snackbarText: '',
+    actionLogs: [],
     copied: false,
     sent: false,
     checkingBooking: false,
@@ -320,6 +343,9 @@ export default {
     clearTimeout(this.checkTimer);
   },
   methods: {
+    addLog(action, success, message = '') {
+      this.actionLogs.unshift({ action, success, message, time: new Date().toLocaleTimeString() });
+    },
     async load() {
       this.loading = true;
       this.error = '';
@@ -376,7 +402,8 @@ export default {
     },
     scheduleCheck() {
       clearTimeout(this.checkTimer);
-      this.rows.forEach((row) => { row.state = null; row.conflicts = []; });
+      this.checkSeq++;
+      this.rows.forEach((row) => { row.state = null; row.conflicts = []; row.checking = false; });
       this.checkTimer = setTimeout(() => this.checkAvailability(), 500);
     },
     async checkAvailability() {
@@ -464,8 +491,12 @@ export default {
         this.state = data;
         this.replacing = false;
         this.sent = false;
-        this.snackbarText = 'Offer saved. Review the email before sending.';
-        this.snackbar = true;
+        this.actionLogs = [];
+        this.addLog('Create Google Form', true);
+        if (data.offer?.holds?.error) this.error = data.offer.holds.error;
+        const holds = data.offer?.holds;
+        if (holds?.state === 'placing') this.addLog('Calendar placement interrupted', false);
+        else if (holds?.count || holds?.error) this.addLog('Create tentative calendar events', !holds.error, holds.error);
         this.mode = data.offer?.status === 'active' ? 'composer' : 'offer';
         this.$emit('changed', this.state.scheduleStatus);
       } catch (error) {
@@ -478,6 +509,7 @@ export default {
           await this.load();
           this.error = data.message;
         } else {
+          this.addLog('Create Google Form', false, data.message);
           this.showError(error, error.code === 'ECONNABORTED'
             ? 'Google took too long. Reopen this schedule to check whether the offer was saved.'
             : 'Could not create the offer.');
@@ -490,9 +522,11 @@ export default {
       const links = this.offer.links;
       const times = links.slice(0, -1).map((link) => (this.offer.prefilled ? `${link.label}\n${link.url}` : link.label)).join('\n\n');
       const none = links[links.length - 1];
-      return 'Here are some times that could work for your visit:\n\n' + times +
+      return (this.offer.prefilled
+        ? 'Click the time that works best for you. The form opens with that time selected; please press Submit to send it to us.'
+        : 'Here are some times that could work for your visit:') + '\n\n' + times +
         (this.offer.prefilled
-          ? '\n\nOpen the link for the time that works best, then press Submit. If none of these times work, open this link and tell us which days and times suit you:\n' + none.url
+          ? '\n\nIf none of these times work, open this link and tell us which days and times suit you:\n' + none.url
           : '\n\nPlease choose a time in this form and press Submit. If none of these times work, choose "None of these times work" and tell us what suits you:\n' + none.url) +
         `\n\nPlease respond by ${this.formatTime(this.offer.expiresAt)}. We will confirm your appointment separately.`;
     },
@@ -523,11 +557,12 @@ export default {
       if (this.busy) return;
       this.busy = true;
       try {
-        if (await this.verifyDraft() && await this.$refs.emailRef?.sendEmail()) {
-          this.sent = true;
-          this.snackbarText = 'Email sent.';
-          this.snackbar = true;
-        }
+        if (!await this.verifyDraft()) return;
+        this.sent = Boolean(await this.$refs.emailRef?.sendEmail());
+        this.addLog('Send Email', this.sent);
+      } catch (error) {
+        this.addLog('Send Email', false);
+        this.showError(error, 'Could not send the email.');
       } finally {
         this.busy = false;
       }
@@ -538,10 +573,27 @@ export default {
       this.error = '';
       try {
         await offers.withdraw(this.offer.id);
+        this.addLog('Withdraw offer', true);
         await this.load();
         this.$emit('changed', this.state.scheduleStatus);
       } catch (error) {
+        this.addLog('Withdraw offer', false);
         this.showError(error, 'Could not withdraw the offer.');
+      } finally {
+        this.busy = false;
+      }
+    },
+    async removeHolds() {
+      if (this.busy) return;
+      this.busy = true;
+      this.error = '';
+      try {
+        await offers.decideHolds(this.state.offer.scheduleId, true);
+        await this.load();
+        this.addLog('Remove tentative calendar events', this.offer?.holds?.state !== 'release');
+      } catch (error) {
+        this.addLog('Remove tentative calendar events', false);
+        this.showError(error, 'Could not remove the calendar holds.');
       } finally {
         this.busy = false;
       }

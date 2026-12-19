@@ -384,7 +384,12 @@ exports.week = asyncHandler(async (req, res) => {
 
 exports.searchFollowUps = asyncHandler(async (req, res) => {
   const pagination = parsePagination(req.query);
-  const today = momentTz.tz(await getEffectiveTimezone(req.query.lab)).format("YYYY-MM-DD");
+  const requester = await getRequester(req.userData?.id);
+  if (!requester || (req.query.lab && Number(req.query.lab) !== Number(requester.FK_Lab))) {
+    return res.status(403).send({ message: "Follow-ups are available only to active members of this lab." });
+  }
+  const labId = requester.FK_Lab;
+  const today = momentTz.tz(await getEffectiveTimezone(labId)).format("YYYY-MM-DD");
   const queryString = {
     "$Family.NextContactDate$": { [Op.or]: [{ [Op.lte]: today }, { [Op.eq]: null }] },
     "$Family.NoMoreContact$": 0,
@@ -400,8 +405,14 @@ exports.searchFollowUps = asyncHandler(async (req, res) => {
   // Filter by lab via the appointment's study, not AssignedLab.
   // Families that "No Showed" have AssignedLab cleared by updateSchedule,
   // so using AssignedLab here would exclude all the families that need follow-up.
-  if (req.query.lab) queryString["$Appointments.Study.FK_Lab$"] = req.query.lab;
-  const result = await scheduleService.searchFollowUpsWithPagination(queryString, pagination);
+  queryString["$Appointments.Study.FK_Lab$"] = labId;
+  // Opening a reply clears its badge, but must not reorder subsequent pages.
+  const replies = await model.scheduleTimeOffer.findAll({
+    attributes: ["ActiveScheduleId"], raw: true,
+    where: { labId, notifyRecipientId: requester.id, status: "responded", ActiveScheduleId: { [Op.ne]: null } },
+  });
+  const priorityIds = replies.map(row => row.ActiveScheduleId);
+  const result = await scheduleService.searchFollowUpsWithPagination(queryString, pagination, priorityIds);
   res.status(200).send(result);
 });
 
