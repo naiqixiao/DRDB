@@ -398,7 +398,7 @@
 
         <v-card v-if="store.role === 'Admin'" class="ds-card mb-6" variant="flat">
           <v-toolbar color="transparent" density="compact" class="px-2">
-            <v-icon class="mr-2" color="error">mdi-database-transfer-outline</v-icon>
+            <v-icon class="mr-2" color="error">mdi-database-sync-outline</v-icon>
             <span class="text-subtitle-1 font-weight-bold" style="font-family: var(--ds-font-family-heading); color: rgb(var(--v-theme-primary));">System Migration</span>
           </v-toolbar>
           <v-divider></v-divider>

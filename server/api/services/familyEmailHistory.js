@@ -55,19 +55,22 @@ async function listFamilyEmails({ labId, familyId, pageToken }) {
     throw new HistoryError(409, "This lab's Gmail account isn't connected.");
   }
   const gmail = google.gmail({ version: "v1", auth });
-  const q = addresses.map(a => `{from:${a} to:${a} cc:${a}}`).join(" OR ");
+  const matches = addresses.map(a => `from:${a} to:${a} cc:${a}`).join(" ");
+  const q = `-in:drafts {${matches}}`;
 
   const [{ data: profile }, { data: list }] = await Promise.all([
     gmail.users.getProfile({ userId: "me" }),
     gmail.users.messages.list({ userId: "me", q, maxResults: PAGE_SIZE, pageToken: pageToken || undefined }),
   ]);
   const account = profile.emailAddress.toLowerCase();
-  const messages = await Promise.all((list.messages || []).map(async ({ id }) => {
+  const results = await Promise.all((list.messages || []).map(async ({ id }) => {
     const { data } = await gmail.users.messages.get({
       userId: "me", id, format: "metadata", metadataHeaders: HEADERS,
     });
+    if (data.labelIds?.includes("DRAFT")) return null;
     return summarize(data, account);
   }));
+  const messages = results.filter(Boolean);
   messages.sort((a, b) => b.date.localeCompare(a.date));
   return { account, addresses, messages, nextPageToken: list.nextPageToken || null };
 }

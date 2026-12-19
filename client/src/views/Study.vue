@@ -1077,7 +1077,7 @@
           <v-btn icon color="muted" @click="close" variant="text"
             ><v-icon>mdi-close</v-icon></v-btn
           >
-          <v-icon color="primary" class="mr-3 ml-2">mdi-flask-edit-outline</v-icon>
+          <v-icon color="primary" class="mr-3 ml-2">mdi-flask-outline</v-icon>
           <v-toolbar-title
             class="font-weight-bold"
             style="

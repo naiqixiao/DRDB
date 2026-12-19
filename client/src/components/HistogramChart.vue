@@ -6,7 +6,7 @@
       Loading global statistics...
     </div>
     <div v-else class="d-flex align-center justify-center h-100 text-muted font-weight-medium">
-      <v-icon class="mr-2">mdi-chart-bar-off</v-icon>
+      <v-icon class="mr-2">mdi-chart-bar</v-icon>
       No global recruitment data available
     </div>
   </div>

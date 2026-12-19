@@ -496,9 +496,9 @@ export default {
       this.index = -1;
     },
 
-    async loadScheduleResults(mode, offset = 0) {
+    async loadScheduleResults(mode, offset = 0, query = this.lastScheduleQuery) {
       const requestParams = {
-        ...(this.lastScheduleQuery || {}),
+        ...query,
         trainingMode: this.store.trainingMode,
         limit: this.scheduleSearchLimit,
         offset,
@@ -532,6 +532,7 @@ export default {
       this.scheduleSearchOffset = pagination.offset || 0;
       this.scheduleSearchTotal = pagination.total || 0;
       this.scheduleSearchActive = true;
+      this.lastScheduleQuery = query;
       this.scheduleResultsMode = mode;
 
       if (!this.Schedules || this.Schedules.length === 0) {
@@ -543,8 +544,11 @@ export default {
       this.store.setLoadingStatus(true);
 
       try {
-        this.lastScheduleQuery = { ...this.queryString };
-        await this.loadScheduleResults("search", 0);
+        await this.loadScheduleResults("search", 0, {
+          ...this.queryString,
+          Status: [...(this.queryString.Status || [])],
+          StudyName: [...(this.queryString.StudyName || [])],
+        });
         // Keep the panel open on no results so the filters can be adjusted.
         if (this.Schedules.length) this.advancedSearchOpen = false;
       } catch (error) {
@@ -560,8 +564,7 @@ export default {
       this.store.setLoadingStatus(true);
 
       try {
-        this.lastScheduleQuery = {};
-        await this.loadScheduleResults("followups", 0);
+        await this.loadScheduleResults("followups", 0, {});
       } catch (error) {
         if (error.response?.status !== 401) console.error(error);
       }
@@ -573,8 +576,7 @@ export default {
       this.store.setLoadingStatus(true);
       
       try {
-        this.lastScheduleQuery = {};
-        await this.loadScheduleResults(serchRange, 0);
+        await this.loadScheduleResults(serchRange, 0, {});
       } catch (error) {
         if (error.response?.status !== 401) console.error(error);
       }

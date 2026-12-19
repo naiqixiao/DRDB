@@ -72,7 +72,7 @@
 
     <!-- No experimenters assigned -->
     <div v-if="Experimenters.length === 0" class="text-center py-6">
-      <v-icon size="40" color="grey-lighten-1">mdi-account-multiple-off</v-icon>
+      <v-icon size="40" color="grey-lighten-1">mdi-account-group-outline</v-icon>
       <p class="text-body-2 text-muted mt-2">No experimenters assigned yet.</p>
     </div>
 

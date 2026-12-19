@@ -244,12 +244,12 @@ import feedback from "@/services/feedback";
 import login from "@/services/login";
 import { useMainStore } from "@/stores/mainStore";
 import brandingService from "@/services/branding";
-import ParkingBoard from "@/components/ParkingBoard.vue";
+import { defineAsyncComponent } from "vue";
 import { offerBadges, refreshOfferBadges } from "@/utils/offerBadges";
 
 export default {
   name: "App",
-  components: { ParkingBoard },
+  components: { ParkingBoard: defineAsyncComponent(() => import("@/components/ParkingBoard.vue")) },
   setup() {
     const store = useMainStore();
     return { store, offerBadges };

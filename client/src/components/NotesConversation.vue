@@ -206,6 +206,7 @@ export default {
       try {
         const { data } = await familyEmails.list(familyId, reset ? null : this.emails.nextPageToken);
         if (request !== this.emailRequest) return;
+        this.emails.loaded = true;
         this.emails.account = data.account || "";
         this.emails.addresses = data.addresses || [];
         this.emails.messages.push(...(data.messages || []));
@@ -216,7 +217,6 @@ export default {
       } finally {
         if (request === this.emailRequest) {
           this.emails.loading = false;
-          this.emails.loaded = true;
         }
       }
     },

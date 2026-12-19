@@ -89,7 +89,7 @@
         </div>
       </v-col>
 
-      <v-col cols="12" md="8" class="bg-grey-lighten-4 d-none d-md-flex flex-column pa-8" style="overflow-y: auto; height: 100vh;">
+      <v-col v-if="mdAndUp" cols="12" md="8" class="bg-grey-lighten-4 d-none d-md-flex flex-column pa-8" style="overflow-y: auto; height: 100vh;">
         <v-container style="max-width: 900px;">
           <h2 class="text-h5 font-weight-bold mb-6 text-primary" style="font-family: var(--ds-font-family-heading);">System Overview</h2>
           
@@ -171,18 +171,23 @@
 import login from "@/services/login";
 import testingRoom from "@/services/testingRoom";
 import externalAPIs from "@/services/externalAPIs";
-import HistogramChart from '@/components/HistogramChart.vue';
+import { defineAsyncComponent } from "vue";
 import ConfirmDlg from "@/components/ConfirmDialog.vue";
-import ParkingBoard from "@/components/ParkingBoard.vue";
+import { useDisplay } from "vuetify";
 import { useMainStore } from "@/stores/mainStore";
 import { marked } from "marked";
 import brandingService, { DEFAULT_BRANDING } from "@/services/branding";
 
 export default {
-  components: { HistogramChart, ConfirmDlg, ParkingBoard },
+  components: {
+    ConfirmDlg,
+    HistogramChart: defineAsyncComponent(() => import("@/components/HistogramChart.vue")),
+    ParkingBoard: defineAsyncComponent(() => import("@/components/ParkingBoard.vue")),
+  },
   setup() {
     const store = useMainStore();
-    return { store };
+    const { mdAndUp } = useDisplay();
+    return { store, mdAndUp };
   },
   data() {
     return {
