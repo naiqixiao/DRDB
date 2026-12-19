@@ -12,7 +12,7 @@ async function setHolidayMode(labId, enabled) {
   await model.systemSetting.upsert({ SettingKey: key(labId), SettingValue: String(enabled) });
 }
 
-// Keep the shared visits board available while any lab is working.
+// Show the shared banner when any current lab is on break.
 async function isLoginOnBreak(labId) {
   if (labId) return isHolidayMode(labId);
   const labs = await model.lab.findAll({ attributes: ['id'], raw: true });
@@ -21,7 +21,7 @@ async function isLoginOnBreak(labId) {
   const paused = await model.systemSetting.count({
     where: { SettingKey: keys, SettingValue: 'true' },
   });
-  return paused === keys.length;
+  return paused > 0;
 }
 
 module.exports = { isHolidayMode, setHolidayMode, isLoginOnBreak };
