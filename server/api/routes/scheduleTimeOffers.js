@@ -34,6 +34,13 @@ const handle = (work) => asyncHandler(async (req, res) => {
   }
 });
 
+router.post("/check-replies", handle(async (req) => {
+  const active = await require("../models/DRDB").scheduleTimeOffer.findOne({
+    attributes: ["id"], where: { labId: req.offerLab, status: "active" }, raw: true,
+  });
+  return { complete: !active || await offers.pollLab(req.offerLab) };
+}));
+
 router.get("/badges", handle((req) => offers.badges({ labId: req.offerLab, requesterId: req.offerUser.id })));
 
 router.get("/summaries", handle((req) => offers.summaries({

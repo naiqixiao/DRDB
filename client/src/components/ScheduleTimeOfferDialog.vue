@@ -49,10 +49,14 @@
             <div class="font-weight-bold">
               {{ offer.response.slot ? `The family chose ${offer.response.slot.label}` : 'None of the times worked' }}
             </div>
-            <div v-if="offer.response.preferredText" class="mt-1" style="white-space: pre-wrap">
+            <div v-if="offer.response.preferredText && offer.response.preferredText !== offer.response.familyNote" class="mt-1" style="white-space: pre-wrap">
               They suggested: {{ offer.response.preferredText }}
             </div>
-            <div v-else-if="!offer.response.slot">No alternative time was provided.</div>
+            <div v-else-if="!offer.response.slot && !offer.response.preferredText">No alternative time was provided.</div>
+            <div v-if="offer.response.familyNote" class="bg-surface rounded pa-3 my-2 border-s-lg border-primary">
+              <div class="text-subtitle-2 font-weight-bold">Note from the family</div>
+              <div class="text-body-2 mt-1" style="white-space: pre-wrap; overflow-wrap: anywhere">{{ offer.response.familyNote }}</div>
+            </div>
             <div class="text-caption mt-1">Responded {{ formatTime(offer.response.respondedAt) }}.
               A response does not book anything until you confirm it.</div>
             <div v-if="offer.notification?.emailState === 'unassigned'" class="text-caption">

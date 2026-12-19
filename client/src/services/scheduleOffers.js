@@ -30,6 +30,9 @@ export default {
   bookingCheck(offerId) {
     return api().post(`schedule-offers/${offerId}/booking-check`);
   },
+  checkReplies() {
+    return api().post("schedule-offers/check-replies", {}, { timeout: 90000 });
+  },
   badges() {
     return api().get("schedule-offers/badges");
   },

@@ -179,7 +179,9 @@ async function searchFollowUpsWithPagination(where, options, priorityIds = []) {
     where = { ...filters, [Op.or]: [
       { id: { [Op.in]: replies } }, { "$Family.NextContactDate$": nextContact },
     ] };
-    priorityOrder.push([Sequelize.literal("`Schedule`.`id` IN (" + replies.join(",") + ")"), "DESC"]);
+    // FIELD returns zero for non-replies. Reverse the newest-first list so
+    // descending order places the newest reply first and ordinary rows last.
+    priorityOrder.push([Sequelize.literal("FIELD(`Schedule`.`id`, " + [...replies].reverse().join(",") + ")"), "DESC"]);
   }
   const { limit, offset } = normalizePagination(options);
   const page = await model.schedule.findAll({

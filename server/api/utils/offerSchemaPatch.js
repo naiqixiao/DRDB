@@ -21,6 +21,7 @@ module.exports = async function patchOfferSchema(qi) {
     ["ScheduleTimeOffer", "requestId", DataTypes.STRING(64)],
     ["ScheduleTimeOfferBookingCheck", "firstKnownState", DataTypes.STRING(16)],
     ["ScheduleTimeOfferBookingCheck", "everTaken", DataTypes.BOOLEAN],
+    ["ScheduleTimeOffer", "familyNote", DataTypes.TEXT("medium")],
     ["ScheduleTimeOffer", "dateQuestionId", DataTypes.STRING(64)],
     ["ScheduleTimeOffer", "fromQuestionId", DataTypes.STRING(64)],
     ["ScheduleTimeOffer", "toQuestionId", DataTypes.STRING(64)],

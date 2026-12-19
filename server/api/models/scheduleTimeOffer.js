@@ -40,6 +40,7 @@ module.exports = (db) => {
     responseId: T.STRING(128),
     selectedSlotId: T.INTEGER,
     preferredText: T.TEXT,
+    familyNote: T.TEXT("medium"),
     respondedAt: T.DATE,
     // Whether recording the response reopened an auto-rejected schedule.
     reactivated: { type: T.BOOLEAN, allowNull: false, defaultValue: false },

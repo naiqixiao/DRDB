@@ -1,6 +1,6 @@
 <template>
   <div>
-    <v-data-table :headers="headers" :items="Schedules" :items-per-page="parseInt(nofItems)" class="schedule-table" density="compact" mobile-breakpoint="sm"
+    <v-data-table :headers="headers" :items="displaySchedules" :items-per-page="parseInt(nofItems)" class="schedule-table" density="compact" mobile-breakpoint="sm"
       no-data-text="No study appointment to display." item-value="id" show-expand @click:row="rowSelected"
       :items-per-page-options="[
         { value: parseInt(nofItems), title: nofItems },
@@ -92,9 +92,7 @@
             :color="offerSummaries[item.id].status === 'responded' ? 'success' : 'primary'"
             @click.stop="openOffer(item)">
             <span v-if="offerSummaries[item.id].unseen" class="offer-dot" aria-label="New response"></span>
-            {{ offerSummaries[item.id].status === 'responded'
-              ? (offerSummaries[item.id].selected ? 'Family chose a time' : offerSummaries[item.id].preferred ? 'Family suggested a time' : 'No times worked')
-              : 'Times offered' }}
+            {{ offerLabel(offerSummaries[item.id]) }}
           </v-chip>
         </div>
         <div v-if="isDeferred(item)">
@@ -218,6 +216,7 @@
 import scheduleDialog from '@/components/scheduleDialog.vue';
 import ScheduleTimeOfferDialog from '@/components/ScheduleTimeOfferDialog.vue';
 import scheduleOffers from '@/services/scheduleOffers';
+import { offerLabel, prioritizeReplies } from "@/utils/offerSummary";
 import { refreshOfferBadges } from '@/utils/offerBadges';
 import DateDisplay from '@/components/DateDisplay.vue';
 import DeferredFollowUpDialog from '@/components/DeferredFollowUpDialog.vue';
@@ -231,6 +230,7 @@ export default {
   components: { scheduleDialog, DateDisplay, DeferredFollowUpDialog, ScheduleTimeOfferDialog },
   props: {
     Schedules: Array,
+    followUps: Boolean,
     nofItems: { type: [String, Number], default: 10 }
   },
   emits: ["rowSelected", "updatedSchedule", "deferralSaved", "showFamily"],
@@ -255,9 +255,13 @@ export default {
     deferTarget: null,
     offerTarget: null,
     offerSummaries: {},
+    summaryRequest: 0,
   }),
   computed: {
     ...mapState(useMainStore, ['labSettings', 'timeZone', 'lab', 'labName', 'trainingMode']),
+    displaySchedules() {
+      return this.followUps ? prioritizeReplies(this.Schedules || [], this.offerSummaries) : this.Schedules;
+    },
     allowUpdateCompleted() {
       return this.labSettings?.allowUpdateCompleted === true;
     },
@@ -268,6 +272,7 @@ export default {
     Schedules: { handler() { this.refreshOfferSummaries(); }, immediate: true },
   },
   methods: {
+    offerLabel,
     deliveryFailure(item) {
       return String(deliveryFailures.lab) === String(this.lab) ? deliveryFailures.bySchedule[item.id] : null;
     },
@@ -320,7 +325,8 @@ export default {
       }
       this.refreshOfferSummaries();
     },
-    async refreshOfferSummaries() {
+    async refreshOfferSummaries(refreshBadges = true) {
+      const request = ++this.summaryRequest;
       const ids = (this.Schedules || []).map((item) => item.id).filter(Boolean);
       if (!ids.length) {
         this.offerSummaries = {};
@@ -328,11 +334,12 @@ export default {
       }
       try {
         const { data } = await scheduleOffers.summaries(ids);
+        if (request !== this.summaryRequest) return;
         this.offerSummaries = data || {};
       } catch {
         // The table still works without offer status.
       }
-      refreshOfferBadges();
+      if (refreshBadges) refreshOfferBadges();
     },
     bookOfferedTime({ schedule, start, offerId, slotId }) {
       this.offerTarget = null;

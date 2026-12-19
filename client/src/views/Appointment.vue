@@ -8,6 +8,12 @@
     </v-overlay>
 
     <AlertBanner :showAdminEmail="true" />
+    <v-alert v-if="replyCheckUnsupported && !replyCheckFailed" type="info" density="compact" class="mb-3">
+      Follow-ups shows saved replies. Update the server to check Google Forms directly from this page.
+    </v-alert>
+    <v-alert v-if="replyCheckFailed" type="warning" density="compact" class="mb-3">
+      Some family replies could not be refreshed. Follow-ups may be out of date. We’ll retry in five minutes.
+    </v-alert>
     <ConfirmDlg ref="confirmD" />
     <FamilyEmailReplies @open-appointment="openScheduleDialog" />
     <v-alert v-if="offerBadges.count > 0" type="info" variant="tonal" density="compact" border="start"
@@ -217,12 +223,11 @@
             <span>Studies within this week</span>
           </v-tooltip>
 
-          <v-badge :model-value="followUpResponses > 0" :content="followUpResponses" color="error">
             <v-btn variant="tonal" color="secondary" size="small" prepend-icon="mdi-phone-clock" @click="followupSearch"
-              :aria-label="followUpResponses ? `Follow-ups, ${followUpResponses} unread responses first` : 'Follow-ups'">
+              :aria-label="followUpResponses ? `Follow-ups, ${followUpResponses} pending family responses first` : 'Follow-ups'">
               Follow-ups
+              <span v-if="followUpResponses" class="reply-count bg-red-darken-2 ms-2 rounded-pill" aria-live="polite">{{ followUpResponses }}</span>
             </v-btn>
-          </v-badge>
 
           <v-spacer></v-spacer>
 
@@ -266,6 +271,7 @@
         <ScheduleTable 
           ref="scheduleTable"
           :key="resultsKey"
+          :follow-ups="scheduleResultsMode === 'followups'"
           :Schedules="Schedules" 
           @rowSelected="updateFamily" 
           nofItems="6"
@@ -299,8 +305,9 @@
 
 <script>
 import FamilyEmailReplies from "@/components/FamilyEmailReplies.vue";
+import { countSavedReplies, startReplyChecks } from "@/utils/replyChecks";
 import scheduleOffers from "@/services/scheduleOffers";
-import { offerBadges } from "@/utils/offerBadges";
+import { offerBadges, refreshOfferBadges } from "@/utils/offerBadges";
 import ScheduleTable from "@/components/ScheduleTableNew.vue";
 import UpcomingAppointments from "@/components/UpcomingAppointments.vue";
 import AlertBanner from "@/components/AlertBanner.vue";
@@ -331,6 +338,10 @@ export default {
   },
   data() {
     return {
+      replyCheckFailed: false,
+      replyCheckUnsupported: false,
+      savedReplyCount: 0,
+      replyCheckVersion: 0,
       upcomingExpanded: true,
       familyDialogVisible: false,
       familyDialogData: {},
@@ -401,7 +412,42 @@ export default {
     };
   },
 
+  mounted() {
+    this.startAppointmentChecks();
+  },
+  beforeUnmount() {
+    this.replyCheckVersion++;
+    this.stopReplyChecks?.();
+  },
   methods: {
+    startAppointmentChecks() {
+      this.stopReplyChecks?.();
+      const version = ++this.replyCheckVersion;
+      const isCurrent = () => this.replyCheckVersion === version && Boolean(this.store.token);
+      this.savedReplyCount = 0;
+      this.stopReplyChecks = startReplyChecks(async () => {
+        try {
+          const { data } = await scheduleOffers.checkReplies();
+          return data.complete;
+        } catch (error) {
+          if (error.response?.status === 404) return "unsupported";
+          throw error;
+        }
+      }, async (complete) => {
+        const refreshed = await refreshOfferBadges();
+        if (!isCurrent()) return;
+        this.$refs.scheduleTable?.refreshOfferSummaries(false);
+        this.replyCheckUnsupported = complete === "unsupported";
+        this.replyCheckFailed = !complete || refreshed === false;
+        if (refreshed?.followUps || (refreshed === false && this.offerBadges.followUps)) return;
+        try {
+          const count = await countSavedReplies(schedule, scheduleOffers, this.store.trainingMode, isCurrent);
+          if (count != null && isCurrent()) this.savedReplyCount = count;
+        } catch {
+          if (isCurrent()) this.replyCheckFailed = true;
+        }
+      });
+    },
     // Schedules with responses to offered times, from the alert or the
     // recruiter's notification email link (?offerSchedule=<id>).
     async showOfferResponses(ids, openId = null) {
@@ -560,6 +606,7 @@ export default {
     },
 
     async followupSearch() {
+      refreshOfferBadges();
       this.store.setLoadingStatus(true);
 
       try {
@@ -610,6 +657,7 @@ export default {
     },
 
     async deferralSaved(deferral) {
+      refreshOfferBadges();
       const row = this.Schedules.find(({ id }) => id === deferral.id);
       if (row) Object.assign(row, deferral);
       if (this.scheduleResultsMode !== "followups") return;
@@ -629,6 +677,7 @@ export default {
     },
 
     updatedSchedule(schedule) {
+      refreshOfferBadges();
       let index = this.Schedules.findIndex((item) => item.id === schedule.id);
 
       if (index >= 0) {
@@ -661,7 +710,11 @@ export default {
 
   computed: {
     followUpResponses() {
-      return this.offerBadges.followUps?.[this.store.trainingMode ? "training" : "working"]?.length || 0;
+      // Older badge endpoints only return personal unread alerts.
+      if (!this.offerBadges.followUps) {
+        return this.savedReplyCount;
+      }
+      return this.offerBadges.followUps[this.store.trainingMode ? "training" : "working"]?.length || 0;
     },
     currentScheduleResultStart() {
       if (!this.scheduleSearchActive || this.Schedules.length === 0) return 0;
@@ -705,6 +758,9 @@ export default {
         if (id && /^\d+$/.test(String(id))) this.showOfferResponses([Number(id)], id);
       },
     },
+    "store.trainingMode"() {
+      this.startAppointmentChecks();
+    },
     training() {
       this.Schedules = [];
       this.resetScheduleSearchState();
@@ -714,4 +770,10 @@ export default {
 </script>
 
 <style scoped>
+.reply-count {
+  min-width: 20px;
+  padding: 0 5px;
+  line-height: 20px;
+  font-weight: 700;
+}
 </style>

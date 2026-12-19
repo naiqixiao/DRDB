@@ -406,12 +406,7 @@ exports.searchFollowUps = asyncHandler(async (req, res) => {
   // Families that "No Showed" have AssignedLab cleared by updateSchedule,
   // so using AssignedLab here would exclude all the families that need follow-up.
   queryString["$Appointments.Study.FK_Lab$"] = labId;
-  // Opening a reply clears its badge, but must not reorder subsequent pages.
-  const replies = await model.scheduleTimeOffer.findAll({
-    attributes: ["ActiveScheduleId"], raw: true,
-    where: { labId, notifyRecipientId: requester.id, status: "responded", ActiveScheduleId: { [Op.ne]: null } },
-  });
-  const priorityIds = replies.map(row => row.ActiveScheduleId);
+  const priorityIds = await require("../services/scheduleTimeOfferService").pendingFollowUpReplies(labId);
   const result = await scheduleService.searchFollowUpsWithPagination(queryString, pagination, priorityIds);
   res.status(200).send(result);
 });

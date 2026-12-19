@@ -101,13 +101,15 @@ async function createOfferForm(auth, labels, saveFormId, titles = {}) {
           } } },
           { createItem: { location: { index: 1 }, item: {
             title: "If none of these times work",
-            description: "Tell us a date and the times that would suit your family. Leave this part blank if you chose a time above.",
+            description: "Tell us a date and the times that would suit your family. Skip the date and time questions if you chose a time above.",
             textItem: {},
           } } },
           question(2, DATE_TITLE, { dateQuestion: { includeYear: true, includeTime: false } }),
           question(3, FROM_TITLE, { timeQuestion: { duration: false } }),
           question(4, TO_TITLE, { timeQuestion: { duration: false } }),
-          question(5, PREFERRED_TITLE, { textQuestion: { paragraph: true } }),
+          question(5, PREFERRED_TITLE, { textQuestion: { paragraph: true } }, {
+            description: "Optional for all families. Your note will be emailed to the researcher.",
+          }),
         ],
       },
     });

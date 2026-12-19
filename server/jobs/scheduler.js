@@ -92,7 +92,7 @@ const SCHEDULED_JOBS = [
     id: "schedule-time-offers",
     name: "Offered times responses",
     description: "Checks Google Forms for family responses to offered appointment times, closes finished forms, and notifies recruiters.",
-    cron: "*/10 * * * *",
+    cron: "*/5 * * * *",
     task: () => require("../api/services/scheduleTimeOfferService").pollAll(),
   },
   {

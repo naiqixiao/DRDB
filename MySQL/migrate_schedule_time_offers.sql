@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS `ScheduleTimeOffer` (
   `responseId` VARCHAR(128) NULL,
   `selectedSlotId` INT NULL,
   `preferredText` TEXT NULL,
+  `familyNote` MEDIUMTEXT NULL,
   `respondedAt` DATETIME NULL,
   `reactivated` TINYINT(1) NOT NULL DEFAULT 0,
   `reactivationBlocked` VARCHAR(255) NULL,
@@ -100,6 +101,7 @@ ALTER TABLE `ScheduleTimeOffer`
   DROP INDEX IF EXISTS `responseId`;
 -- Date and time-range questions, and tentative room-calendar holds.
 ALTER TABLE `ScheduleTimeOffer`
+  ADD COLUMN IF NOT EXISTS `familyNote` MEDIUMTEXT NULL,
   ADD COLUMN IF NOT EXISTS `dateQuestionId` VARCHAR(64) NULL,
   ADD COLUMN IF NOT EXISTS `fromQuestionId` VARCHAR(64) NULL,
   ADD COLUMN IF NOT EXISTS `toQuestionId` VARCHAR(64) NULL,

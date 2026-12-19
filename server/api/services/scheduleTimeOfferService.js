@@ -572,6 +572,7 @@ function serialize(offer, extra = {}) {
       respondedAt: plain.respondedAt,
       slot: slots.find((slot) => slot.id === plain.selectedSlotId) || null,
       preferredText: plain.preferredText,
+      familyNote: plain.familyNote || null,
       reactivated: Boolean(plain.reactivated),
       reactivationBlocked: plain.reactivationBlocked,
     } : null,
@@ -711,27 +712,49 @@ async function bookingCheckSummary({ labId, days }) {
 
 const OPEN_SCHEDULE = { Status: { [Op.in]: rules.OPEN_STATUSES }, Completed: { [Op.or]: [0, null] } };
 
-/** Responses routed to this person that they have not opened yet. */
-async function badges({ labId, requesterId }) {
-  const offers = await model.scheduleTimeOffer.findAll({
-    attributes: ["id", "FK_Schedule", "respondedAt", "reactivationBlocked"],
-    where: { labId, notifyRecipientId: requesterId, status: "responded", badgeSeenAt: null },
+// The shared Follow-ups queue tracks outstanding work, independently of
+// who received or opened the notification. Keep newest responses first.
+async function pendingFollowUpReplies(labId) {
+  const replies = await model.scheduleTimeOffer.findAll({
+    attributes: ["ActiveScheduleId"], raw: true,
+    where: { labId, status: "responded", ActiveScheduleId: { [Op.ne]: null } },
+    order: [["respondedAt", "DESC"], ["id", "DESC"]],
   });
+  return replies.map(row => Number(row.ActiveScheduleId)).filter(id => Number.isSafeInteger(id) && id > 0);
+}
+
+async function badges({ labId, requesterId }) {
+  const [personal, pending] = await Promise.all([
+    model.scheduleTimeOffer.findAll({
+      attributes: ["FK_Schedule", "reactivationBlocked"],
+      where: { labId, notifyRecipientId: requesterId, status: "responded", badgeSeenAt: null },
+    }),
+    pendingFollowUpReplies(labId),
+  ]);
   const followUps = { working: [], training: [] };
-  if (!offers.length) return { count: 0, scheduleIds: [], followUps };
+  const ids = new Set([...pending, ...personal.map(offer => offer.FK_Schedule)]);
+  if (!ids.size) return { count: 0, scheduleIds: [], followUps };
+
   const today = moment.tz(await getEffectiveTimezone(labId)).format("YYYY-MM-DD");
   const open = await model.schedule.findAll({
     attributes: ["id", "DeferredUntil", "Completed"],
-    where: { id: { [Op.in]: offers.map((offer) => offer.FK_Schedule) }, ...OPEN_SCHEDULE },
-    include: [{ model: model.family, attributes: ["NoMoreContact", "TrainingSet"] }],
+    where: { id: { [Op.in]: [...ids] }, ...OPEN_SCHEDULE },
+    include: [
+      { model: model.family, attributes: ["NoMoreContact", "TrainingSet"] },
+      { model: model.appointment, attributes: [], required: true, include: [
+        { model: model.study, attributes: [], required: true, where: { FK_Lab: labId } },
+      ] },
+    ],
   });
-  // Blocked reactivations remain accessible through the response alert only.
-  for (const row of open) {
-    if (row.Completed == null || row.Family?.NoMoreContact !== 0 || row.DeferredUntil > today) continue;
-    followUps[row.Family.TrainingSet ? "training" : "working"].push(row.id);
+  const byId = new Map(open.map(row => [row.id, row]));
+  for (const id of pending) {
+    const row = byId.get(id);
+    if (row?.Completed == null || row.Family?.NoMoreContact !== 0 || row.DeferredUntil > today) continue;
+    followUps[row.Family.TrainingSet ? "training" : "working"].push(id);
   }
-  const ids = new Set(open.map((schedule) => schedule.id));
-  const scheduleIds = [...new Set(offers.filter((offer) => ids.has(offer.FK_Schedule) || offer.reactivationBlocked).map((offer) => offer.FK_Schedule))];
+  // Personal notifications can also include replies that need manual reactivation.
+  const scheduleIds = [...new Set(personal.filter(offer => byId.has(offer.FK_Schedule) || offer.reactivationBlocked)
+    .map(offer => offer.FK_Schedule))];
   return { count: scheduleIds.length, scheduleIds, followUps };
 }
 
@@ -860,7 +883,7 @@ async function recordResponse(offer, auth, finalRead) {
     }
     await locked.update({
       status: "responded", responseId: picked.responseId, respondedAt: picked.respondedAt,
-      selectedSlotId: picked.slotId, preferredText: picked.preferredText,
+      selectedSlotId: picked.slotId, preferredText: picked.preferredText, familyNote: picked.familyNote,
       reactivated: reactivation.ok, reactivationBlocked: reactivation.ok ? null : reactivation.message,
       notifyRecipientId: recipient?.person.id || null, emailState: recipient ? "pending" : "unassigned",
       ...releaseIfHeld(locked),
@@ -910,6 +933,11 @@ async function sendNotification(offer) {
       ? `<p>They chose <strong>${escapeHtml(slot.label)}</strong>.</p>`
       : `<p>None of the offered times worked. Review the response in DRDB.</p>`;
     const notes = [
+      offer.familyNote
+        ? `<div style="margin:16px 0;padding:12px 16px;border-left:4px solid #1565c0;background:#eff6ff;color:#172b46">` +
+          `<strong>Note from the family</strong><div style="margin-top:6px;line-height:1.5;overflow-wrap:anywhere">` +
+          escapeHtml(offer.familyNote).replace(/\r\n?|\n/g, "<br>") + "</div></div>"
+        : "",
       offer.reactivated ? "<p>The schedule had been closed as stale, so DRDB restored its previous status.</p>" : "",
       offer.reactivationBlocked ? `<p>The schedule had been closed as stale and could not be reopened: ${escapeHtml(offer.reactivationBlocked)}</p>` : "",
     ].join("");
@@ -941,13 +969,24 @@ async function sendNotification(offer) {
   }
 }
 
-async function pollLab(labId) {
+// A page refresh and the scheduler can encounter the same open forms.
+const pollingLabs = new Map();
+function pollLab(labId) {
+  const key = Number(labId);
+  if (!pollingLabs.has(key)) {
+    pollingLabs.set(key, runLabPoll(key).finally(() => pollingLabs.delete(key)));
+  }
+  return pollingLabs.get(key);
+}
+
+async function runLabPoll(labId) {
+  let complete = true;
   let auth;
   try {
     auth = getLabOAuth2Client(labId);
   } catch (error) {
     console.warn("[time-offer] No Google connection for lab", labId);
-    return;
+    return false;
   }
   const offers = await model.scheduleTimeOffer.findAll({
     where: { labId, [Op.or]: [{ status: "responded", emailState: "unassigned" }, { status: "active" }, { formState: "close-pending" }, { ActiveScheduleId: { [Op.ne]: null } }, { holdState: "release" }, dueHolds(), interruptedHolds(), oldForms()] },
@@ -976,6 +1015,7 @@ async function pollLab(labId) {
       if (offer.holdState === "release") await releaseHolds(auth, offer.id);
       await removeOldForm(auth, offer);
     } catch (error) {
+      if (offer.status === "active") complete = false;
       console.warn("[time-offer] Polling failed for offer", offer.id, error.response?.status || error.message);
     }
   }
@@ -983,6 +1023,7 @@ async function pollLab(labId) {
     where: { labId, emailState: { [Op.in]: ["pending", "failed"] }, emailAttempts: { [Op.lt]: MAX_EMAIL_ATTEMPTS }, notifyRecipientId: { [Op.ne]: null } },
   });
   for (const offer of unsent) await sendNotification(offer);
+  return complete;
 }
 
 /** Scheduled job: every lab with an open form, a current offer, or an unsent notification. */
@@ -1055,6 +1096,7 @@ module.exports = {
   bookingCheck,
   bookingCheckSummary,
   badges,
+  pendingFollowUpReplies,
   summaries,
   onScheduleChanged,
   pollLab,

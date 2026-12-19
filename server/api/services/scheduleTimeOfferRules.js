@@ -175,17 +175,20 @@ function pickResponse(responses, { choiceQuestionId, preferredQuestionId, dateQu
     .sort((a, b) => a.at - b.at || a.response.responseId.localeCompare(b.response.responseId));
   for (const { response, at } of sorted) {
     const choice = answerText(response, choiceQuestionId);
+    const familyNote = answerText(response, preferredQuestionId) || null;
     const slot = slots.find((item) => item.label === choice);
-    if (slot && at < new Date(slot.startAt).getTime()) return { responseId: response.responseId, respondedAt: new Date(at), slotId: slot.id, preferredText: null };
+    if (slot && at < new Date(slot.startAt).getTime()) return { responseId: response.responseId, respondedAt: new Date(at), slotId: slot.id, preferredText: null, familyNote };
     if (choice !== NONE_LABEL) continue;
     const preferred = formatPreference({
       date: answerText(response, dateQuestionId), from: answerText(response, fromQuestionId),
-      to: answerText(response, toQuestionId), notes: answerText(response, preferredQuestionId),
+      to: answerText(response, toQuestionId),
+      // Legacy forms used the free-text question for the alternative time itself.
+      notes: dateQuestionId ? null : familyNote,
     });
     // The one-page form permits a decline without an alternative. Never
     // discard that reply or invent a suggestion on the family's behalf.
     if (preferred || dateQuestionId) {
-      return { responseId: response.responseId, respondedAt: new Date(at), slotId: null, preferredText: preferred.slice(0, 2000) || null };
+      return { responseId: response.responseId, respondedAt: new Date(at), slotId: null, preferredText: preferred.slice(0, 2000) || null, familyNote };
     }
   }
   return null;
