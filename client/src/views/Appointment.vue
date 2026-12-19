@@ -66,7 +66,7 @@
       </v-expand-transition>
     </v-card>
 
-    <!-- SECTION 2: Search Appointments -->
+    <!-- SECTION 2: Search Appointments: quick searches first, full filters in a side panel -->
     <v-card class="ds-card mb-6" variant="flat" @focusin="upcomingExpanded = false">
       <v-toolbar color="transparent" density="compact" class="px-2">
         <v-icon class="mr-2" color="primary">mdi-magnify</v-icon>
@@ -75,174 +75,112 @@
         </span>
       </v-toolbar>
       <v-divider></v-divider>
-      <v-card-text class="pt-4">
-        <!-- Text search fields -->
-        <v-row justify="start" dense>
-          <v-col cols="12" v-for="item in searchingFields" :md="item.width" :key="item.label">
-            <v-text-field 
-              @keydown.enter="searchSchedule" 
-              @update:model-value="getSearchKeys(item.field, $event)" 
-              :label="item.label"
-              v-model="queryString[item.field]" 
-              append-inner-icon="mdi-magnify" 
-              bg-color="textbackground"
-              hide-details 
-              variant="outlined" 
-              density="compact"
-            ></v-text-field>
-          </v-col>
-        </v-row>
-
-        <!-- Select and date fields -->
-        <v-row justify="start" dense class="mt-2">
-          <v-col cols="12" md="3">
-            <v-select 
-              @update:model-value="getSearchKeys('StudyName', $event)" 
-              v-model="queryString.StudyName"
-              @keydown.enter="searchSchedule" 
-              :items="store.studies" 
-              item-value="id" 
-              item-title="StudyName"
-              label="Study Name" 
-              append-inner-icon="mdi-magnify" 
-              multiple 
-              bg-color="textbackground"
-              hide-details 
-              variant="outlined" 
-              density="compact" 
-              chips
-            ></v-select>
-          </v-col>
-          <v-col cols="12" md="3">
-            <v-select 
-              @update:model-value="getSearchKeys('Status', $event)" 
-              v-model="queryString.Status"
-              @keydown.enter="searchSchedule" 
-              :items="Status" 
-              label="Status" 
-              multiple 
-              append-inner-icon="mdi-magnify"
-              bg-color="textbackground" 
-              hide-details 
-              variant="outlined" 
-              density="compact" 
-              chips
-            ></v-select>
-          </v-col>
-          <v-col cols="12" md="3">
-            <v-menu v-model="dateMenuAfter" :close-on-content-click="false" location="bottom start">
-              <template v-slot:activator="{ props: menuProps }">
-                <v-text-field
-                  @update:model-value="getSearchKeys('AppointmentTimeAfter', $event)"
-                  @keydown.enter="searchSchedule"
-                  ref="textfieldAfter"
-                  label="After"
-                  v-model="queryString.AppointmentTimeAfter"
-                  bg-color="textbackground"
-                  hide-details
-                  variant="outlined"
-                  density="compact"
-                  placeholder="YYYY-MM-DD"
-                >
-                  <template v-slot:append-inner>
-                    <v-icon v-bind="menuProps" style="cursor:pointer">mdi-calendar</v-icon>
-                  </template>
-                </v-text-field>
-              </template>
-              <v-date-picker
-                v-model="datePickerAfter"
-                @update:model-value="onDatePickerAfter"
-                hide-header
-                show-adjacent-months
-              ></v-date-picker>
-            </v-menu>
-          </v-col>
-          <v-col cols="12" md="3">
-            <v-menu v-model="dateMenuBefore" :close-on-content-click="false" location="bottom start">
-              <template v-slot:activator="{ props: menuProps }">
-                <v-text-field
-                  @keydown.enter="searchSchedule"
-                  @update:model-value="getSearchKeys('AppointmentTimeBefore', $event)"
-                  ref="textfieldBefore"
-                  label="Before"
-                  v-model="queryString.AppointmentTimeBefore"
-                  bg-color="textbackground"
-                  hide-details
-                  variant="outlined"
-                  density="compact"
-                  placeholder="YYYY-MM-DD"
-                >
-                  <template v-slot:append-inner>
-                    <v-icon v-bind="menuProps" style="cursor:pointer">mdi-calendar</v-icon>
-                  </template>
-                </v-text-field>
-              </template>
-              <v-date-picker
-                v-model="datePickerBefore"
-                @update:model-value="onDatePickerBefore"
-                hide-header
-                show-adjacent-months
-              ></v-date-picker>
-            </v-menu>
-          </v-col>
-        </v-row>
-
-        <!-- Tip notice -->
-        <v-alert type="info" variant="tonal" density="compact" class="mt-4 mb-2" border="start" closable>
-          Enter <strong>multiple</strong> search criteria (e.g., Study Name, Status, Appointment Time) before clicking Search. You can also use the shortcuts below.
-        </v-alert>
-
-        <!-- Shortcut buttons row -->
-        <div class="d-flex flex-wrap align-center mt-3" style="gap: 10px;">
-          <span class="text-caption font-weight-bold text-uppercase text-muted mr-1">Quick search:</span>
-
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-btn v-bind="props" variant="tonal" color="primary" size="small" prepend-icon="mdi-calendar-today" @click="studiesInaPeriod('today')">
-                Today
-              </v-btn>
-            </template>
-            <span>Today's studies</span>
-          </v-tooltip>
-
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-btn v-bind="props" variant="tonal" color="primary" size="small" prepend-icon="mdi-calendar-arrow-right" @click="studiesInaPeriod('tomorrow')">
-                Tomorrow
-              </v-btn>
-            </template>
-            <span>Tomorrow's studies</span>
-          </v-tooltip>
-
-          <v-tooltip location="bottom">
-            <template v-slot:activator="{ props }">
-              <v-btn v-bind="props" variant="tonal" color="primary" size="small" prepend-icon="mdi-calendar-range" @click="studiesInaPeriod('thisWeek')">
-                This Week
-              </v-btn>
-            </template>
-            <span>Studies within this week</span>
-          </v-tooltip>
-
-            <v-btn variant="tonal" color="secondary" size="small" prepend-icon="mdi-phone-clock" @click="followupSearch"
-              :aria-label="followUpResponses ? `Follow-ups, ${followUpResponses} pending family responses first` : 'Follow-ups'">
-              Follow-ups
-              <span v-if="followUpResponses" class="reply-count bg-red-darken-2 ms-2 rounded-pill" aria-live="polite">{{ followUpResponses }}</span>
-            </v-btn>
+      <v-card-text class="py-3">
+        <div class="d-flex flex-wrap align-center" style="gap: 8px;">
+          <v-btn variant="tonal" color="primary" prepend-icon="mdi-calendar-today"
+            :active="scheduleResultsMode === 'today'" @click="studiesInaPeriod('today')">Today</v-btn>
+          <v-btn variant="tonal" color="primary" prepend-icon="mdi-calendar-arrow-right"
+            :active="scheduleResultsMode === 'tomorrow'" @click="studiesInaPeriod('tomorrow')">Tomorrow</v-btn>
+          <v-btn variant="tonal" color="primary" prepend-icon="mdi-calendar-range"
+            :active="scheduleResultsMode === 'thisWeek'" @click="studiesInaPeriod('thisWeek')">This week</v-btn>
+          <v-btn variant="tonal" color="secondary" prepend-icon="mdi-phone-clock"
+            :active="scheduleResultsMode === 'followups'" @click="followupSearch"
+            :aria-label="followUpResponses ? `Follow-ups, ${followUpResponses} pending family responses first` : 'Follow-ups'">
+            Follow-ups
+            <span v-if="followUpResponses" class="reply-count bg-red-darken-2 ms-2 rounded-pill" aria-live="polite">{{ followUpResponses }}</span>
+          </v-btn>
 
           <v-spacer></v-spacer>
 
-          <v-btn 
-            color="primary" 
-            variant="flat" 
-            prepend-icon="mdi-magnify" 
-            @click="searchSchedule" 
-            :disabled="isSearchDisabled"
-          >
-            Search
+          <v-btn variant="outlined" color="primary" prepend-icon="mdi-tune-variant"
+            aria-haspopup="dialog" :aria-expanded="advancedSearchOpen" @click="advancedSearchOpen = true">
+            Advanced search
           </v-btn>
+        </div>
+        <div class="text-caption text-medium-emphasis mt-2">
+          Find a family, study, status or date range with <strong>Advanced search</strong>.
         </div>
       </v-card-text>
     </v-card>
+
+    <!-- Advanced search: slides in from the right so results stay visible -->
+    <v-navigation-drawer v-model="advancedSearchOpen" location="right" temporary width="420"
+      aria-label="Advanced search">
+      <v-form @submit.prevent="searchSchedule">
+        <v-toolbar color="transparent" density="compact" class="px-2">
+          <v-icon class="mr-2" color="primary">mdi-tune-variant</v-icon>
+          <span class="text-subtitle-1 font-weight-bold" style="color: rgb(var(--v-theme-primary))">Advanced search</span>
+          <v-spacer></v-spacer>
+          <v-btn icon="mdi-close" variant="text" size="small" aria-label="Close advanced search"
+            @click="advancedSearchOpen = false"></v-btn>
+        </v-toolbar>
+        <v-divider></v-divider>
+
+        <div class="pa-4 pb-2">
+          <div class="search-group-label">Family</div>
+          <v-row dense>
+            <v-col v-for="item in searchingFields" :key="item.field" :cols="item.cols">
+              <v-text-field v-model="queryString[item.field]" :label="item.label" :type="item.type || 'text'"
+                :autofocus="item.field === 'NamePrimary'" bg-color="textbackground" hide-details clearable
+                variant="outlined" density="compact"></v-text-field>
+            </v-col>
+          </v-row>
+
+          <div class="search-group-label mt-5">Study and status</div>
+          <v-select v-model="queryString.StudyName" :items="store.studies" item-value="id" item-title="StudyName"
+            label="Study" multiple chips closable-chips clearable bg-color="textbackground" hide-details
+            variant="outlined" density="compact" class="mb-2"></v-select>
+          <v-select v-model="queryString.Status" :items="Status" label="Status" multiple chips closable-chips
+            clearable bg-color="textbackground" hide-details variant="outlined" density="compact"></v-select>
+
+          <div class="search-group-label mt-5">Appointment date</div>
+          <v-row dense>
+            <v-col cols="6">
+              <v-menu v-model="dateMenuAfter" :close-on-content-click="false" location="bottom start">
+                <template v-slot:activator="{ props: menuProps }">
+                  <v-text-field ref="textfieldAfter" v-model="queryString.AppointmentTimeAfter" label="From"
+                    placeholder="YYYY-MM-DD" bg-color="textbackground" hide-details clearable variant="outlined"
+                    density="compact">
+                    <template v-slot:append-inner>
+                      <v-icon v-bind="menuProps" style="cursor:pointer" aria-label="Pick start date">mdi-calendar</v-icon>
+                    </template>
+                  </v-text-field>
+                </template>
+                <v-date-picker v-model="datePickerAfter" @update:model-value="onDatePickerAfter" hide-header
+                  show-adjacent-months></v-date-picker>
+              </v-menu>
+            </v-col>
+            <v-col cols="6">
+              <v-menu v-model="dateMenuBefore" :close-on-content-click="false" location="bottom end">
+                <template v-slot:activator="{ props: menuProps }">
+                  <v-text-field ref="textfieldBefore" v-model="queryString.AppointmentTimeBefore" label="To"
+                    placeholder="YYYY-MM-DD" bg-color="textbackground" hide-details clearable variant="outlined"
+                    density="compact">
+                    <template v-slot:append-inner>
+                      <v-icon v-bind="menuProps" style="cursor:pointer" aria-label="Pick end date">mdi-calendar</v-icon>
+                    </template>
+                  </v-text-field>
+                </template>
+                <v-date-picker v-model="datePickerBefore" @update:model-value="onDatePickerBefore" hide-header
+                  show-adjacent-months></v-date-picker>
+              </v-menu>
+            </v-col>
+          </v-row>
+          <div class="text-caption text-medium-emphasis mt-4">
+            Results match every filter you fill in. Press Enter in any field to search.
+          </div>
+        </div>
+
+        <!-- Actions follow the fields (not pinned to the bottom, where the feedback button sits). -->
+        <div class="d-flex align-center px-4 pb-4" style="gap: 8px;">
+          <v-btn variant="text" :disabled="isSearchDisabled" @click="resetScheduleSearchForm">Clear all</v-btn>
+          <v-spacer></v-spacer>
+          <v-btn type="submit" color="primary" variant="flat" prepend-icon="mdi-magnify" :disabled="isSearchDisabled">
+            Search{{ activeFilterCount ? ` (${activeFilterCount})` : '' }}
+          </v-btn>
+        </div>
+      </v-form>
+    </v-navigation-drawer>
 
     <!-- RESULTS TABLE -->
     <v-card class="ds-card mb-6" variant="flat" v-if="Schedules.length > 0">
@@ -263,6 +201,12 @@
         <v-btn icon="mdi-page-next" variant="text" density="comfortable" @click="nextScheduleResultsPage"
           :disabled="!hasNextScheduleResultsPage"></v-btn>
       </v-toolbar>
+      <div v-if="searchSummary.length" class="d-flex flex-wrap align-center px-4 pb-2" style="gap: 6px;">
+        <span class="text-caption text-medium-emphasis">Showing results for</span>
+        <v-chip v-for="label in searchSummary" :key="label" size="small" variant="outlined">{{ label }}</v-chip>
+        <v-btn v-if="scheduleResultsMode === 'search'" size="small" variant="text" color="primary"
+          prepend-icon="mdi-tune-variant" @click="advancedSearchOpen = true">Edit filters</v-btn>
+      </div>
       <v-divider></v-divider>
       <v-alert v-if="showScheduleRefineHint" type="warning" variant="tonal" density="compact" border="start" class="ma-4 mb-0">
         This search returned {{ $countLabel(scheduleSearchTotal, 'appointment') }}. Refine the search filters if you need a narrower result set.
@@ -344,6 +288,7 @@ export default {
       savedReplyCount: 0,
       replyCheckVersion: 0,
       upcomingExpanded: true,
+      advancedSearchOpen: false,
       familyDialogVisible: false,
       familyDialogData: {},
       scheduleDialogVisible: false,
@@ -393,12 +338,13 @@ export default {
       scheduleSearchActive: false,
       scheduleResultsMode: null,
       lastScheduleQuery: null,
+      // Ordered by how often staff look families up.
       searchingFields: [
-        { label: "Family ID", field: "FamilyId", width: 2 },
-        { label: "Email", field: "Email", width: 3 },
-        { label: "Phone", field: "Phone", width: 3 },
-        { label: "Primary Caregiver", field: "NamePrimary", width: 2 },
-        { label: "Secondary Caregiver", field: "NameSecondary", width: 2 },
+        { label: "Primary caregiver", field: "NamePrimary", cols: 12 },
+        { label: "Secondary caregiver", field: "NameSecondary", cols: 12 },
+        { label: "Email", field: "Email", cols: 12, type: "email" },
+        { label: "Phone", field: "Phone", cols: 7, type: "tel" },
+        { label: "Family ID", field: "FamilyId", cols: 5 },
       ],
       Status: [
         "Confirmed",
@@ -599,11 +545,13 @@ export default {
       try {
         this.lastScheduleQuery = { ...this.queryString };
         await this.loadScheduleResults("search", 0);
+        // Keep the panel open on no results so the filters can be adjusted.
+        if (this.Schedules.length) this.advancedSearchOpen = false;
       } catch (error) {
         if (error.response?.status !== 401) console.error(error);
       }
 
-      this.resetScheduleSearchForm();
+      // Filters stay filled in, so a search can be refined from the panel.
       setTimeout(() => this.store.setLoadingStatus(false), 1000);
     },
 
@@ -618,7 +566,6 @@ export default {
         if (error.response?.status !== 401) console.error(error);
       }
 
-      this.resetScheduleSearchForm();
       setTimeout(() => this.store.setLoadingStatus(false), 1000);
     },
 
@@ -632,7 +579,6 @@ export default {
         if (error.response?.status !== 401) console.error(error);
       }
 
-      this.resetScheduleSearchForm();
       setTimeout(() => this.store.setLoadingStatus(false), 1000);
     },
 
@@ -743,13 +689,32 @@ export default {
     showScheduleRefineHint() {
       return this.scheduleSearchActive && this.scheduleSearchTotal > 300;
     },
-    isSearchDisabled() {
+    activeFilterCount() {
       const q = this.queryString;
-      return !(
-        q.Email || q.AppointmentTimeAfter || q.AppointmentTimeBefore ||
-        q.Status.length > 0 || q.StudyName.length > 0 || q.Phone ||
-        q.NamePrimary || q.NameSecondary || q.FamilyId
-      );
+      return ["Email", "Phone", "NamePrimary", "NameSecondary", "FamilyId", "AppointmentTimeAfter", "AppointmentTimeBefore"]
+        .filter((field) => String(q[field] ?? "").trim()).length +
+        (q.Status?.length ? 1 : 0) + (q.StudyName?.length ? 1 : 0);
+    },
+    isSearchDisabled() {
+      return this.activeFilterCount === 0;
+    },
+    // What the current results are for, shown above the table.
+    searchSummary() {
+      const quick = { today: "Today", tomorrow: "Tomorrow", thisWeek: "This week", followups: "Follow-ups" };
+      if (quick[this.scheduleResultsMode]) return [quick[this.scheduleResultsMode]];
+      const q = this.lastScheduleQuery || {};
+      const studyNames = (q.StudyName || []).map((id) => this.store.studies.find((study) => study.id === id)?.StudyName || id);
+      return [
+        q.NamePrimary && `Primary: ${q.NamePrimary}`,
+        q.NameSecondary && `Secondary: ${q.NameSecondary}`,
+        q.Email && `Email: ${q.Email}`,
+        q.Phone && `Phone: ${q.Phone}`,
+        q.FamilyId && `Family #${q.FamilyId}`,
+        studyNames.length && `Study: ${studyNames.join(", ")}`,
+        q.Status?.length && `Status: ${q.Status.join(", ")}`,
+        (q.AppointmentTimeAfter || q.AppointmentTimeBefore) &&
+          `Date: ${q.AppointmentTimeAfter || "…"} – ${q.AppointmentTimeBefore || "…"}`,
+      ].filter(Boolean);
     },
   },
 
@@ -772,6 +737,14 @@ export default {
 </script>
 
 <style scoped>
+.search-group-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgb(var(--v-theme-primary));
+  margin-bottom: 8px;
+}
 .reply-count {
   min-width: 20px;
   padding: 0 5px;
