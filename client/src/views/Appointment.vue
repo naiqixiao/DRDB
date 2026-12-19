@@ -417,15 +417,15 @@ export default {
   },
   beforeUnmount() {
     this.replyCheckVersion++;
-    this.stopReplyChecks?.();
+    this.replyChecks?.stop();
   },
   methods: {
     startAppointmentChecks() {
-      this.stopReplyChecks?.();
+      this.replyChecks?.stop();
       const version = ++this.replyCheckVersion;
       const isCurrent = () => this.replyCheckVersion === version && Boolean(this.store.token);
       this.savedReplyCount = 0;
-      this.stopReplyChecks = startReplyChecks(async () => {
+      this.replyChecks = startReplyChecks(async () => {
         try {
           const { data } = await scheduleOffers.checkReplies();
           return data.complete;

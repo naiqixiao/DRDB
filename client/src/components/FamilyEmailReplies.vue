@@ -1,12 +1,12 @@
 <template>
   <v-alert v-if="!enabled && error && !store.trainingMode" type="warning" class="mb-4">
-    {{ error }} <v-btn variant="text" @click="load">Retry</v-btn>
+    {{ error }} <v-btn variant="text" @click="refreshReplies">Retry</v-btn>
   </v-alert>
   <div v-if="enabled && !store.trainingMode" class="mb-4">
     <v-btn prepend-icon="mdi-email-arrow-left-outline" variant="tonal" color="primary" @click="open = true">
       Family replies
     </v-btn>
-    <v-btn variant="text" icon="mdi-refresh" aria-label="Refresh bookings with replies" :loading="loading" @click="load" />
+    <v-btn variant="text" icon="mdi-refresh" aria-label="Refresh bookings with replies" :loading="loading || checking" @click="refreshReplies" />
     <v-alert v-if="!open && (error || syncWarning)" class="mt-2" type="warning" density="compact">
       {{ error || syncWarning }} Check Gmail for recent replies.
     </v-alert>
@@ -19,17 +19,71 @@
           <td>{{ formatDate(booking.lastReplyAt) }}</td>
           <td>{{ statuses[booking.status] }}</td>
           <td>
-            <v-btn :href="booking.gmailUrl" target="_blank" rel="noopener noreferrer" size="small" variant="text">Open in Gmail</v-btn>
+            <v-btn size="small" variant="text" prepend-icon="mdi-email-outline"
+              :aria-label="`Preview email from ${booking.family}`" @click="previewEmail(booking)">Preview</v-btn>
             <v-btn size="small" variant="tonal" :disabled="busy" @click="openAppointment(booking)">Open appointment</v-btn>
           </td>
         </tr>
       </tbody>
     </v-table>
+    <v-dialog :model-value="Boolean(previewBooking)" max-width="720" scrollable
+      aria-label="Latest family reply" @update:model-value="value => { if (!value) closePreview(); }">
+      <v-card v-if="previewBooking">
+        <v-toolbar density="compact" color="transparent">
+          <v-toolbar-title>Latest family reply</v-toolbar-title>
+          <v-btn icon="mdi-close" aria-label="Close email preview" @click="closePreview" />
+        </v-toolbar>
+        <v-card-text style="overflow-wrap: anywhere">
+          <div class="text-caption mb-3">{{ previewBooking.family }} · Appointment #{{ previewBooking.scheduleId }}</div>
+          <v-alert v-if="previewError" type="warning" density="compact">{{ previewError }}</v-alert>
+          <template v-else-if="preview">
+            <section v-if="preview.aiProvider" class="bg-blue-lighten-5 rounded pa-4 mb-4" aria-live="polite">
+              <div class="d-flex align-center ga-2 mb-2">
+                <v-icon size="small" icon="mdi-lightbulb-outline" />
+                <strong>AI summary</strong>
+              </div>
+              <template v-if="guidance">
+                <p>{{ guidance.summary }}</p>
+                <p v-if="guidance.requestedTime" class="mt-2"><strong>Family’s timing</strong> · “{{ guidance.requestedTime }}”</p>
+                <p class="text-body-2 mt-2">Current schedule · {{ guidance.status }}{{ guidance.currentVisit ? ' · ' + guidance.currentVisit : '' }}</p>
+                <v-divider class="my-3" />
+                <strong>Suggested next step</strong>
+                <p>{{ guidance.nextStep }}</p>
+                <p class="text-caption mt-2">Verify against the email below. No changes have been made.</p>
+              </template>
+              <div v-else-if="summarizing" class="d-flex align-center ga-2">
+                <v-progress-circular indeterminate size="16" width="2" /> Reviewing the reply…
+              </div>
+              <template v-else>
+                <p class="text-body-2">{{ guidanceError || 'Send the reply text to Groq for scheduling guidance?' }}</p>
+                <v-btn v-if="!staleReply" size="small" variant="tonal" class="mt-2" @click="summarize">
+                  {{ guidanceError ? 'Retry summary' : 'Summarize with Groq' }}
+                </v-btn>
+              </template>
+            </section>
+            <h3 class="text-subtitle-1 font-weight-bold">{{ preview.subject }}</h3>
+            <div class="text-body-2">{{ preview.from }}</div>
+            <div class="text-caption">{{ formatDate(preview.receivedAt) }}</div>
+            <v-divider class="my-4" />
+            <p v-if="preview.snippetOnly" class="text-caption mb-2">Only a short excerpt is available.</p>
+            <div class="text-body-1" style="white-space: pre-wrap">{{ preview.text || "No readable message text. Attachments are not shown." }}</div>
+          </template>
+          <v-progress-linear v-else indeterminate aria-label="Loading email preview" />
+        </v-card-text>
+        <v-card-actions>
+          <v-btn v-if="previewError" @click="previewEmail(previewBooking)">Retry</v-btn>
+          <v-spacer />
+          <v-btn @click="closePreview">Close</v-btn>
+          <v-btn v-if="preview" color="primary" variant="flat" :loading="busy" :disabled="staleReply"
+            @click="openAppointment(previewBooking)">Open appointment</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
     <v-dialog v-model="open" max-width="850" scrollable>
       <v-card>
         <v-toolbar density="compact" color="transparent">
           <v-toolbar-title>Family replies</v-toolbar-title>
-          <v-btn icon="mdi-refresh" aria-label="Refresh replies" :disabled="loading" @click="load" />
+          <v-btn icon="mdi-refresh" aria-label="Refresh replies" :loading="checking" :disabled="loading" @click="refreshReplies" />
           <v-btn icon="mdi-close" aria-label="Close family replies" @click="open = false" />
         </v-toolbar>
         <v-card-text>
@@ -127,15 +181,79 @@
 
 <script setup>
 import { computed, ref, watch } from "vue";
+import { startReplyChecks } from "@/utils/replyChecks";
 import api from "@/services/api";
 import { useMainStore } from "@/stores/mainStore";
 import { refreshDeliveryFailures } from "@/utils/deliveryFailures";
+
+const previewBooking = ref(null);
+const preview = ref(null);
+const previewError = ref("");
+const guidance = ref(null);
+const guidanceError = ref("");
+const summarizing = ref(false);
+const staleReply = ref(false);
+let previewRequest = 0;
+
+async function summarize() {
+  const requestId = previewRequest;
+  if (summarizing.value || !preview.value?.aiProvider) return;
+  summarizing.value = true;
+  guidanceError.value = "";
+  try {
+    const { data } = await api().post(`family-email-replies/${previewBooking.value.id}/guidance`, {
+      provider: preview.value.aiProvider, replyId: preview.value.replyId, scheduleId: previewBooking.value.scheduleId,
+    }, { params: { lab: store.lab }, timeout: 60000 });
+    if (requestId !== previewRequest) return;
+    if (data) guidance.value = data;
+    else preview.value.aiProvider = null;
+  } catch (failure) {
+    if (requestId !== previewRequest) return;
+    staleReply.value = failure.response?.status === 409;
+    guidanceError.value = staleReply.value
+      ? "A newer reply or appointment is available. Reopen Preview."
+      : "AI guidance is unavailable. Review the original email below.";
+  } finally {
+    if (requestId === previewRequest) summarizing.value = false;
+  }
+}
+
+function closePreview() {
+  previewRequest++;
+  guidance.value = null;
+  guidanceError.value = "";
+  staleReply.value = false;
+  summarizing.value = false;
+  previewBooking.value = null;
+  preview.value = null;
+  previewError.value = "";
+}
+
+async function previewEmail(booking) {
+  closePreview();
+  const requestId = previewRequest;
+  previewBooking.value = booking;
+  try {
+    const { data } = await api().get(`family-email-replies/${booking.id}/preview`, { params: { lab: store.lab } });
+    if (requestId !== previewRequest) return;
+    preview.value = data;
+    if (data.aiProvider && data.aiProvider !== "groq") summarize();
+  } catch (failure) {
+    if (requestId === previewRequest) previewError.value = failure.response?.data?.message || "Unable to preview this email.";
+  }
+}
 
 const emit = defineEmits(["open-appointment"]);
 const store = useMainStore();
 const enabled = ref(false);
 const open = ref(false);
 const loading = ref(false);
+const checking = ref(false);
+const checkFailed = ref(false);
+let checks;
+function refreshReplies() {
+  return checks?.refresh();
+}
 const busy = ref(false);
 const searching = ref(false);
 const error = ref("");
@@ -164,6 +282,8 @@ const lastSync = computed(() => mailboxes.value[0]?.lastSuccessAt);
 const syncWarning = computed(() => {
   const current = mailboxes.value[0];
   if (current?.syncError) return current.syncError + ".";
+  if (checkFailed.value) return "Could not refresh Gmail replies. DRDB will retry in five minutes.";
+  if (!lastSync.value && checking.value) return "";
   if (!lastSync.value) return "Reply sync has yet to complete.";
   if (Date.now() - Date.parse(lastSync.value) > 15 * 60 * 1000) return "Reply sync is overdue.";
   return "";
@@ -263,15 +383,26 @@ async function resolveSend(send, action) {
 }
 
 async function openAppointment(item) {
+  const fromPreview = Boolean(previewBooking.value);
+  const requestId = previewRequest;
   const lab = store.lab;
   busy.value = true;
   try {
     const { data } = await api().get(`family-email-replies/${item.id}/schedule`, { params: { lab } });
-    if (lab !== store.lab) return;
+    if (lab !== store.lab || (fromPreview && requestId !== previewRequest)) return;
+    if (fromPreview) {
+      if (data.id !== item.scheduleId) {
+        previewError.value = "The linked appointment changed. Refresh Family replies.";
+        return;
+      }
+      closePreview();
+    }
     open.value = false;
     emit("open-appointment", data);
   } catch (failure) {
-    if (lab === store.lab) error.value = failure.response?.data?.message || "Unable to open the linked appointment.";
+    if (lab !== store.lab || (fromPreview && requestId !== previewRequest)) return;
+    const target = fromPreview ? previewError : error;
+    target.value = failure.response?.data?.message || "Unable to open the linked appointment.";
   } finally {
     busy.value = false;
   }
@@ -282,7 +413,7 @@ function page(delta) {
   load();
 }
 
-watch(() => [store.lab, store.trainingMode], () => {
+watch(() => [store.lab, store.trainingMode, store.token], ([lab, training, token], _, onCleanup) => {
   request++;
   searchRequest++;
   clearTimeout(searchTimer);
@@ -297,7 +428,33 @@ watch(() => [store.lab, store.trainingMode], () => {
   offset.value = 0;
   members.value = [];
   scheduleOptions.value = [];
-  load();
+  mailboxes.value = [];
+  checking.value = false;
+  checkFailed.value = false;
+  loading.value = false;
+  if (!lab || training || !token) return;
+  let current = true;
+  onCleanup(() => {
+    closePreview();
+    current = false;
+    request++;
+    checks?.stop();
+    checks = undefined;
+  });
+  checks = startReplyChecks(async () => {
+    checking.value = true;
+    // Show saved replies immediately and avoid Gmail requests for disabled labs.
+    if (!enabled.value) await load();
+    if (!current || !enabled.value) return true;
+    const { data } = await api().post("family-email-replies/check-replies", {}, {
+      params: { lab }, timeout: 90000,
+    });
+    return data.complete;
+  }, async complete => {
+    checkFailed.value = !complete;
+    if (enabled.value) await load();
+    if (current) checking.value = false;
+  });
 }, { immediate: true });
 watch(open, value => { if (value) load(); });
 watch(view, () => { offset.value = 0; if (open.value) load(); });

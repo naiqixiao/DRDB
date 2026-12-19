@@ -3,7 +3,9 @@ const asyncHandler = require("express-async-handler");
 const { Op, literal } = require("sequelize");
 const checkAuth = require("../middleware/check-auth");
 const model = require("../models/DRDB");
-const { enabled, resolveUncertainSend, uncertainSince } = require("../services/familyEmailTracking");
+const { enabled, checkReplies, resolveUncertainSend, uncertainSince } = require("../services/familyEmailTracking");
+const { replyProvider, replyText, summarizeReply } = require("../services/aiReplyGuidance");
+const { previewReply } = require("../services/familyReplyPreview");
 const { getRequester } = require("../services/reengagementService");
 const { findScheduleForLab } = require("../services/scheduleService");
 
@@ -44,7 +46,7 @@ async function visibleBookings(labId, ids, transaction) {
   const unique = [...new Set(ids.filter(Boolean))];
   if (!unique.length) return bookings;
   const rows = await model.schedule.findAll({
-    where: { id: unique }, transaction, attributes: ["id", "AppointmentTime"],
+    where: { id: unique }, transaction, attributes: ["id", "AppointmentTime", "Status", "Completed"],
     include: [
       { model: model.family, required: true, attributes: ["NamePrimary"], where: { TrainingSet: false } },
       { model: model.appointment, attributes: ["id"],
@@ -106,6 +108,10 @@ async function uncertainSends(labId) {
     appointmentTime: schedules.get(send.scheduleId)?.AppointmentTime,
   }));
 }
+
+router.post("/check-replies", asyncHandler(async (req, res) => {
+  res.json({ complete: await checkReplies(req.replyLab) });
+}));
 
 router.get("/", asyncHandler(async (req, res) => {
   const labId = req.replyLab;
@@ -215,6 +221,59 @@ router.get("/schedules", asyncHandler(async (req, res) => {
       family: row.Family.NamePrimary, email: row.Family.Email,
       studies: [...new Set(row.Appointments.map(appointment => appointment.Study.StudyName))],
     })));
+}));
+
+const loadPreview = asyncHandler(async (req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  const labId = req.replyLab;
+  const unavailable = () => res.status(404).json({ message: "This reply is no longer available. Refresh Family replies and try again." });
+  const root = await model.familyEmailReply.findOne({
+    where: { id: Number(req.params.id) || 0, labId, ...views.open },
+  });
+  if (!root) return unavailable();
+  const [scheduleId] = await bookingIds(labId, [root]);
+  const booking = scheduleId && (await visibleBookings(labId, [scheduleId])).get(scheduleId);
+  if (!booking) return unavailable();
+
+  // Additional replies in an open conversation are folded into the original row.
+  const latest = await model.familyEmailReply.findOne({
+    where: {
+      labId, account: root.account, threadId: root.threadId, kind: "parent",
+      [Op.or]: [{ id: root.id }, { parentId: root.id, status: "linked" }],
+    },
+    order: [["receivedAt", "DESC"], ["id", "DESC"]],
+  });
+  if (!latest?.messageId || (latest.scheduleId && latest.scheduleId !== scheduleId)) return unavailable();
+  try {
+    const preview = await previewReply(labId, latest);
+    if (!preview) return unavailable();
+    res.locals = { ...res.locals, preview, booking, replyId: latest.id };
+  } catch (error) {
+    if (error.response?.status === 404 || error.code === 404) return unavailable();
+    return res.status(502).json({ message: "Could not load this message from Gmail. Try again or check the lab’s Google connection." });
+  }
+  next();
+});
+
+router.get("/:id/preview", loadPreview, (req, res) => {
+  const { preview, replyId } = res.locals;
+  res.json({ ...preview, replyId, aiProvider: replyText(preview) ? replyProvider() : null });
+});
+
+// Re-read the authorized message instead of accepting email text from the browser.
+router.post("/:id/guidance", loadPreview, asyncHandler(async (req, res) => {
+  const { preview, booking, replyId } = res.locals;
+  if (replyProvider() === "groq" && req.body?.provider !== "groq") return res.sendStatus(204);
+  if (req.body?.replyId !== replyId || req.body?.scheduleId !== booking.id) {
+    return res.status(409).json({ message: "The reply or appointment changed. Reopen Preview." });
+  }
+  try {
+    const result = await summarizeReply(req.replyLab, preview, booking);
+    if (!result) return res.sendStatus(204);
+    res.json(result);
+  } catch {
+    res.status(503).json({ message: "AI guidance is unavailable. Review the email directly." });
+  }
 }));
 
 router.get("/:id/schedule", asyncHandler(async (req, res) => {

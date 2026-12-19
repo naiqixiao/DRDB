@@ -589,15 +589,16 @@ minutes DRDB checks each enabled lab's Gmail mailbox.
   Check Sent mail, then choose **Found in Sent mail** or **Not sent** (which lets
   a pending reminder send again).
 
-DRDB stores message identifiers, booking links, and queue history; reply bodies
-stay in Gmail. Introduction emails and replies that start a new Gmail thread are
+DRDB stores message identifiers, booking links, and queue history. **Preview** in
+the bookings table fetches the latest parent reply from Gmail on demand. DRDB
+displays the text without saving the message body or loading images and attachments. Introduction emails and replies that start a new Gmail thread are
 handled in the mailbox. In every lab, sending email from DRDB requires the sender
 to be a member of that lab; Admins can send for any lab.
 
 ### Optional AI assistants
 
-DRDB has two opt-in, human-reviewed assistants: email personalization and a
-family participation summary. Nothing changes until a person accepts the
+DRDB offers optional AI help with outgoing emails, family reply interpretation
+and family participation summaries. Nothing changes until a person accepts the
 suggestion. Cloud providers (Groq) are limited to training-set or de-identified
 families unless `*_ALLOW_REAL_DATA=true` is set after the lab approves the
 provider's data-processing terms. See
@@ -619,6 +620,14 @@ AI_FAMILY_SUMMARY_ALLOW_REAL_DATA=false
 
 `AI_EMAIL_PROVIDER` or `AI_FAMILY_SUMMARY_PROVIDER` overrides the provider for one
 feature. For Ollama or Groq, see `server/.env.example`.
+
+When both `AI_EMAIL_ENABLED` and `AI_EMAIL_ALLOW_REAL_DATA` are true,
+**Preview** in Family replies offers a summary and suggested scheduling action.
+Local and Ollama providers run automatically on preview. Groq requires an
+explicit click per message. The provider receives reply text and booking
+status, time and time zone. Common quoted history and contact details are
+filtered, but the text may still identify a family. Use an approved provider.
+DRDB does not save the summary or apply schedule changes automatically.
 
 ### Upgrades and database safety
 

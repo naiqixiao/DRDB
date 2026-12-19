@@ -266,7 +266,7 @@ async function syncLab(labId) {
   const [claimed] = await model.familyEmailMailbox.update({
     lease, leaseUntil: new Date(Date.now() + LEASE_MS),
   }, { where: { id: mailbox.id, [Op.or]: [{ leaseUntil: null }, { leaseUntil: { [Op.lt]: new Date() } }] } });
-  if (!claimed) return;
+  if (!claimed) return false;
   const owner = { where: { id: mailbox.id, lease } };
   try {
     await mailbox.reload();
@@ -280,16 +280,17 @@ async function syncLab(labId) {
         leaseUntil: new Date(Date.now() + LEASE_MS),
       }, owner);
       // DATETIME can round two consecutive renewals to the same second.
-      if (!renewed && !(await model.familyEmailMailbox.count(owner))) return;
+      if (!renewed && !(await model.familyEmailMailbox.count(owner))) return false;
       await scanThread(gmail, scope, threadId);
       await model.familyEmailSend.update({ initialScanAt: new Date() }, {
         where: { id: tracked.filter(send => send.threadId === threadId && !send.initialScanAt).map(send => send.id) },
       });
     }
     // The cursor comes from the start of the run, so mail that arrived during it is seen next time.
-    await model.familyEmailMailbox.update({
+    const [saved] = await model.familyEmailMailbox.update({
       historyId: profile.historyId, lastSuccessAt: new Date(), syncError: null,
     }, owner);
+    return Boolean(saved) || Boolean(await model.familyEmailMailbox.count(owner));
   } finally {
     await model.familyEmailMailbox.update({ lease: null, leaseUntil: null }, owner);
   }
@@ -315,22 +316,32 @@ async function recordSyncError(labId, error) {
   await placeholder.update({ syncError });
 }
 
-async function syncEnabledLabs() {
-  for (const labId of enabledLabs()) {
-    try {
-      await syncLab(labId);
-    } catch (error) {
+// Page refreshes and the scheduler share the same mailbox scan. The database
+// lease in syncLab still protects against workers in other processes.
+const activeChecks = new Map();
+function checkReplies(labId) {
+  const id = Number(labId);
+  if (!enabled(id)) return Promise.resolve(false);
+  if (!activeChecks.has(id)) {
+    const check = syncLab(id).catch(async error => {
       try {
-        await recordSyncError(labId, error);
+        await recordSyncError(id, error);
       } catch (recordError) {
-        console.warn("Could not record the reply sync error for lab", labId, recordError.name);
+        console.warn("Could not record the reply sync error for lab", id, recordError.name);
       }
-      console.warn("Family email reply sync failed for lab", labId, error.code || error.name);
-    }
+      console.warn("Family email reply sync failed for lab", id, error.code || error.name);
+      return false;
+    }).finally(() => activeChecks.delete(id));
+    activeChecks.set(id, check);
   }
+  return activeChecks.get(id);
+}
+
+async function syncEnabledLabs() {
+  for (const labId of enabledLabs()) await checkReplies(labId);
 }
 
 module.exports = {
-  accept, enabled, prepareSend, syncEnabledLabs, syncLab, classify, matchSend,
+  accept, enabled, prepareSend, checkReplies, syncEnabledLabs, syncLab, classify, matchSend,
   recordReply, resolveUncertainSend, syncErrorMessage, uncertainSince, RESCAN_DAYS,
 };

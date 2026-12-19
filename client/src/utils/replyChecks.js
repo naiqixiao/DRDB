@@ -14,9 +14,12 @@ export function startReplyChecks(check, refresh) {
   }
   const timer = setInterval(tick, 5 * 60 * 1000);
   tick();
-  return () => {
-    stopped = true;
-    clearInterval(timer);
+  return {
+    refresh: tick,
+    stop() {
+      stopped = true;
+      clearInterval(timer);
+    },
   };
 }
 

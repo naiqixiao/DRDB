@@ -164,7 +164,12 @@ function gmail(account, method, route, params, data) {
   if ((m = route.match(/^messages\/([^/]+)$/))) {
     const message = mine().find((x) => x.id === m[1]);
     if (!message) throw httpError(404, "Requested entity was not found.");
-    return metadata(message, params?.metadataHeaders);
+    const result = metadata(message, params?.metadataHeaders);
+    if (params?.format === "full") {
+      result.payload.mimeType = "text/html";
+      result.payload.body = { data: Buffer.from(message.html || "").toString("base64url") };
+    }
+    return result;
   }
   if ((m = route.match(/^threads\/([^/]+)$/))) {
     const messages = mine().filter((x) => x.threadId === m[1]).sort((a, b) => a.internalDate - b.internalDate);

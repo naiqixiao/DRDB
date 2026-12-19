@@ -7,7 +7,7 @@ test("checks on entry, retries after five minutes and stops when leaving", async
   t.mock.timers.enable({ apis: ["setInterval"] });
   const results = [];
   let attempts = 0;
-  const stop = startReplyChecks(async () => {
+  const { stop } = startReplyChecks(async () => {
     if (++attempts === 1) throw new Error("offline");
     return true;
   }, complete => results.push(complete));
@@ -27,7 +27,7 @@ test("slow checks never overlap or update a page that has been left", async t =>
   t.mock.timers.enable({ apis: ["setInterval"] });
   let resolve;
   let attempts = 0;
-  const stop = startReplyChecks(() => {
+  const { stop } = startReplyChecks(() => {
     attempts++;
     return new Promise(done => { resolve = done; });
   }, () => assert.fail("unmounted page refreshed"));
@@ -49,7 +49,7 @@ test("saved replies appear without clicking Follow-ups and refresh across pages"
   };
   const statuses = { 1: { status: "active" }, 2: { status: "responded", unseen: false } };
   const offers = { async summaries() { return { data: statuses }; } };
-  const stop = startReplyChecks(async () => "unsupported", async () => {
+  const { stop } = startReplyChecks(async () => "unsupported", async () => {
     counts.push(await countSavedReplies(schedule, offers, false, () => true));
   });
   await flush();
@@ -68,4 +68,21 @@ test("switching modes discards an unfinished count", async () => {
     return { data: { schedules: [{ id: 1 }] } };
   } };
   assert.equal(await countSavedReplies(schedule, {}, true, () => current), undefined);
+});
+
+test("manual refresh checks immediately, shares the timer guard and preserves the five-minute cadence", async t => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const results = [];
+  let calls = 0;
+  const checks = startReplyChecks(async () => ++calls !== 2, complete => results.push(complete));
+  await flush();
+  t.mock.timers.tick(60000);
+  await Promise.all([checks.refresh(), checks.refresh()]);
+  assert.deepEqual(results, [true, false]);
+  t.mock.timers.tick(240000);
+  await flush();
+  assert.deepEqual(results, [true, false, true]);
+  checks.stop();
+  await checks.refresh();
+  assert.equal(calls, 3);
 });

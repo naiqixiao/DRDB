@@ -309,8 +309,10 @@
         <p class="step-num">Step 1</p>
         <h3>Open the queue from Study appointments</h3>
         <ol>
-          <li>On the <strong>Study appointments</strong> page, next to <strong>Family replies</strong> (<span class="num">1</span>), a short list shows each booking with an open parent reply — family, appointment, latest reply, status (<span class="num">2</span>) — so you can jump straight to <strong>Open in Gmail</strong> or <strong>Open appointment</strong> without opening the queue. Replies that still need an appointment match aren’t in this list; find them in the queue.</li>
+          <li>On the <strong>Study appointments</strong> page, next to <strong>Family replies</strong> (<span class="num">1</span>), a short list shows each booking with an open parent reply — family, appointment, latest reply, status (<span class="num">2</span>) — so you can jump straight to <strong>Preview</strong> or <strong>Open appointment</strong> without opening the queue. Replies that still need an appointment match aren’t in this list; find them in the queue.</li>
+          <li>If your lab enables AI for real family emails, <strong>Preview</strong> can show the family’s request, proposed timing and a <strong>Suggested next step</strong>. With Groq, select <strong>Summarize with Groq</strong> to send the reply text for review. Verify the original email before clicking <strong>Open appointment</strong>. You decide whether to change the schedule.</li>
           <li>Click <strong>Family replies</strong> for the full dialog. Three views split the work: <strong>Open</strong> (parent replies still needing action), <strong>Delivery and automatic</strong> (bounces and auto-replies, with a count), and <strong>Resolved</strong> (the history).</li>
+          <li>Opening or refreshing <strong>Study appointments</strong> checks Gmail for new replies. The list refreshes every five minutes, even with the dialog closed. Use the refresh button beside <strong>Family replies</strong> or inside the dialog to check immediately.</li>
           <li>Inside the dialog, <strong>Last synced</strong> tells you how fresh the list is. If syncing is more than 15 minutes behind or the mailbox can’t be read, a warning appears — on the page and in the dialog — telling you to check Gmail directly until it recovers.</li>
         </ol>
         <p class="tip">The queue is your lab’s only. Replies and bookings from another lab can’t be opened in DRDB, even by direct link — access is enforced on the server, not just in the menu. Admins are the exception: they can open any lab’s queue.</p>
@@ -327,8 +329,8 @@
               <tr class="grid-head"><th>Family</th><th>Appointment</th><th>Latest parent reply</th><th>Status</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              <tr class="row"><td class="name">Leila Ahmadi</td><td>#4471 · 2027-01-21 10:00</td><td>Jan 12, 10:42 AM</td><td>New</td><td><span class="btn btn-text btn-small">Open in Gmail</span> <span class="btn btn-tonal btn-small">Open appointment</span></td></tr>
-              <tr class="row"><td class="name">Daniel Okonkwo</td><td>#3925 · No time set</td><td>Jan 11, 4:18 PM</td><td>In progress</td><td><span class="btn btn-text btn-small">Open in Gmail</span> <span class="btn btn-tonal btn-small">Open appointment</span></td></tr>
+              <tr class="row"><td class="name">Leila Ahmadi</td><td>#4471 · 2027-01-21 10:00</td><td>Jan 12, 10:42 AM</td><td>New</td><td><span class="btn btn-text btn-small">Preview</span> <span class="btn btn-tonal btn-small">Open appointment</span></td></tr>
+              <tr class="row"><td class="name">Daniel Okonkwo</td><td>#3925 · No time set</td><td>Jan 11, 4:18 PM</td><td>In progress</td><td><span class="btn btn-text btn-small">Preview</span> <span class="btn btn-tonal btn-small">Open appointment</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -576,7 +578,7 @@
       <div class="ref">
         <h4>Reading replies safely</h4>
         <ul>
-          <li>Reply <strong>bodies stay in Gmail</strong>. The queue carries the metadata you need to act: received time, family, booking, assignee, status, outcome.</li>
+          <li>Select <strong>Preview</strong> in the bookings table to read the latest parent reply inside DRDB. DRDB fetches the text from Gmail on demand without saving a copy. Attachments and remote images are omitted.</li>
           <li><strong>Open in Gmail</strong> opens the message in the <strong>lab mailbox account</strong> — confirm before the pilot that every student can open those links in their browser.</li>
           <li>Sending through DRDB is restricted to members of the sending lab (Admins excepted), which applies to all labs, not just tracked ones.</li>
         </ul>
