@@ -59,7 +59,7 @@
     .decide { width: 100%; border-collapse: collapse; background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: 12px; overflow: hidden; font-size: 0.86rem; }
     .decide th { text-align: left; font-family: var(--font-mono); font-size: 0.64rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted); background: #F1F5F9; padding: 0.7rem 1rem; }
     .decide td { padding: 0.7rem 1rem; border-top: 1px solid var(--color-rule); color: var(--color-muted); line-height: 1.5; vertical-align: top; }
-    .decide td:last-child { color: var(--color-ink); font-weight: 600; white-space: nowrap; }
+    .decide td:last-child { color: var(--color-ink); font-weight: 600; }
 
     /* ---------- flowchart ---------- */
     .diagram-container { width: 100%; overflow-x: auto; margin: 1.5rem 0 1rem; }
@@ -172,45 +172,149 @@
     .ref li { margin-bottom: 0.35rem; }
     .section-title { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin: 2.5rem 0 0.25rem; padding-top: 2rem; border-top: 1px solid var(--color-rule); }
     footer { margin-top: 1.5rem; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--color-soft); line-height: 1.6; }
+    .family-note { margin: 10px 0; padding: 10px 12px; border-left: 4px solid #1565c0; background: #eff6ff; color: #172b46; line-height: 1.5; }
+    .family-note strong { display: block; margin-bottom: 3px; }
+    .reply-count { display: inline-block; margin-left: 6px; padding: 2px 6px; border-radius: 1rem; color: white; background: #b91c1c; }
+    .step > * { min-width: 0; }
+    .shot { overflow-x: auto; }
+    @media (max-width: 600px) {
+      body { padding: 1.5rem 1rem; }
+      .contexts, .cards, .step { grid-template-columns: minmax(0, 1fr); }
+      .decide th, .decide td { padding: 0.5rem; overflow-wrap: anywhere; }
+      .decide { table-layout: fixed; }
+      .decide th:nth-child(2) { width: 23%; }
+      .shot .card, .shot .dlg { min-width: 370px; }
+      footer { overflow-wrap: anywhere; }
+    }
+    .handoff { margin: 1.4rem 0; padding: 1rem; background: white; border: 1px solid var(--color-rule); border-radius: 14px; }
+    .handoff svg { display: block; width: 100%; font: 16px var(--font-sans); fill: var(--color-ink); text-anchor: middle; }
+    .handoff .actor { font-weight: 700; font-size: 17px; }
+    .handoff .phase { font: 600 13px var(--font-mono); letter-spacing: .08em; text-anchor: start; }
+    .handoff .message { paint-order: stroke; stroke: white; stroke-width: 7; stroke-linejoin: round; }
+    .handoff figcaption, .handoff ol { font-size: .9rem; line-height: 1.55; color: var(--color-muted); }
+    .handoff figcaption { border-top: 1px solid var(--color-rule); padding-top: .8rem; }
+    .handoff ol { display: none; padding-left: 1.2rem; }
+    .handoff li { margin-bottom: .8rem; }
+    .holds { margin: 1.2rem 0; }
+    .holds th:first-child { width: 34%; }
+    .holds td:last-child { font-weight: 400; }
+    .part .shared-room { margin: 1rem 0; padding: 1rem; background: #eff6ff; border-left: 4px solid var(--color-link); }
+    @media (max-width: 960px) {
+      .handoff svg { display: none; }
+      .handoff ol { display: block; }
+      .holds th:nth-child(2) { width: auto; }
+    }
   </style>
 </head>
 <body>
   <div class="frame">
     <p class="eyebrow">Guide · DRDB · Researcher view</p>
-    <h1>Three Times, One Form: Offering Appointment Slots</h1>
-    <p class="lede">An interested family almost always asks the same thing: <em>when are you free?</em> Instead of an email shuffle — two weeks of “does Tuesday work?” — DRDB bundles up to three appointment times into <strong>one Google Form</strong>. The family taps a time, or suggests their own. DRDB checks the testing room live while you pick, reads the form’s answer every ten minutes, notifies the recruiter with a red dot, and leaves the booking exactly where it has always been: <strong>your call, in the usual flow</strong>. A response never books anything by itself.</p>
+    <h1>Offer appointment times with Google Forms</h1>
+    <p class="lede">Send a family up to three times in one email. When they reply, open <strong>Study appointments → Follow-ups</strong> to see their choice and any note they left. You still need to check availability and confirm the booking.</p>
     <p class="note">The screens below are illustrations of the real pages. Every family, child, researcher and study in them is made up.</p>
 
     <nav class="toc">
+      <a href="#overview">Recruitment overview</a>
       <a href="#context">When this helps</a>
       <a href="#compose">Part 1 · Building the offer</a>
+      <a href="#tentative-events">Tentative calendar events</a>
       <a href="#respond">Part 2 · The family chooses</a>
       <a href="#reference">Good to know</a>
     </nav>
+
+    <section class="part" id="overview">
+      <p class="eyebrow">Recruitment overview</p>
+      <h2>From a family’s interest to a confirmed visit</h2>
+      <p>When several developmental studies share a room, one student may send the offer and another may handle the reply. DRDB keeps both steps on the family’s schedule so the next researcher can pick up where the first left off.</p>
+      <figure class="handoff">
+        <svg viewBox="0 0 1200 700" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="recruitment-title recruitment-desc">
+          <title id="recruitment-title">How an in-person study visit gets booked</title>
+          <desc id="recruitment-desc">DRDB checks the room, creates a form and tentative events, sends the researcher’s email, reads the family’s reply, clears the events and notifies the researcher who then reviews and confirms the visit.</desc>
+          <defs>
+            <marker id="visit-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#475569"/></marker>
+            <marker id="visit-alert" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b45309"/></marker>
+          </defs>
+          <path d="M114 62V684" stroke="#94a3b8" stroke-dasharray="4 5"/>
+          <rect x="12" y="12" width="204" height="50" rx="10" fill="#eff6ff"/>
+          <text class="actor" x="114" y="43" fill="#1e3a8a">Researcher</text>
+          <path d="M357 62V684" stroke="#94a3b8" stroke-dasharray="4 5"/>
+          <rect x="255" y="12" width="204" height="50" rx="10" fill="#1e3a8a"/>
+          <text class="actor" x="357" y="43" fill="white">DRDB</text>
+          <path d="M600 62V684" stroke="#94a3b8" stroke-dasharray="4 5"/>
+          <rect x="498" y="12" width="204" height="50" rx="10" fill="#eff6ff"/>
+          <text class="actor" x="600" y="43" fill="#1e3a8a">Google Calendar</text>
+          <path d="M843 62V684" stroke="#94a3b8" stroke-dasharray="4 5"/>
+          <rect x="741" y="12" width="204" height="50" rx="10" fill="#eff6ff"/>
+          <text class="actor" x="843" y="43" fill="#1e3a8a">Google Forms</text>
+          <path d="M1086 62V684" stroke="#94a3b8" stroke-dasharray="4 5"/>
+          <rect x="984" y="12" width="204" height="50" rx="10" fill="#eff6ff"/>
+          <text class="actor" x="1086" y="43" fill="#1e3a8a">Family</text>
+          <rect x="0" y="78" width="1200" height="30" rx="5" fill="#f1f5f9"/>
+          <text class="phase" x="14" y="98">01   OFFER TIMES</text>
+          <rect x="0" y="315" width="1200" height="30" rx="5" fill="#f1f5f9"/>
+          <text class="phase" x="14" y="335">02   RECEIVE THE REPLY</text>
+          <rect x="0" y="514" width="1200" height="30" rx="5" fill="#f1f5f9"/>
+          <text class="phase" x="14" y="534">03   CONFIRM THE VISIT</text>
+          <path d="M119 141H352" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="235.5" y="132" fill="#475569">Choose 1–3 times</text>
+          <path d="M362 181H595" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="478.5" y="172" fill="#475569">Check room availability</text>
+          <path d="M362 221H838" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="600.0" y="212" fill="#475569">Create one form for the family</text>
+          <path d="M362 261H595" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="478.5" y="252" fill="#475569">Add tentative events</text>
+          <path d="M362 301H1081" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="721.5" y="292" fill="#475569">Email the time links when the researcher selects Send email</text>
+          <path d="M1081 378H848" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="964.5" y="369" fill="#475569">Submit choice and note</text>
+          <path d="M838 418H362" stroke="#475569" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="600.0" y="409" fill="#475569">DRDB reads the reply on its next check</text>
+          <path d="M362 458H595" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="478.5" y="449" fill="#475569">Remove all tentative events</text>
+          <path d="M352 498H119" stroke="#b45309" stroke-width="1.8" marker-end="url(#visit-alert)"/>
+          <text class="message" x="235.5" y="489" fill="#b45309">Email and flag Follow-ups</text>
+          <path d="M119 577H352" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="235.5" y="568" fill="#475569">Review reply and note</text>
+          <path d="M362 617H595" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="478.5" y="608" fill="#475569">Recheck the room</text>
+          <path d="M119 657H352" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="235.5" y="648" fill="#475569">Confirm the visit</text>
+          <path d="M362 657H595" stroke="#475569" stroke-width="1.8" marker-end="url(#visit-arrow)"/>
+          <text class="message" x="478.5" y="648" fill="#475569">Add the booked visit</text>
+        </svg>
+        <ol>
+          <li><strong>Researcher → DRDB.</strong> Choose up to three times. DRDB checks Google Calendar, creates a Google Form and adds tentative room events.</li>
+          <li><strong>DRDB → Family.</strong> Preview the email and send the time links. The family chooses an option, adds a note if needed and presses Submit in Google Forms.</li>
+          <li><strong>Google Forms → DRDB.</strong> DRDB checks for replies every five minutes, removes all tentative events on a valid reply, emails the researcher and updates Follow-ups.</li>
+          <li><strong>Researcher → Calendar.</strong> Review the reply in DRDB, recheck the room and confirm the visit to create the booked event.</li>
+        </ol>
+        <figcaption>This example follows a family who selects an offered time for an in-person visit. If none work, review any suggestion in <a href="#respond">Follow-ups</a> and agree on a new time. Online visits skip the room calendar steps.</figcaption>
+      </figure>
+    </section>
 
     <!-- ================= CONTEXT ================= -->
     <section id="context">
       <div class="contexts">
         <div class="context">
           <span class="tag">The family is ready to book</span>
-          <h3>The three-email shuffle, replaced</h3>
-          <p>Answering an interested family used to mean typing times into an email, hoping someone clicks, and chasing the reply later. <strong>Offer times</strong> sends the same three choices as a short form with one answer per family — and tells you the moment a response lands.</p>
+          <h3>When to offer times</h3>
+          <p>Use one form when the family is ready to choose a visit time or needs to change an existing appointment.</p>
           <ul class="quotes">
             <li><em>"We’d love to come in — when are you free?"</em><span>Answer with one offer of up to three times, not a back-and-forth</span></li>
             <li><em>"Can we push to next week instead?"</em><span>A Rescheduling schedule · offer three new times, old time untouched</span></li>
             <li><em>"None of those work — are Saturdays ever possible?"</em><span>The form has “None of these times work” · their words reach you in DRDB</span></li>
-            <li><em>"Sorry for the late reply — we’re still interested!"</em><span>Schedule closed as stale months ago · the offer quietly reopens it as TBD</span></li>
+            <li><em>“We’re still interested!”</em><span>Check whether a new offer can reopen a schedule closed as stale.</span></li>
           </ul>
         </div>
         <div class="context">
           <span class="tag">What this fixes</span>
           <h3>Why not just type times into an email?</h3>
-          <p>Typed-in times cross each other up, get forwarded, and get half-answered. The offer is a record: the slots, the family’s exact answer, and who has to act on it.</p>
+          <p>DRDB keeps the offered times, the family’s reply and the next booking step together on the schedule.</p>
           <ul class="quotes">
             <li>“Does Tuesday 10 work?” — nobody checked the room calendar.<span>Now: every slot is live-checked against the testing room, conflicts explained</span></li>
             <li>Three families answer an emailed list; two land in the same hour.<span>Now: other families’ offered and chosen times show up on your picker</span></li>
-            <li>The family answers on Sunday; the student who emailed them doesn’t see it until Thursday.<span>Now: email plus a red dot for the recruiter, on the schedule row</span></li>
-            <li>“We thought we were booked.” Nobody confirmed anything.<span>Now: the response is a wish — you still book it deliberately in the usual flow</span></li>
+            <li>A colleague receives the reply while you’re on duty.<span>The whole lab can find pending replies under Follow-ups.</span></li>
+            <li>The family assumes the visit is booked.<span>The email explains that the lab will confirm separately.</span></li>
           </ul>
         </div>
       </div>
@@ -339,8 +443,8 @@
         <h3>Pick times, watch the room check</h3>
         <ul>
           <li>Choose the <strong>Appointment duration</strong> first (<span class="num">2</span>) — <strong>1 hour (default)</strong>, or another value from the dropdown (30–180 minutes). The duration you pick is used for every slot, the room check, and the calendar event when the visit is booked.</li>
-          <li>Add one to three rows with the same date and time controls as booking, in your <strong>lab’s time zone</strong>. Each row gets a live chip (<span class="num">2</span>): <strong>Fully available</strong>, <strong>Partially available</strong>, <strong>Unavailable</strong>, or <strong>Availability unknown</strong> if the calendar can’t be read. A slot the calendar has clear but another family is already deciding on shows <strong>Free, but offered to another family</strong> in amber instead of the green chip.</li>
-          <li>Under each row, every conflict is explained (<span class="num">3</span>): a <strong>booked study appointment</strong> (with its studies and time), a time <strong>offered to</strong> or <strong>chosen by another family</strong>, or an <strong>other event on the room calendar</strong>. The row’s own schedule never lists its own bookings. You decide whether to move the time or go ahead.</li>
+          <li>Choose one to three distinct future times. Avoid times skipped or repeated when the clocks change. Enter each time with the same date and time controls as booking, in your <strong>lab’s time zone</strong>. Each row gets a live chip (<span class="num">2</span>): <strong>Fully available</strong>, <strong>Partially available</strong>, <strong>Unavailable</strong>, or <strong>Availability unknown</strong> if the calendar can’t be read. A slot the calendar has clear but another family is already deciding on shows <strong>Free, but offered to another family</strong> in amber instead of the green chip.</li>
+          <li>Under each row, every conflict is explained (<span class="num">3</span>): a <strong>booked study appointment</strong> (with its studies and time), a time <strong>offered to</strong> or <strong>chosen by another family</strong>, or <strong>another event on the room calendar</strong>. The row’s own schedule never lists its own bookings. You decide whether to move the time or go ahead.</li>
         </ul>
         <p>When you click <strong>Create form</strong> (<span class="num">4</span>), the room calendar is checked once more. If any time is not fully free on the calendar — even a conflict you already saw — a <em>“Room availability changed”</em> popup lists the conflicts and offers <strong>Review times</strong> or <strong>Create anyway</strong>. Unknown availability asks for confirmation too. A time that is free on the calendar but offered to another family does not trigger the popup; that warning lives only in the picker, so check it there.</p>
       </div>
@@ -363,7 +467,7 @@
           </div>
           <ul class="conflict-list" style="margin: 8px 0 0 0; padding-left: 18px; font-size: 10px; color: #6B7280; line-height: 1.6;">
             <li><span style="color:#DC2626;">📅</span> Booked study appointment: Word Learning in Toddlers, 2:00–3:00 PM</li>
-            <li><span style="color:#B45309;">🕑</span> Offered to another family (Baby Faces), 2:30–3:30 PM; reply due Jan 24 <span class="callout inline">3</span></li>
+            <li><span style="color:#B45309;">🕑</span> Offered to another family (Baby Faces), 2:30–3:30 PM; reply due Jan 19 <span class="callout inline">3</span></li>
           </ul>
         </div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px;">
@@ -377,13 +481,13 @@
     <section class="step">
       <div>
         <p class="step-num">Step 3</p>
-        <h3>Create the form, send the note</h3>
+        <h3>Create the form and preview the email</h3>
         <ol>
-          <li><strong>Create form</strong> builds one Google Form with a required question listing your times plus <strong>None of these times work</strong>. That last choice opens a second field where the family can type a day that suits them — so a family you’d otherwise lose gets heard. DRDB then shows the <strong>offered times with their form links</strong> (<span class="num">5</span>): each link opens the same form with that time already selected.</li>
-          <li>Send uses the DRDB composer you know, and it only opens <em>after</em> the offer is saved. Use <strong>Copy reply</strong> to paste the draft into the family’s original invitation thread; <strong>Preview</strong> then <strong>Send email</strong> stay explicit — nothing goes out on its own.</li>
-          <li>The email lists each time as a link, says the deadline, and reminds the family to press <strong>Submit</strong> (<span class="num">6</span>) — a filled-in form that’s never submitted is the most common non-reply there is.</li>
+          <li>Select <strong>Create form</strong>. Check the status messages for the Google Form and any tentative room events. For in-person visits with a room calendar, DRDB adds a <strong>Tentative study visit</strong> for each option. Others can still book the room.</li>
+          <li>The email draft opens after saving. Use <strong>Back</strong> to inspect the form links (<span class="num">5</span>) and hold deadline. Choose <strong>Draft email</strong> to return. Each time link normally opens the same form with that option selected.</li>
+          <li>Choose <strong>Preview</strong> to check the links, deadline and red <strong style="color:#b91c1c">Submit</strong> reminder above the times (<span class="num">6</span>). Choose <strong>Send email</strong> and check the send status, or use <strong>Copy reply</strong> to paste the text into an existing thread.</li>
         </ol>
-        <p class="tip">If Google won’t yield the prefill format one day, DRDB says so: the offer still works with <strong>one plain form link</strong>, and families choose their time inside the form.</p>
+        <p class="tip">If DRDB can’t preselect the times, it supplies one form link. Families select their time in the form. If a time has passed before you send, reopen the offer and replace it with future times.</p>
       </div>
       <div style="display: grid; gap: 14px;">
         <div class="shot ui" style="padding: 30px 18px 22px;">
@@ -403,6 +507,7 @@
                   <tr class="row"><td>Saturday, January 23 at 9:30 AM</td><td style="text-align: right;"><span class="btn btn-text btn-small">Open</span></td></tr>
                 </tbody>
               </table>
+              <p class="caption">3 tentative holds on the room calendar. Hold deadline: Jan 14, 10:00 AM.</p>
               <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px;">
                 <span class="btn btn-grey btn-small" style="color:#DC2626;">Withdraw</span>
                 <span style="display: inline-flex; gap: 6px;"><span class="btn btn-text btn-small">Replace offer</span><span class="btn btn-flat btn-small">Draft email</span></span>
@@ -415,31 +520,52 @@
           <div class="email">
             <div class="subj">From: <b>Infant Cognition Lab</b> · Subject: <b>Choose a time for Nora’s study visit</b></div>
             <p>Dear Leila,</p>
-            <p>Thank you for your interest in our study with Nora! Here are some times that could work for your visit:</p>
+            <p>Click the time that works best for you. The form opens with that time selected; please press <strong style="color:#b91c1c">Submit</strong> to send it to us.</p>
             <ul style="padding-left: 18px; margin-bottom: 8px; color:#1E40AF;">
               <li>Wednesday, January 20 at 10:00 AM</li>
               <li>Friday, January 22 at 10:00 AM</li>
               <li>Saturday, January 23 at 9:30 AM</li>
             </ul>
-            <p>Click the time that works best for you. The form opens with that time selected; please press <strong>Submit</strong> to send it to us. If none of these times work, open the form, choose “None of these times work”, and tell us which days and times suit you.</p>
+            <p>If none of these times work, <span style="color:#1E40AF">open this link</span> and tell us which days and times suit you.</p>
             <p>Please respond by <strong>Tuesday, January 19 at 10:00 AM EST</strong>. We will confirm your appointment separately once we hear from you.</p>
-            <p class="caption" style="margin-bottom: 0;">Same recipient, preview and send flow as every other DRDB email — <b>Copy reply</b> pastes it into the invitation thread.</p>
+            <p class="caption">Copy reply copies the draft. You still need to paste and send it.</p>
           </div>
         </div>
       </div>
     </section>
 
     <!-- ================= PART 2 ================= -->
+    <section class="part" id="tentative-events">
+      <p class="eyebrow">Shared rooms · Google Calendar</p>
+      <h2>Tentative calendar events</h2>
+      <p class="shared-room"><strong>You don’t need to wait for another student to delete a tentative event.</strong> A calendar entry called <strong>Tentative study visit</strong> tells you another project offered that time. Google Calendar still treats the room as free. Check the room in DRDB before confirming your visit and leave the other project’s entry in place.</p>
+      <h3>When the events appear</h3>
+      <p>When you select <strong>Create form</strong> for an in-person visit with a linked room calendar, DRDB creates one tentative event per offered time using the visit duration. This happens before you send the email. Check the creation messages, then open <strong>Offered times</strong> to see the count and hold deadline. Online-only offers skip this step.</p>
+      <table class="decide holds" aria-label="When DRDB removes tentative calendar events">
+        <thead><tr><th>What happens</th><th>What happens to the tentative events</th></tr></thead>
+        <tbody>
+          <tr><td>The family opens a link</td><td>The events stay in place until a valid submission or another removal condition below.</td></tr>
+          <tr><td>The family submits a reply</td><td>DRDB removes <strong>all</strong> tentative events when it records the reply, including the chosen time. Suggesting an alternative or declining all options also clears them.</td></tr>
+          <tr><td>48 hours pass after creation</td><td>DRDB removes any remaining holds automatically. The clock starts when the offer is created. Sending the email later does not extend it. The family can still answer until <strong>Respond by</strong>.</td></tr>
+          <tr><td>The offer expires, is withdrawn or is replaced</td><td>DRDB clears the old events. A replacement offer gets its own events and a new 48-hour deadline.</td></tr>
+          <tr><td>The schedule is cancelled or rejected</td><td>DRDB clears the events, including when it automatically rejects a stale schedule. In that automatic case, the form stays open until its own deadline.</td></tr>
+          <tr><td>You confirm while holds remain</td><td>Choose <strong>OK</strong> to remove them now or <strong>Cancel</strong> to keep them until the original deadline. The booking is already saved. To clear them sooner, open the closed offer and choose <strong>Remove holds</strong>.</td></tr>
+        </tbody>
+      </table>
+      <p><strong>Example.</strong> On Monday at 9 AM, Project A offers three Friday times. On Tuesday, Project B sees a tentative event for Friday at 10 AM. Project B can check the room and book it if available. If Project A’s family later picks that same time, Project A should use <strong>Check room</strong> and offer alternatives if the room is now booked.</p>
+      <p class="tip">With no reply, Project A’s tentative events are due for removal Wednesday at 9 AM. Cleanup runs on the next check. If Google is unavailable, <strong>Removal pending</strong> means DRDB will retry. A lingering tentative entry still leaves the room free.</p>
+    </section>
+
     <section class="part" id="respond">
       <p class="eyebrow">Part 2</p>
       <h2>The family chooses</h2>
-      <p>Now the form works without you. DRDB reads it every ten minutes, and the <strong>earliest valid response wins</strong> — a second submission can’t undo the first. At the deadline DRDB closes the form on its next poll, within about ten minutes, and ignores any answer submitted after the deadline; what’s left is yours: read the answer, recheck the room, and book in the usual flow.</p>
+      <p>The family can choose a time or select <strong>None of these times work</strong> and optionally suggest a date and time range. Anyone can add a note under <strong>Anything else we should know?</strong> The family must press <strong>Submit</strong>. Opening the link alone leaves the offer unanswered.</p>
     </section>
 
     <div class="diagram-container">
       <svg class="flow" viewBox="0 0 1280 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="o2-title o2-desc">
         <title id="o2-title">Time offer response lifecycle</title>
-        <desc id="o2-desc">After the form is sent the offer waits for the family; when they reply, DRDB records it within ten minutes — a picked slot can be booked after a room recheck, a suggested alternative leads to new times, and a response alone never books anything.</desc>
+        <desc id="o2-desc">DRDB checks for replies every five minutes. Review a chosen time before booking. If no time works, review any suggestion and contact the family.</desc>
         <defs>
           <marker id="o2-arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#475569"/></marker>
           <marker id="o2-arrow-accent" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#B45309"/></marker>
@@ -457,7 +583,7 @@
         <line x1="300" y1="180" x2="1240" y2="180" stroke="rgba(30,58,138,0.10)"/>
         <rect x="300" y="140" width="940" height="300" rx="16" fill="none" stroke="#E2E8F0" stroke-width="1.2"/>
         <text x="324" y="165" fill="#1E3A8A" font-size="11" font-weight="500" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.18em">OFFER LIFECYCLE</text>
-        <text x="1216" y="165" fill="rgba(30,58,138,0.55)" font-size="11" font-weight="500" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.18em" text-anchor="end">POLLED EVERY 10 MINUTES · ONE RESPONSE WINS</text>
+        <text x="1216" y="165" fill="rgba(30,58,138,0.55)" font-size="11" font-weight="500" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.18em" text-anchor="end">CHECKED EVERY 5 MINUTES · FIRST VALID REPLY</text>
 
         <!-- connectors -->
         <path d="M280 232 L352 232" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#o2-arrow)"/>
@@ -468,12 +594,12 @@
         <!-- chips -->
         <rect x="568" y="206" width="56" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="596" y="220" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">REPLIED</text>
         <rect x="554" y="264" width="72" height="20" rx="10" fill="#FFFFFF" stroke="rgba(180,83,9,0.45)" stroke-width="1.2"/><text x="590" y="278" fill="#B45309" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">CHOSEN</text>
-        <rect x="832" y="280" width="104" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="884" y="294" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">SUGGESTED</text>
+        <rect x="832" y="280" width="104" height="20" rx="10" fill="#FFFFFF" stroke="rgba(30,58,138,0.16)" stroke-width="1.2"/><text x="884" y="294" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" letter-spacing="0.06em" text-anchor="middle">DECLINED</text>
 
         <!-- start -->
         <rect x="40" y="196" width="240" height="72" rx="36" fill="#1E3A8A" filter="url(#o2-lift-strong)"/>
         <text x="160" y="228" fill="#FFFFFF" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Form sent to family</text>
-        <text x="160" y="246" fill="rgba(255,255,255,0.72)" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">deadline: 7 days · last slot</text>
+        <text x="160" y="246" fill="rgba(255,255,255,0.72)" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">up to 7 days</text>
 
         <!-- waiting -->
         <rect x="360" y="200" width="200" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#o2-lift)"/>
@@ -493,8 +619,8 @@
         <text x="500" y="414" fill="#64748B" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">a response never books anything by itself</text>
 
         <rect x="700" y="330" width="260" height="64" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4" filter="url(#o2-lift)"/>
-        <text x="830" y="358" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">Family suggested a time</text>
-        <text x="830" y="376" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">review it · offer new times</text>
+        <text x="830" y="358" fill="#1E3A8A" font-size="13" font-weight="600" font-family="'Fira Sans', system-ui, sans-serif" text-anchor="middle">No offered time works</text>
+        <text x="830" y="376" fill="#475569" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">check for a suggestion</text>
         <text x="830" y="414" fill="#64748B" font-size="10" font-family="'Fira Code', ui-monospace, monospace" text-anchor="middle">Replace offer closes the old form</text>
       </svg>
     </div>
@@ -503,17 +629,18 @@
     <section class="step">
       <div>
         <p class="step-num">Step 1</p>
-        <h3>The family answers — you get told</h3>
+        <h3>Find replies in Follow-ups</h3>
         <ul>
-          <li>Within about ten minutes, the schedule row changes: a green <strong>Family chose a time</strong> (or <strong>Family suggested a time</strong>) chip, plus a <strong>red dot</strong> on the row’s chip and <strong>Offered times</strong> button (<span class="num">1</span>). The dot is for one person: the researcher responsible for the schedule, else whoever created the offer, else a lab manager, PI or Admin.</li>
-          <li>That person also gets a separate email (<span class="num">2</span>) — <em>“A family chose an appointment time”</em> — with the exact choice, the timestamp, and a link straight to the schedule. The email failing doesn’t hide the response: the red dot stays and the mail retries on its own.</li>
-          <li>The dot clears when that person opens the offer — through <strong>Offered times</strong> or the email’s link, which opens it directly — or when the schedule is booked or closed. Everyone else in the lab still sees the response — nothing is hidden in one person’s mailbox.</li>
+          <li>Open or refresh <strong>Study appointments</strong>. DRDB checks Google Forms immediately and every <strong>five minutes</strong> while the page is open. The server also checks every five minutes in the background.</li>
+          <li>The red number on <strong>Follow-ups</strong> counts pending replies for your lab in the current mode. Select it to see those schedules first, newest reply first. Opening a reply clears your personal unread dot but leaves the shared count in place while the reply still needs action.</li>
+          <li>Click the response chip (<span class="num">1</span>) or <strong>Offered times</strong>. The researcher responsible also gets an email (<span class="num">2</span>) with a link to the schedule. Look for <strong>Note from the family</strong> in both places before booking.</li>
         </ul>
-        <p class="tip">The form doesn’t collect emails, so in theory a forwarded link could be answered by someone else. If a response’s timing or wording looks off, glance at the submission in the form and sanity-check with the family before booking.</p>
+        <p class="tip">If the assigned researcher is unavailable, DRDB tries the offer creator, then a lab manager, PI or Admin. A delayed email doesn’t prevent the lab from reviewing a saved response.</p>
       </div>
       <div style="display: grid; gap: 14px;">
         <div class="shot ui" style="padding: 30px 18px 22px;">
           <span class="shot-label">Schedule table · answered</span>
+          <div class="btn btn-grey btn-small" style="margin-bottom:12px;text-transform:none">Follow-ups <span class="reply-count">1</span></div>
           <div class="card" style="padding: 12px 14px;">
             <div style="display: flex; gap: 14px; align-items: center;">
               <div style="flex: 1;">
@@ -536,8 +663,9 @@
             <p>Hi Priya,</p>
             <p>A family responded to the times you offered for schedule #4471 (Baby Faces) on Jan 13, 2027 at 9:26 AM.</p>
             <p>They chose <strong>Wednesday, January 20 at 10:00 AM</strong>.</p>
+            <div class="family-note"><strong>Note from the family</strong>Can we bring Nora’s older brother? He’ll be with us that morning.</div>
             <p><a href="#" style="color:#2563EB;">Open the schedule in DRDB</a> to follow up or book the appointment. A response does not book anything until you confirm it.</p>
-            <p class="caption" style="margin-bottom: 0;">Suggested-time replies arrive as <b>“A family suggested a different appointment time”</b> and point you to their message in DRDB.</p>
+            <p class="caption">If no offered time works, the subject is <b>“A family declined the offered times”</b>. Open the schedule to see any alternative.</p>
           </div>
         </div>
       </div>
@@ -547,12 +675,13 @@
     <section class="step">
       <div>
         <p class="step-num">Step 2</p>
-        <h3>Confirm the booking — the decision stays yours</h3>
+        <h3>Review the response and book</h3>
         <ol>
-          <li>Open the offer: the response sits at the top — <strong>The family chose Wednesday, January 20 at 10:00 AM</strong> — or <strong>None of the times worked</strong> with <em>They suggested: …</em> in the family’s own words.</li>
+          <li><strong>Family chose a time</strong> means the family picked one of your options. Review the selected time and any note in the pop-up. A submitted reply releases all tentative events, including the chosen time.</li>
           <li>For a chosen time, <strong>Check room</strong> re-runs the calendar check for that slot. If someone booked the room while the family was deciding, you’re warned before anything is saved, and you can offer new times instead.</li>
           <li><strong>Book this time</strong> (<span class="num">3</span>) hands off to the usual schedule dialog with the chosen time filled in — assign experimenters, confirm, done. Keep that time as it is: DRDB then saves the offer’s duration with the booking, so the calendar event is the right length, and closes the offer. If you change the time, it becomes an ordinary booking with the 1-hour default. If you already saw a warning and want it anyway, the button becomes <strong>Book anyway</strong>.</li>
-          <li>For a suggested time, reply to the family and use <strong>Replace offer</strong> with times that fit — or just book a negotiated time the usual way. The response record stays as history either way.</li>
+          <li><strong>Family suggested a time</strong> means there’s an alternative to review. <strong>No times worked</strong> means no alternative time was supplied. Check for a note in either case, then contact the family or use <strong>Replace offer</strong> to send new options.</li>
+          <li>In the scheduling dialog, use <strong>Preview email</strong> to review the confirmation before sending.</li>
         </ol>
       </div>
       <div class="shot ui" style="padding: 30px 18px 22px;">
@@ -566,6 +695,7 @@
             </div>
             <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 11px; line-height: 1.55;">
               <b>The family chose Wednesday, January 20 at 10:00 AM</b>
+              <div class="family-note"><strong>Note from the family</strong>Can we bring Nora’s older brother? He’ll be with us that morning.</div>
               <div class="sub" style="margin-top: 3px;">Responded Jan 13, 9:26 AM. A response does not book anything until you confirm it.</div>
             </div>
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
@@ -587,9 +717,9 @@
         <p class="step-num">Step 3</p>
         <h3>Deadlines, replacement, withdrawal</h3>
         <ul>
-          <li>The deadline is the <strong>earlier of seven days and the last offered time</strong>, shown as <em>Respond by …</em> everywhere. A reply that arrives before it wins — even mid-poll or seconds before expiry; one after it doesn’t.</li>
-          <li>At the deadline DRDB does a final read and closes the form. The form stays published so you can still review it; the family sees it no longer accepts responses.</li>
-          <li><strong>Replace offer</strong> closes the current form and opens a new one — old links visibly stop working. <strong>Withdraw</strong> pulls an offer. Confirming, closing or rejecting the schedule closes the form too.</li>
+          <li>Check <strong>Respond by</strong>. The form accepts replies until seven days after creation or the start of the last offered time, whichever comes first. The 48-hour calendar deadline is separate.</li>
+          <li>DRDB closes the form and makes a final check for timely submissions at expiry. One calendar month after creation, DRDB moves the Google Form to <strong>Drive Trash</strong>. The saved offer history and response remain in DRDB.</li>
+          <li><strong>Replace offer</strong> closes the old form and creates a new one. Send the new links. <strong>Withdraw</strong>, confirmation, cancellation or manual rejection closes the offer. Automatic rejection for staleness releases the holds but leaves an unanswered form open until its own deadline.</li>
           <li>If the family’s chosen time has <strong>already passed</strong> by the time you see it, DRDB keeps the reply and tells you — offer new times. A past slot can never be booked.</li>
         </ul>
       </div>
@@ -628,17 +758,16 @@
       <div class="ref">
         <h4>What the family sees</h4>
         <ul>
-          <li>One form, one tap: each email link opens with the matching time pre-selected, plus <strong>None of these times work</strong> leading to a free-text field for a better time.</li>
-          <li>They must still press <strong>Submit</strong> — the email says so. The form collects no emails or names (keep those in DRDB), and the title stays generic.</li>
+          <li>The form shows the choice, optional alternative date and time range, and optional note on one page. The note goes to the researcher by email.</li>
+          <li>The family must press <strong>Submit</strong>. DRDB records the first valid reply. For a correction, contact the family and agree on the change before booking.</li>
           <li>Anyone with the link can answer — so confirm anything that looks off with the family before booking.</li>
         </ul>
       </div>
       <div class="ref">
-        <h4>Offers and the room</h4>
+        <h4>Sharing a testing room</h4>
         <ul>
-          <li>Version 1 puts <strong>no hold on the room calendar</strong>: while a family decides, someone else can still book an offered time. The picker shows other families’ offered and chosen times, and the booking-time recheck warns if the room got taken.</li>
-          <li>An offer uses one testing room; a schedule spanning two in-person rooms is blocked with an explanation. Online-only offers skip the check entirely.</li>
-          <li>Saving an offer creates no calendar events at all — the room learns about the visit only when you book.</li>
+          <li>Another project’s tentative event leaves the room available. Check the calendar again before you confirm.</li>
+          <li>See <a href="#tentative-events">Tentative calendar events</a> for the 48-hour deadline, early removal and what to do if a hold remains.</li>
         </ul>
       </div>
       <div class="ref">
@@ -649,11 +778,11 @@
         </ul>
       </div>
       <div class="ref">
-        <h4>One response wins</h4>
+        <h4>Which reply counts?</h4>
         <ul>
-          <li>Polling runs every 10 minutes plus a final read at expiry; replies are matched by exact labels and ordered by submission time. The first valid, in-time response is recorded — once, even if the poll runs twice.</li>
+          <li>DRDB uses the earliest valid submission before the deadline, even if the next check runs later. A second submission cannot override it.</li>
           <li>Choices already past when submitted are ignored; a valid choice that passes before review is kept and prompts you for new times.</li>
-          <li>A response alone never creates an appointment, one email and one badge go out, and a failed email retries without duplicates.</li>
+          <li>If the family needs to change a submitted choice, review the schedule with them before confirming or sending a replacement offer.</li>
         </ul>
       </div>
       <div class="ref">
@@ -664,10 +793,10 @@
         </ul>
       </div>
       <div class="ref">
-        <h4>Later: tentative holds</h4>
+        <h4>If a reply seems missing</h4>
         <ul>
-          <li>Not live yet. If rooms really do get taken while families decide, a planned next step places <strong>48-hour tentative holds</strong> on the room calendar — Banana-yellow placeholder events. When the family picks a time, the other holds are released and the chosen one is kept 48 more hours for booking; all holds go on expiry, withdrawal, or a suggested-time reply.</li>
-          <li>DRDB is quietly measuring that already: each booking-time check records whether the room had been taken, and the numbers decide whether holds get built.</li>
+          <li>Refresh <strong>Study appointments</strong> and check that you’re in the right mode. Training and working schedules have separate counts. Completed schedules, families marked for no further contact and active deferrals are excluded.</li>
+          <li>A refresh warning means the saved list may be out of date. DRDB retries in five minutes. If the page says it can only show saved replies, ask your administrator to update the server.</li>
         </ul>
       </div>
     </div>
