@@ -159,6 +159,12 @@ function gmail(account, method, route, params, data) {
     const before = q.match(/before:(\d+)/)?.[1];
     if (after) list = list.filter((x) => x.internalDate >= Number(after) * 1000);
     if (before) list = list.filter((x) => x.internalDate < Number(before) * 1000);
+    // Family email history: {from:a to:a cc:a} OR ... matches any address in those headers.
+    const people = [...q.matchAll(/\b(?:from|to|cc):([^\s{}]+@[^\s{}]+)/g)].map((match) => match[1].toLowerCase());
+    if (people.length) {
+      list = list.filter((x) => ["From", "To", "Cc"].some((name) =>
+        people.some((person) => String(header(x, name) || "").toLowerCase().includes(person))));
+    }
     list = list.sort((a, b) => b.internalDate - a.internalDate).slice(0, Number(params?.maxResults) || 100);
     return { messages: list.map((x) => ({ id: x.id, threadId: x.threadId })), resultSizeEstimate: list.length };
   }
