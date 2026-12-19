@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const { countLabel } = require("../utils/plural");
 const model = require("../models/DRDB");
 const { Op, QueryTypes } = require("sequelize");
@@ -676,11 +677,16 @@ async function getLastRun() {
 async function runIfStale(timezone) {
   const { sequelize } = model;
   const manager = sequelize.connectionManager;
-  const connection = await manager._connect(manager.config.replication?.write || manager.config);
+  const target = manager.config?.replication?.write || manager.config;
+  const connection = await manager._connect(target);
   try {
+    // One lock per database. The name is hashed here, not with SQL MD5(),
+    // which newer MySQL releases no longer provide. GET_LOCK names are at most 64 characters.
+    const database = target?.database || sequelize.config?.database || "";
+    const lockName = `drdb:auto-completion:${crypto.createHash("sha256").update(database).digest("hex").slice(0, 40)}`;
     const [{ acquired }] = await sequelize.query(
-      "SELECT GET_LOCK(CONCAT('drdb:auto-completion:', MD5(DATABASE())), 0) AS acquired",
-      { type: QueryTypes.SELECT, transaction: { connection } }
+      "SELECT GET_LOCK(?, 0) AS acquired",
+      { type: QueryTypes.SELECT, replacements: [lockName], transaction: { connection } }
     );
     if (Number(acquired) === 0 && acquired != null) {
       return { ran: false, reason: "in-progress" };
