@@ -310,6 +310,9 @@
         <h3>Open the queue from Study appointments</h3>
         <ol>
           <li>On the <strong>Study appointments</strong> page, next to <strong>Family replies</strong> (<span class="num">1</span>), a short list shows each booking with an open parent reply — family, appointment, latest reply, status (<span class="num">2</span>) — so you can jump straight to <strong>Preview</strong> or <strong>Open appointment</strong> without opening the queue. Replies that still need an appointment match aren’t in this list; find them in the queue.</li>
+          <li>In the table’s <strong>Actions</strong> column, choose <strong>Claim</strong> to take an unassigned reply. The status shows who is handling it. Use <strong>Release</strong> to return your reply to the team. Admins, PIs and lab managers can use <strong>Assign</strong> to choose another active lab member.</li>
+          <li>Use the copy icon beside <strong>From</strong> to copy the sender of this reply. It may differ from the family’s saved email. Phone and cell numbers come from the matched family record. In <strong>Preview</strong>, the family’s reply is highlighted. Expand <strong>Quoted email history</strong> to review earlier messages when available.</li>
+          <li>An amber highlight marks a parent reply from a different address. Verify which address the family prefers, then select <strong>Update family email</strong>, compare both addresses and confirm. If the reply is unmatched, link it to the correct booking first. This changes future contact information while keeping the original reply history.</li>
           <li>If your lab enables AI for real family emails, <strong>Preview</strong> can show the family’s request, proposed timing and a <strong>Suggested next step</strong>. With Groq, select <strong>Summarize with Groq</strong> to send the reply text for review. Verify the original email before clicking <strong>Open appointment</strong>. You decide whether to change the schedule.</li>
           <li>Click <strong>Family replies</strong> for the full dialog. Three views split the work: <strong>Open</strong> (parent replies still needing action), <strong>Delivery and automatic</strong> (bounces and auto-replies, with a count), and <strong>Resolved</strong> (the history).</li>
           <li>Opening or refreshing <strong>Study appointments</strong> checks Gmail for new replies. The list refreshes every five minutes, even with the dialog closed. Use the refresh button beside <strong>Family replies</strong> or inside the dialog to check immediately.</li>
@@ -329,7 +332,7 @@
               <tr class="grid-head"><th>Family</th><th>Appointment</th><th>Latest parent reply</th><th>Status</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              <tr class="row"><td class="name">Leila Ahmadi</td><td>#4471 · 2027-01-21 10:00</td><td>Jan 12, 10:42 AM</td><td>New</td><td><span class="btn btn-text btn-small">Preview</span> <span class="btn btn-tonal btn-small">Open appointment</span></td></tr>
+              <tr class="row"><td class="name">Leila Ahmadi</td><td>#4471 · 2027-01-21 10:00</td><td>Jan 12, 10:42 AM</td><td>New</td><td><span class="btn btn-text btn-small">Preview</span> <span class="btn btn-tonal btn-small">Open appointment</span> <span class="btn btn-flat btn-small">Claim</span> <span class="btn btn-tonal btn-small">Assign ▾</span></td></tr>
               <tr class="row"><td class="name">Daniel Okonkwo</td><td>#3925 · No time set</td><td>Jan 11, 4:18 PM</td><td>In progress</td><td><span class="btn btn-text btn-small">Preview</span> <span class="btn btn-tonal btn-small">Open appointment</span></td></tr>
             </tbody>
           </table>
@@ -364,12 +367,12 @@
             <div class="card" style="padding: 12px 14px; margin-bottom: 12px;">
               <div style="display: flex; align-items: center; gap: 8px;"><b style="font-size: 12.5px;">Leila Ahmadi</b><span class="chip chip-status" style="font-size: 9.5px;">New</span></div>
               <div class="sub" style="margin: 3px 0 8px;">Jan 12, 10:42 AM · Booking #4471 · Jan 21, 10:00 AM</div>
-              <div style="display: flex; gap: 6px;"><span class="btn btn-tonal btn-small">Open in Gmail</span><span class="btn btn-tonal btn-small">Open appointment</span><span class="btn btn-flat btn-small ring">Claim</span><span class="callout inline">4</span></div>
+              <div style="display: flex; gap: 6px;"><span class="btn btn-tonal btn-small">Preview</span><span class="btn btn-tonal btn-small">Open appointment</span><span class="btn btn-flat btn-small ring">Claim</span><span class="callout inline">4</span></div>
             </div>
             <div class="card" style="padding: 12px 14px;">
               <div style="display: flex; align-items: center; gap: 8px;"><b style="font-size: 12.5px;">Needs appointment match</b><span class="chip chip-status" style="font-size: 9.5px;">In progress</span></div>
               <div class="sub" style="margin: 3px 0 8px;">Jan 12, 9:58 AM · Priya Raman</div>
-              <div style="display: flex; gap: 6px; margin-bottom: 10px;"><span class="btn btn-tonal btn-small">Open in Gmail</span><span class="btn btn-grey btn-small">Release</span><span class="btn btn-grey btn-small">Waiting for parent</span></div>
+              <div style="display: flex; gap: 6px; margin-bottom: 10px;"><span class="btn btn-tonal btn-small">Preview</span><span class="btn btn-grey btn-small">Release</span><span class="btn btn-grey btn-small">Waiting for parent</span></div>
               <div style="display: flex; align-items: center; gap: 6px;">
                 <div class="field plain ring" style="flex: 1; font-size: 11px;"><small>Find the family’s booking</small>Ahmadi <span>▾</span></div><span class="callout inline">5</span>
                 <span class="btn btn-flat btn-small">Link booking</span>
@@ -452,7 +455,7 @@
       <div>
         <p class="step-num">Step 1</p>
         <h3>Act in the booking, then record the outcome</h3>
-        <p>Open the reply in Gmail to read the full thread, click <strong>Open appointment</strong>, and make the change in the usual update, cancellation, or rescheduling flow. The queue doesn’t watch the booking for you — afterwards, pick the outcome that matches what you did (<span class="num">1</span>) and click <strong>Resolve</strong>:</p>
+        <p>Choose <strong>Preview</strong> to read the reply, click <strong>Open appointment</strong>, and make the change in the usual update, cancellation, or rescheduling flow. The queue doesn’t watch the booking for you — afterwards, pick the outcome that matches what you did (<span class="num">1</span>) and click <strong>Resolve</strong>:</p>
         <ul>
           <li><strong>Appointment updated</strong> — you moved, cancelled, or rescheduled the visit. Offered only when the reply is linked to a booking.</li>
           <li><strong>Answered</strong> — the reply was a question, and you answered it.</li>
@@ -467,7 +470,7 @@
           <div style="display: flex; align-items: center; gap: 8px;"><b style="font-size: 12.5px;">Leila Ahmadi</b><span class="chip chip-status" style="font-size: 9.5px;">In progress</span></div>
           <div class="sub" style="margin: 3px 0 10px;">Jan 12, 10:42 AM · Booking #4471 · Jan 21, 10:00 AM · <b style="color:#111827;">Priya Raman</b></div>
           <div style="display: flex; gap: 6px; margin-bottom: 12px;">
-            <span class="btn btn-tonal btn-small">Open in Gmail</span>
+            <span class="btn btn-tonal btn-small">Preview</span>
             <span class="btn btn-tonal btn-small">Open appointment</span>
             <span class="btn btn-grey btn-small">Release</span>
             <span class="btn btn-grey btn-small">Waiting for parent</span>
@@ -486,7 +489,8 @@
         <p class="step-num">Step 2</p>
         <h3>“I’ll ask my partner” — park it, don’t memorize it</h3>
         <ul>
-          <li>Hold the item and click <strong>Waiting for parent</strong> (<span class="num">2</span>). It stays on the list, clearly parked, instead of living in someone’s memory.</li>
+          <li><strong>Offering time slots?</strong> Send the offer through DRDB. On Study appointments, switch from <strong>Email replies</strong> to <strong>Time offers</strong> to see each booking’s status, send date and form expiry. You can also expand Time offers in the Family replies pop-up under Open. A sent offer appears as Waiting for parent even before the first email reply. A form submission changes it to Form received. Review it in Follow-ups before booking. A direct email reply appears in the email queue. Drafts and messages copied into Gmail require manual tracking.</li>
+          <li>For other emails, hold the item and click <strong>Waiting for parent</strong> (<span class="num">2</span>). It stays on the list, clearly parked, instead of living in someone’s memory.</li>
           <li>When the parent finally replies and DRDB matches the reply to the booking, the item moves back to <strong>New</strong> — <em>keeping you as assignee</em>, because you know the context.</li>
           <li>If the conversation was already <strong>Resolved</strong> and the parent writes again, you get a fresh item marked <strong>Follow-up after resolved</strong> (<span class="num">3</span>). History is never rewritten, and the new ask is never buried in old mail.</li>
         </ul>
@@ -533,7 +537,7 @@
           <div class="card" style="padding: 12px 14px;">
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;"><b style="font-size: 12.5px;">Marcus Bell</b><span class="chip chip-status" style="font-size: 9.5px;">New</span><span class="chip chip-warn" style="font-size: 9.5px;">Delivery failure</span></div>
             <div class="sub" style="margin: 3px 0 8px;">Jan 13, 2:05 AM · Booking #2318</div>
-            <div style="display: flex; gap: 6px;"><span class="btn btn-tonal btn-small">Open in Gmail</span><span class="btn btn-tonal btn-small">Open appointment</span><span class="btn btn-flat btn-small">Claim</span></div>
+            <div style="display: flex; gap: 6px;"><span class="btn btn-tonal btn-small">Preview</span><span class="btn btn-tonal btn-small">Open appointment</span><span class="btn btn-flat btn-small">Claim</span></div>
           </div>
         </div>
         <div class="shot ui" style="padding: 30px 18px 22px;">
@@ -579,7 +583,7 @@
         <h4>Reading replies safely</h4>
         <ul>
           <li>Select <strong>Preview</strong> in the bookings table to read the latest parent reply inside DRDB. DRDB fetches the text from Gmail on demand without saving a copy. Attachments and remote images are omitted.</li>
-          <li><strong>Open in Gmail</strong> opens the message in the <strong>lab mailbox account</strong> — confirm before the pilot that every student can open those links in their browser.</li>
+          <li><strong>Preview</strong> works in Open, Delivery and automatic, and Resolved. If AI is enabled, a resolved reply includes its summary and a reminder to review the outcome. Later follow-ups appear separately.</li>
           <li>Sending through DRDB is restricted to members of the sending lab (Admins excepted), which applies to all labs, not just tracked ones.</li>
         </ul>
       </div>

@@ -63,3 +63,25 @@ test("requires credentials for a cloud provider", () => {
   delete process.env.GROQ_API_KEY;
   expect(replyProvider()).toBeNull();
 });
+
+test("a resolved request gets a summary without repeating the scheduling action", async () => {
+  const result = await summarizeReply(1, email, booking, { kind: "parent", resolved: true });
+  expect(result.summary).toBe("Requests Friday afternoon.");
+  expect(result.nextStep).toContain("already resolved");
+  expect(result.nextStep).not.toContain("Update appointment time");
+});
+
+test.each([["bounce", "Verify the address"], ["automatic", "automatic response"]])(
+  "%s notices do not turn quoted requests into appointment changes", async (kind, expected) => {
+    const result = await summarizeReply(1, email, booking, { kind });
+    expect(result.requestedTime).toBe("");
+    expect(result.nextStep).toContain(expected);
+  }
+);
+
+test("unmatched replies can be summarized without inventing a booking", async () => {
+  const result = await summarizeReply(1, email, null);
+  expect(result.status).toBeNull();
+  expect(result.currentVisit).toBeNull();
+  expect(result.nextStep).toContain("Match this reply");
+});

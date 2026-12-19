@@ -15,7 +15,7 @@
       Some family replies could not be refreshed. Follow-ups may be out of date. We’ll retry in five minutes.
     </v-alert>
     <ConfirmDlg ref="confirmD" />
-    <FamilyEmailReplies @open-appointment="openScheduleDialog" />
+    <FamilyEmailReplies ref="familyReplies" :appointment-open="scheduleDialogVisible" @open-appointment="openScheduleDialog" />
     <v-alert v-if="offerBadges.count > 0" type="info" variant="tonal" density="compact" border="start"
       class="mb-4" icon="mdi-calendar-multiple">
       <div class="d-flex align-center flex-wrap" style="gap: 8px">
@@ -270,6 +270,7 @@
       <v-card-text class="pa-0">
         <ScheduleTable 
           ref="scheduleTable"
+          @offer-closed="$refs.familyReplies?.reloadOffers()"
           :key="resultsKey"
           :follow-ups="scheduleResultsMode === 'followups'"
           :Schedules="Schedules" 
@@ -437,6 +438,7 @@ export default {
         const refreshed = await refreshOfferBadges();
         if (!isCurrent()) return;
         this.$refs.scheduleTable?.refreshOfferSummaries(false);
+        this.$refs.familyReplies?.reloadOffers();
         this.replyCheckUnsupported = complete === "unsupported";
         this.replyCheckFailed = !complete || refreshed === false;
         if (refreshed?.followUps || (refreshed === false && this.offerBadges.followUps)) return;

@@ -23,7 +23,7 @@ const gmailFor = labId => {
   return google.gmail({ version: "v1", auth: getLabOAuth2Client(labId) });
 };
 
-async function prepareSend(gmail, labId, { recipient, appointmentIds, actorId, reminderTime }) {
+async function prepareSend(gmail, labId, { recipient, appointmentIds, actorId, reminderTime, timeOfferId }) {
   if (!enabled(labId) || !appointmentIds?.length) return null;
   const appointments = await model.appointment.findAll({
     where: { id: appointmentIds },
@@ -41,6 +41,14 @@ async function prepareSend(gmail, labId, { recipient, appointmentIds, actorId, r
     labId, account, reference, recipient: address(recipient), appointmentIds,
     familyId: first.FK_Family, scheduleId, actorId,
   };
+  // Each resend has a distinct Gmail thread but belongs to the same offer.
+  if (timeOfferId && scheduleId) {
+    const offer = await model.scheduleTimeOffer.findOne({
+      where: { id: timeOfferId, labId, ActiveScheduleId: scheduleId, status: "active" },
+      attributes: ["id"],
+    });
+    if (offer) defaults.operationKey = `offer:${offer.id}:${randomUUID()}`;
+  }
   if (!reminderTime || !scheduleId) return { send: await model.familyEmailSend.create(defaults) };
 
   const operationKey = `reminder:${labId}:${scheduleId}:${new Date(reminderTime).getTime()}`;

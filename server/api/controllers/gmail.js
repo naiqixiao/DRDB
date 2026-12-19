@@ -20,7 +20,7 @@ exports.send = asyncHandler(async (req, res) => {
       subject: emailContent.subject,
       htmlBody: emailContent.body,
       labelNames: emailContent.labelNames,
-      tracking: { appointmentIds: emailContent.appointmentIds, actorId: req.userData?.id },
+      tracking: { timeOfferId: emailContent.timeOfferId, appointmentIds: emailContent.appointmentIds, actorId: req.userData?.id },
       ...(options.details ? { layout: { details: options.details } } : {}),
     });
 

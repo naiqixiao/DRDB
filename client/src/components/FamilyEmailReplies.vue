@@ -3,70 +3,227 @@
     {{ error }} <v-btn variant="text" @click="refreshReplies">Retry</v-btn>
   </v-alert>
   <div v-if="enabled && !store.trainingMode" class="mb-4">
-    <v-btn prepend-icon="mdi-email-arrow-left-outline" variant="tonal" color="primary" @click="open = true">
+    <v-btn
+      prepend-icon="mdi-email-arrow-left-outline"
+      variant="tonal"
+      color="primary"
+      @click="open = true"
+    >
       Family replies
     </v-btn>
-    <v-btn variant="text" icon="mdi-refresh" aria-label="Refresh bookings with replies" :loading="loading || checking" @click="refreshReplies" />
-    <v-alert v-if="!open && (error || syncWarning)" class="mt-2" type="warning" density="compact">
+    <v-btn
+      variant="text"
+      icon="mdi-refresh"
+      aria-label="Refresh bookings with replies"
+      :loading="loading || checking"
+      @click="refreshReplies"
+    />
+    <v-alert
+      v-if="!open && (error || syncWarning)"
+      class="mt-2"
+      type="warning"
+      density="compact"
+    >
       {{ error || syncWarning }} Check Gmail for recent replies.
     </v-alert>
-    <v-table v-if="bookings.length" class="mt-2" density="comfortable">
-      <thead><tr><th>Family</th><th>Appointment</th><th>Latest parent reply</th><th>Status</th><th>Actions</th></tr></thead>
-      <tbody>
-        <tr v-for="booking in bookings" :key="booking.scheduleId">
-          <td>{{ booking.family }}</td>
-          <td>#{{ booking.scheduleId }} · {{ booking.appointmentTime ? formatDate(booking.appointmentTime) : 'No time set' }}</td>
-          <td>{{ formatDate(booking.lastReplyAt) }}</td>
-          <td>{{ statuses[booking.status] }}</td>
-          <td>
-            <v-btn size="small" variant="text" prepend-icon="mdi-email-outline"
-              :aria-label="`Preview email from ${booking.family}`" @click="previewEmail(booking)">Preview</v-btn>
-            <v-btn size="small" variant="tonal" :disabled="busy" @click="openAppointment(booking)">Open appointment</v-btn>
-          </td>
-        </tr>
-      </tbody>
-    </v-table>
-    <v-dialog :model-value="Boolean(previewBooking)" max-width="720" scrollable
-      aria-label="Latest family reply" @update:model-value="value => { if (!value) closePreview(); }">
+    <v-tabs v-model="tableTab" color="primary" density="compact" class="mt-2"
+      aria-label="Family communication">
+      <v-tab value="emails" aria-controls="family-email-table">
+        Email replies ({{ bookings.length }})
+      </v-tab>
+      <v-tab value="offers" aria-controls="family-offer-table">
+        Time offers ({{ timeOffers.length }})
+      </v-tab>
+    </v-tabs>
+    <v-data-table
+      v-show="tableTab === 'emails'"
+      id="family-email-table"
+      aria-label="Latest email replies by booking"
+      no-data-text="No open email replies."
+      class="reply-table mt-3"
+      :headers="bookingHeaders"
+      :items="bookings"
+      item-value="id"
+      density="compact"
+      mobile-breakpoint="sm"
+      :items-per-page="-1"
+      hide-default-footer
+    >
+      <template #item.family="{ item }">
+        <strong>{{ item.family || "Unknown family" }}</strong>
+        <div class="text-caption text-medium-emphasis">Booking #{{ item.scheduleId }}</div>
+      </template>
+      <template #item.appointmentTime="{ item }">
+        {{ item.appointmentTime ? formatDate(item.appointmentTime) : "No time set" }}
+      </template>
+      <template #item.lastReplyAt="{ item }">
+        {{ formatDate(item.lastReplyAt) }}
+      </template>
+      <template #item.status="{ item }">
+        <v-chip size="small" variant="tonal" :color="statusColors[item.status]">
+          {{ statuses[item.status] }}
+        </v-chip>
+        <div class="text-caption text-medium-emphasis mt-1">
+          {{ item.assigneeId ? (owns(item) ? "Assigned to you" : item.assignee || "Assigned") : "Unassigned" }}
+        </div>
+      </template>
+      <template #item.actions="{ item }">
+        <div class="reply-actions d-flex align-center flex-wrap ga-1">
+          <v-btn size="small" variant="text" color="primary" prepend-icon="mdi-email-outline"
+            :aria-label="`Preview email from ${item.family}`" @click="previewEmail(item)">
+            Preview
+          </v-btn>
+          <v-btn size="small" variant="tonal" color="primary" :disabled="busy"
+            @click="openAppointment(item)">Open appointment</v-btn>
+          <ReplyAssignmentActions :item="item" :members="members" :manager="isManager"
+            :owned="owns(item)" :busy="busy" @update="update" />
+        </div>
+      </template>
+    </v-data-table>
+    <v-data-table
+      v-show="tableTab === 'offers'"
+      id="family-offer-table"
+      aria-label="Time offer status"
+      class="reply-table mt-3"
+      :headers="offerHeaders"
+      :items="timeOffers"
+      item-value="scheduleId"
+      density="compact"
+      mobile-breakpoint="sm"
+      :items-per-page="-1"
+      hide-default-footer
+      no-data-text="No current time offers sent through DRDB."
+    >
+      <template #item.family="{ item }">
+        <strong>{{ item.family || "Unknown family" }}</strong>
+        <div class="text-caption text-medium-emphasis">Booking #{{ item.scheduleId }}</div>
+      </template>
+      <template #item.sentAt="{ item }">{{ formatDate(item.sentAt) }}</template>
+      <template #item.expiresAt="{ item }">
+        {{ item.expiresAt ? formatDate(item.expiresAt) : "—" }}
+      </template>
+      <template #item.responded="{ item }">
+        <v-chip size="small" variant="tonal" :color="item.responded ? 'success' : 'warning'">
+          {{ item.responded ? "Form received" : "Waiting for parent" }}
+        </v-chip>
+      </template>
+      <template #item.actions="{ item }">
+        <div class="reply-actions">
+          <v-btn size="small" variant="tonal" color="primary" :disabled="busy"
+            @click="openAppointment(item)">Open appointment</v-btn>
+        </div>
+      </template>
+    </v-data-table>
+    <v-dialog
+      :model-value="Boolean(previewBooking)"
+      max-width="720"
+      scrollable
+      aria-label="Email preview"
+      @update:model-value="
+        (value) => {
+          if (!value) closePreview();
+        }
+      "
+    >
       <v-card v-if="previewBooking">
         <v-toolbar density="compact" color="transparent">
-          <v-toolbar-title>Latest family reply</v-toolbar-title>
-          <v-btn icon="mdi-close" aria-label="Close email preview" @click="closePreview" />
+          <v-toolbar-title>Email preview</v-toolbar-title>
+          <v-btn
+            icon="mdi-close"
+            aria-label="Close email preview"
+            @click="closePreview"
+          />
         </v-toolbar>
         <v-card-text style="overflow-wrap: anywhere">
-          <div class="text-caption mb-3">{{ previewBooking.family }} · Appointment #{{ previewBooking.scheduleId }}</div>
-          <v-alert v-if="previewError" type="warning" density="compact">{{ previewError }}</v-alert>
+          <div class="text-caption mb-3">
+            {{ previewBooking.family
+            }}<span v-if="previewBooking.scheduleId">
+              · Appointment #{{ previewBooking.scheduleId }}</span
+            >
+            <span v-if="previewBooking.status === 'resolved'"> · Resolved</span>
+          </div>
+          <v-alert v-if="previewError" type="warning" density="compact">{{
+            previewError
+          }}</v-alert>
           <template v-else-if="preview">
-            <section v-if="preview.aiProvider" class="bg-blue-lighten-5 rounded pa-4 mb-4" aria-live="polite">
+            <section
+              v-if="preview.aiProvider"
+              class="bg-blue-lighten-5 rounded pa-4 mb-4"
+              aria-live="polite"
+            >
               <div class="d-flex align-center ga-2 mb-2">
                 <v-icon size="small" icon="mdi-lightbulb-outline" />
                 <strong>AI summary</strong>
               </div>
               <template v-if="guidance">
                 <p>{{ guidance.summary }}</p>
-                <p v-if="guidance.requestedTime" class="mt-2"><strong>Family’s timing</strong> · “{{ guidance.requestedTime }}”</p>
-                <p class="text-body-2 mt-2">Current schedule · {{ guidance.status }}{{ guidance.currentVisit ? ' · ' + guidance.currentVisit : '' }}</p>
+                <p v-if="guidance.requestedTime" class="mt-2">
+                  <strong>Family’s timing</strong> · “{{ guidance.requestedTime }}”
+                </p>
+                <p v-if="guidance.status" class="text-body-2 mt-2">
+                  Current schedule · {{ guidance.status
+                  }}{{ guidance.currentVisit ? " · " + guidance.currentVisit : "" }}
+                </p>
                 <v-divider class="my-3" />
                 <strong>Suggested next step</strong>
                 <p>{{ guidance.nextStep }}</p>
-                <p class="text-caption mt-2">Verify against the email below. No changes have been made.</p>
+                <p class="text-caption mt-2">
+                  Verify against the email below. No changes have been made.
+                </p>
               </template>
               <div v-else-if="summarizing" class="d-flex align-center ga-2">
-                <v-progress-circular indeterminate size="16" width="2" /> Reviewing the reply…
+                <v-progress-circular indeterminate size="16" width="2" />
+                Reviewing the reply…
               </div>
               <template v-else>
-                <p class="text-body-2">{{ guidanceError || 'Send the reply text to Groq for scheduling guidance?' }}</p>
-                <v-btn v-if="!staleReply" size="small" variant="tonal" class="mt-2" @click="summarize">
-                  {{ guidanceError ? 'Retry summary' : 'Summarize with Groq' }}
+                <p class="text-body-2">
+                  {{
+                    guidanceError ||
+                    "Send the reply text to Groq for scheduling guidance?"
+                  }}
+                </p>
+                <v-btn
+                  v-if="!staleReply"
+                  size="small"
+                  variant="tonal"
+                  class="mt-2"
+                  @click="summarize"
+                >
+                  {{ guidanceError ? "Retry summary" : "Summarize with Groq" }}
                 </v-btn>
               </template>
             </section>
-            <h3 class="text-subtitle-1 font-weight-bold">{{ preview.subject }}</h3>
+            <h3 class="text-subtitle-1 font-weight-bold">
+              {{ preview.subject }}
+            </h3>
             <div class="text-body-2">{{ preview.from }}</div>
             <div class="text-caption">{{ formatDate(preview.receivedAt) }}</div>
             <v-divider class="my-4" />
-            <p v-if="preview.snippetOnly" class="text-caption mb-2">Only a short excerpt is available.</p>
-            <div class="text-body-1" style="white-space: pre-wrap">{{ preview.text || "No readable message text. Attachments are not shown." }}</div>
+            <p v-if="preview.snippetOnly" class="text-caption mb-2">
+              Only a short excerpt is available.
+            </p>
+            <template v-if="replyParts">
+              <section class="family-message rounded pa-4">
+                <h4 class="text-subtitle-2 font-weight-bold mb-2">Family’s reply</h4>
+                <div class="text-body-1" style="white-space: pre-wrap">
+                  {{ replyParts.reply }}
+                </div>
+              </section>
+              <details v-if="replyParts.history" class="mt-4 text-body-2">
+                <summary class="text-medium-emphasis cursor-pointer py-2">
+                  Quoted email history
+                </summary>
+                <div
+                  class="text-medium-emphasis pl-3 border-s"
+                  style="white-space: pre-wrap"
+                >
+                  {{ replyParts.history }}
+                </div>
+              </details>
+            </template>
+            <div v-else class="text-body-1" style="white-space: pre-wrap">
+              {{ preview.text || "No readable message text. Attachments are not shown." }}
+            </div>
           </template>
           <v-progress-linear v-else indeterminate aria-label="Loading email preview" />
         </v-card-text>
@@ -74,97 +231,287 @@
           <v-btn v-if="previewError" @click="previewEmail(previewBooking)">Retry</v-btn>
           <v-spacer />
           <v-btn @click="closePreview">Close</v-btn>
-          <v-btn v-if="preview" color="primary" variant="flat" :loading="busy" :disabled="staleReply"
-            @click="openAppointment(previewBooking)">Open appointment</v-btn>
+          <v-btn
+            v-if="preview && previewBooking.scheduleId"
+            color="primary"
+            variant="flat"
+            :loading="busy"
+            :disabled="staleReply"
+            @click="openAppointment(previewBooking)"
+            >Open appointment</v-btn
+          >
         </v-card-actions>
       </v-card>
     </v-dialog>
-    <v-dialog v-model="open" max-width="850" scrollable>
+    <v-dialog v-model="open" max-width="850" height="80dvh" scrollable>
       <v-card>
         <v-toolbar density="compact" color="transparent">
           <v-toolbar-title>Family replies</v-toolbar-title>
-          <v-btn icon="mdi-refresh" aria-label="Refresh replies" :loading="checking" :disabled="loading" @click="refreshReplies" />
-          <v-btn icon="mdi-close" aria-label="Close family replies" @click="open = false" />
+          <v-btn
+            icon="mdi-refresh"
+            aria-label="Refresh replies"
+            :loading="checking"
+            :disabled="loading"
+            @click="refreshReplies"
+          />
+          <v-btn
+            icon="mdi-close"
+            aria-label="Close family replies"
+            @click="open = false"
+          />
         </v-toolbar>
         <v-card-text>
-          <v-alert v-if="error" type="error" density="compact" class="mb-3">{{ error }}</v-alert>
+          <v-alert v-if="error" type="error" density="compact" class="mb-3">{{
+            error
+          }}</v-alert>
           <v-alert v-if="syncWarning" type="warning" density="compact" class="mb-3">
             {{ syncWarning }} Check Gmail for recent replies.
           </v-alert>
-          <v-alert v-if="pendingSends.length" type="warning" density="compact" class="mb-3">
+          <v-alert
+            v-if="pendingSends.length"
+            type="warning"
+            density="compact"
+            class="mb-3"
+          >
             <p class="mb-2">
-              Gmail did not confirm {{ pendingSends.length === 1 ? 'this email' : 'these emails' }}.
-              Look for {{ pendingSends.length === 1 ? 'it' : 'each one' }} in the lab's Sent mail before choosing.
-              Choosing <strong>Not sent</strong> lets a reminder send again.
+              Gmail did not confirm
+              {{ pendingSends.length === 1 ? "this email" : "these emails" }}. Look for
+              {{ pendingSends.length === 1 ? "it" : "each one" }} in the lab's Sent mail
+              before choosing. Choosing <strong>Not sent</strong> lets a reminder send
+              again.
             </p>
-            <div v-for="send in pendingSends" :key="send.id" class="d-flex flex-wrap align-center ga-2 mb-1">
+            <div
+              v-for="send in pendingSends"
+              :key="send.id"
+              class="d-flex flex-wrap align-center ga-2 mb-1"
+            >
               <span class="text-body-2">
                 {{ send.family || send.recipient }}
-                <span v-if="send.appointmentTime"> · appointment {{ formatDate(send.appointmentTime) }}</span>
+                <span v-if="send.appointmentTime">
+                  · appointment {{ formatDate(send.appointmentTime) }}</span
+                >
                 · sent {{ formatDate(send.sentAt) }}
               </span>
               <v-spacer />
-              <v-btn size="small" variant="tonal" :disabled="busy" @click="resolveSend(send, 'found')">Found in Sent mail</v-btn>
-              <v-btn size="small" variant="tonal" :disabled="busy" @click="resolveSend(send, 'not-sent')">Not sent</v-btn>
+              <v-btn
+                size="small"
+                variant="tonal"
+                :disabled="busy"
+                @click="resolveSend(send, 'found')"
+                >Found in Sent mail</v-btn
+              >
+              <v-btn
+                size="small"
+                variant="tonal"
+                :disabled="busy"
+                @click="resolveSend(send, 'not-sent')"
+                >Not sent</v-btn
+              >
             </div>
           </v-alert>
           <div class="d-flex align-center flex-wrap ga-3 mb-3">
             <v-btn-toggle v-model="view" mandatory density="compact" color="primary">
               <v-btn value="open">Open</v-btn>
-              <v-btn value="other">Delivery and automatic<span v-if="otherCount">&nbsp;({{ otherCount }})</span></v-btn>
+              <v-btn value="other"
+                >Delivery and automatic<span v-if="otherCount"
+                  >&nbsp;({{ otherCount }})</span
+                ></v-btn
+              >
               <v-btn value="resolved">Resolved</v-btn>
             </v-btn-toggle>
-            <span v-if="lastSync" class="text-caption">Last synced {{ formatDate(lastSync) }}</span>
+            <span v-if="lastSync" class="text-caption"
+              >Last synced {{ formatDate(lastSync) }}</span
+            >
           </div>
           <v-progress-linear v-if="loading" indeterminate color="primary" />
+          <v-expansion-panels v-if="view === 'open' && !offset && timeOffers.length" class="mb-3" variant="accordion">
+            <v-expansion-panel>
+              <v-expansion-panel-title>
+                <v-icon start>mdi-calendar-clock</v-icon>
+                Time offers · {{ timeOffers.length - respondedCount }} waiting for parent
+                <v-chip v-if="respondedCount" color="success" size="small" class="ml-2">
+                  {{ respondedCount }} form {{ respondedCount === 1 ? "response" : "responses" }}
+                </v-chip>
+              </v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <div v-for="offer in timeOffers" :key="offer.scheduleId"
+                  class="d-flex flex-wrap align-center ga-2 py-2 border-b">
+                  <strong>{{ offer.family }}</strong> · Booking #{{ offer.scheduleId }}
+                  <v-chip size="small" :color="offer.responded ? 'success' : 'warning'">
+                    {{ offer.responded ? "Form received" : "Waiting for parent" }}
+                  </v-chip>
+                  <span class="text-caption">Sent {{ formatDate(offer.sentAt) }}</span>
+                  <span v-if="!offer.responded" class="text-caption">Expires {{ formatDate(offer.expiresAt) }}</span>
+                  <v-spacer />
+                  <v-btn size="small" variant="tonal" color="primary" :disabled="busy"
+                    @click="openAppointment(offer)">Open appointment</v-btn>
+                </div>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
           <p v-if="!loading && !items.length && !error">{{ emptyText }}</p>
           <v-card v-for="item in items" :key="item.id" variant="outlined" class="mb-3">
             <v-card-text>
               <div class="d-flex flex-wrap align-center ga-2">
-                <strong>{{ item.family || (item.ambiguous ? 'Needs appointment match' : 'Appointment unavailable') }}</strong>
+                <strong>{{
+                  item.family ||
+                  (item.ambiguous ? "Needs appointment match" : "Appointment unavailable")
+                }}</strong>
                 <v-chip size="small">{{ statuses[item.status] }}</v-chip>
-                <v-chip v-if="item.kind !== 'parent'" size="small" color="warning">{{ item.kind === 'bounce' ? 'Delivery failure' : 'Automatic reply' }}</v-chip>
-                <v-chip v-if="item.followUp" size="small" color="info">Follow-up after resolved</v-chip>
+                <v-chip v-if="item.kind !== 'parent'" size="small" color="warning">{{
+                  item.kind === "bounce" ? "Delivery failure" : "Automatic reply"
+                }}</v-chip>
+                <v-chip v-if="item.followUp" size="small" color="info"
+                  >Follow-up after resolved</v-chip
+                >
+              </div>
+              <div
+                v-if="item.scheduleId || item.ambiguous"
+                class="d-flex flex-wrap align-center ga-3 mt-1 text-body-2"
+              >
+                <div
+                  v-for="contact in familyContacts(item)"
+                  :key="contact.label"
+                  class="d-flex align-center ga-1"
+                  style="max-width: 100%"
+                  :class="{
+                    'bg-amber-lighten-4 rounded px-2 font-weight-medium':
+                      contact.isSender && hasDifferentSender(item),
+                  }"
+                >
+                  <v-icon :icon="contact.icon" size="small" color="primary" />
+                  <span style="overflow-wrap: anywhere; user-select: text">
+                    {{ contact.display || contact.label + " not provided" }}
+                  </span>
+                  <v-btn
+                    v-if="contact.value"
+                    icon="mdi-content-copy"
+                    variant="text"
+                    size="x-small"
+                    :title="'Copy ' + contact.label"
+                    :aria-label="`Copy ${contact.label} for ${item.family}`"
+                    @click="copyContact(contact)"
+                  />
+                </div>
+              </div>
+              <div
+                v-if="hasDifferentSender(item)"
+                class="d-flex flex-wrap align-center ga-2 mt-2 text-body-2"
+              >
+                <v-icon icon="mdi-alert-outline" color="warning" size="small" />
+                <span style="overflow-wrap: anywhere">{{
+                  item.savedEmail
+                    ? "Different sender · Saved in DRDB: " + item.savedEmail
+                    : "No email saved in DRDB"
+                }}</span>
+                <span v-if="emailUpdatesDisabled" class="text-caption"
+                  >The real-Google demo uses a fixed family address.</span
+                >
+                <span v-else-if="item.senderEmail.length > 40" class="text-caption"
+                  >This address exceeds DRDB’s 40-character limit.</span
+                >
+                <v-btn
+                  :disabled="emailUpdatesDisabled || item.senderEmail.length > 40"
+                  size="small"
+                  variant="tonal"
+                  color="primary"
+                  prepend-icon="mdi-email-edit-outline"
+                  @click="
+                    emailChange = item;
+                    emailChangeError = '';
+                  "
+                  >Update family email</v-btn
+                >
               </div>
               <div class="text-body-2 mt-1">
                 {{ formatDate(item.lastReplyAt) }}
-                <span v-if="item.lastReplyAt !== item.receivedAt"> (first reply {{ formatDate(item.receivedAt) }})</span>
+                <span v-if="item.lastReplyAt !== item.receivedAt">
+                  (first reply {{ formatDate(item.receivedAt) }})</span
+                >
                 <span v-if="item.scheduleId"> · Booking #{{ item.scheduleId }}</span>
-                <span v-if="item.appointmentTime"> · {{ formatDate(item.appointmentTime) }}</span>
+                <span v-if="item.appointmentTime">
+                  · {{ formatDate(item.appointmentTime) }}</span
+                >
                 <span v-if="item.assignee"> · {{ item.assignee }}</span>
-                <span v-if="item.outcome"> · {{ outcomes.find(option => option.value === item.outcome)?.title }}</span>
+                <span v-if="item.outcome">
+                  ·
+                  {{
+                    outcomes.find((option) => option.value === item.outcome)?.title
+                  }}</span
+                >
               </div>
               <div class="d-flex flex-wrap ga-2 mt-3">
-                <v-btn :href="item.gmailUrl" target="_blank" rel="noopener noreferrer" size="small" variant="tonal">Open in Gmail</v-btn>
-                <v-btn v-if="item.scheduleId" size="small" variant="tonal" :disabled="busy" @click="openAppointment(item)">
+                <v-btn
+                  size="small"
+                  variant="tonal"
+                  prepend-icon="mdi-email-outline"
+                  :aria-label="`Preview email · ${item.family}`"
+                  @click="previewEmail(item)"
+                  >Preview</v-btn
+                >
+                <v-btn
+                  v-if="item.scheduleId"
+                  size="small"
+                  variant="tonal"
+                  :disabled="busy"
+                  @click="openAppointment(item)"
+                >
                   Open appointment
                 </v-btn>
                 <template v-if="item.status !== 'resolved'">
-                  <v-btn v-if="!item.assigneeId" size="small" color="primary" :disabled="busy" @click="update(item, 'claim')">Claim</v-btn>
-                  <v-btn v-if="owns(item) || (item.assigneeId && isManager)" size="small" :disabled="busy" @click="update(item, 'release')">Release</v-btn>
-                  <v-menu v-if="isManager">
-                    <template #activator="{ props }">
-                      <v-btn v-bind="props" size="small" :disabled="busy || !assignable(item).length">Assign</v-btn>
-                    </template>
-                    <v-list density="compact">
-                      <v-list-item v-for="member in assignable(item)" :key="member.id" :title="member.Name"
-                        @click="update(item, 'assign', { assigneeId: member.id })" />
-                    </v-list>
-                  </v-menu>
-                  <v-btn v-if="owns(item) && item.status !== 'waiting'" size="small" :disabled="busy" @click="update(item, 'waiting')">Waiting for parent</v-btn>
+                  <ReplyAssignmentActions :item="item" :members="members" :manager="isManager"
+                    :owned="owns(item)" :busy="busy" @update="update" />
+                  <v-btn
+                    v-if="owns(item) && item.status !== 'waiting'"
+                    size="small"
+                    :disabled="busy"
+                    @click="update(item, 'waiting')"
+                    >Waiting for parent</v-btn
+                  >
                 </template>
               </div>
               <template v-if="owns(item) && item.status !== 'resolved'">
-                <v-form v-if="item.ambiguous" class="d-flex align-center ga-2 mt-3" @submit.prevent="update(item, 'link', { scheduleId: links[item.id] })">
-                  <v-autocomplete v-model="links[item.id]" :items="scheduleOptions" item-title="title" item-value="id"
-                    label="Find the family's booking" placeholder="Family name or email" density="compact" hide-details
-                    no-filter :loading="searching" no-data-text="Type at least 2 letters of a name or email"
-                    @update:search="searchSchedules" />
-                  <v-btn type="submit" :disabled="busy || !links[item.id]">Link booking</v-btn>
+                <v-form
+                  v-if="item.ambiguous"
+                  class="d-flex align-center ga-2 mt-3"
+                  @submit.prevent="update(item, 'link', { scheduleId: links[item.id] })"
+                >
+                  <v-autocomplete
+                    v-model="links[item.id]"
+                    :items="scheduleOptions"
+                    item-title="title"
+                    item-value="id"
+                    label="Find the family's booking"
+                    placeholder="Family name or email"
+                    density="compact"
+                    hide-details
+                    no-filter
+                    :loading="searching"
+                    no-data-text="Type at least 2 letters of a name or email"
+                    @update:search="searchSchedules"
+                  />
+                  <v-btn type="submit" :disabled="busy || !links[item.id]"
+                    >Link booking</v-btn
+                  >
                 </v-form>
                 <div class="d-flex align-center ga-2 mt-3">
-                  <v-select v-model="selectedOutcomes[item.id]" :items="item.scheduleId ? outcomes : outcomes.slice(1)" label="Outcome" density="compact" hide-details />
-                  <v-btn color="primary" :disabled="busy || !selectedOutcomes[item.id]" @click="update(item, 'resolved', { outcome: selectedOutcomes[item.id] })">Resolve</v-btn>
+                  <v-select
+                    v-model="selectedOutcomes[item.id]"
+                    :items="item.scheduleId ? outcomes : outcomes.slice(1)"
+                    label="Outcome"
+                    density="compact"
+                    hide-details
+                  />
+                  <v-btn
+                    color="primary"
+                    :disabled="busy || !selectedOutcomes[item.id]"
+                    @click="
+                      update(item, 'resolved', {
+                        outcome: selectedOutcomes[item.id],
+                      })
+                    "
+                    >Resolve</v-btn
+                  >
                 </div>
               </template>
             </v-card-text>
@@ -176,18 +523,144 @@
         </v-card-text>
       </v-card>
     </v-dialog>
+    <v-dialog
+      :model-value="Boolean(emailChange)"
+      max-width="500"
+      :persistent="savingEmail"
+      @update:model-value="
+        (value) => {
+          if (!value) emailChange = null;
+        }
+      "
+    >
+      <v-card v-if="emailChange" title="Update family email?">
+        <v-card-text style="overflow-wrap: anywhere">
+          <p class="mb-3">
+            Confirm that {{ emailChange.family }} wants future family emails sent to this
+            address. Another caregiver may have replied.
+          </p>
+          <div class="text-caption">Saved in DRDB</div>
+          <div>{{ emailChange.savedEmail || "Not provided" }}</div>
+          <div class="text-caption mt-3">New address from this reply</div>
+          <strong>{{ emailChange.senderEmail }}</strong>
+          <v-alert
+            v-if="emailChangeError"
+            type="warning"
+            density="compact"
+            class="mt-3"
+            >{{ emailChangeError }}</v-alert
+          >
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn :disabled="savingEmail" @click="emailChange = null">Cancel</v-btn>
+          <v-btn
+            color="primary"
+            variant="flat"
+            :loading="savingEmail"
+            @click="saveFamilyEmail"
+            >Update email</v-btn
+          >
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+    <v-snackbar v-model="showNotice" :timeout="2200">{{ noticeText }}</v-snackbar>
   </div>
 </template>
 
 <script setup>
 import { computed, ref, watch } from "vue";
+import ReplyAssignmentActions from "./ReplyAssignmentActions.vue";
+import { hasDifferentSender, splitReply } from "@/utils/familyReplyDisplay";
 import { startReplyChecks } from "@/utils/replyChecks";
 import api from "@/services/api";
 import { useMainStore } from "@/stores/mainStore";
 import { refreshDeliveryFailures } from "@/utils/deliveryFailures";
 
+const emailChange = ref(null);
+const emailChangeError = ref("");
+const savingEmail = ref(false);
+const emailUpdatesDisabled = ref(false);
+
+async function saveFamilyEmail() {
+  const item = emailChange.value;
+  if (!item || savingEmail.value) return;
+  savingEmail.value = true;
+  emailChangeError.value = "";
+  try {
+    const { familyId, scheduleId, senderEmail, savedEmail } = item;
+    await api().patch(
+      `family-email-replies/${item.id}/family-email`,
+      { familyId, scheduleId, senderEmail, savedEmail },
+      { params: { lab: store.lab } }
+    );
+    if (emailChange.value !== item) return;
+    emailChange.value = null;
+    noticeText.value = "Family email updated";
+    showNotice.value = true;
+    await load();
+  } catch (failure) {
+    if (emailChange.value === item)
+      emailChangeError.value =
+        failure.response?.data?.message || "Unable to update the family email.";
+  } finally {
+    savingEmail.value = false;
+  }
+}
+
+const showNotice = ref(false);
+const noticeText = ref("");
+
+function familyContacts(item) {
+  const email = item.senderEmail?.trim();
+  const phone = item.phone?.trim();
+  const cell = item.cellPhone?.trim();
+  const format = (value) => value?.replace(/^(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
+  const contacts = [
+    {
+      label: "Sender email",
+      isSender: true,
+      icon: "mdi-email-outline",
+      value: email,
+      display: email ? `From: ${email}` : "Sender unavailable",
+    },
+  ];
+  if (!item.scheduleId) return contacts;
+  if (phone || !cell)
+    contacts.push({
+      label: "Phone",
+      icon: "mdi-phone-outline",
+      value: phone,
+      display: format(phone),
+    });
+  if (cell && cell !== phone)
+    contacts.push({
+      label: "Cell phone",
+      icon: "mdi-cellphone",
+      value: cell,
+      display: format(cell),
+    });
+  return contacts;
+}
+
+async function copyContact(contact) {
+  try {
+    await navigator.clipboard.writeText(contact.value);
+    noticeText.value = contact.label + " copied";
+  } catch {
+    noticeText.value = "Could not copy. Select the contact detail and copy it manually.";
+  }
+  showNotice.value = true;
+}
+
 const previewBooking = ref(null);
 const preview = ref(null);
+const replyParts = computed(() => {
+  const kind = previewBooking.value?.kind;
+  if (!preview.value?.text || preview.value.snippetOnly || (kind && kind !== "parent"))
+    return null;
+  return splitReply(preview.value.text);
+});
 const previewError = ref("");
 const guidance = ref(null);
 const guidanceError = ref("");
@@ -201,9 +674,15 @@ async function summarize() {
   summarizing.value = true;
   guidanceError.value = "";
   try {
-    const { data } = await api().post(`family-email-replies/${previewBooking.value.id}/guidance`, {
-      provider: preview.value.aiProvider, replyId: preview.value.replyId, scheduleId: previewBooking.value.scheduleId,
-    }, { params: { lab: store.lab }, timeout: 60000 });
+    const { data } = await api().post(
+      `family-email-replies/${previewBooking.value.id}/guidance`,
+      {
+        provider: preview.value.aiProvider,
+        replyId: preview.value.replyId,
+        scheduleId: previewBooking.value.scheduleId ?? null,
+      },
+      { params: { lab: store.lab }, timeout: 60000 }
+    );
     if (requestId !== previewRequest) return;
     if (data) guidance.value = data;
     else preview.value.aiProvider = null;
@@ -234,15 +713,20 @@ async function previewEmail(booking) {
   const requestId = previewRequest;
   previewBooking.value = booking;
   try {
-    const { data } = await api().get(`family-email-replies/${booking.id}/preview`, { params: { lab: store.lab } });
+    const { data } = await api().get(`family-email-replies/${booking.id}/preview`, {
+      params: { lab: store.lab },
+    });
     if (requestId !== previewRequest) return;
     preview.value = data;
     if (data.aiProvider && data.aiProvider !== "groq") summarize();
   } catch (failure) {
-    if (requestId === previewRequest) previewError.value = failure.response?.data?.message || "Unable to preview this email.";
+    if (requestId === previewRequest)
+      previewError.value =
+        failure.response?.data?.message || "Unable to preview this email.";
   }
 }
 
+const props = defineProps({ appointmentOpen: Boolean });
 const emit = defineEmits(["open-appointment"]);
 const store = useMainStore();
 const enabled = ref(false);
@@ -258,7 +742,10 @@ const busy = ref(false);
 const searching = ref(false);
 const error = ref("");
 const items = ref([]);
+const tableTab = ref("emails");
 const bookings = ref([]);
+const timeOffers = ref([]);
+const respondedCount = computed(() => timeOffers.value.filter(offer => offer.responded).length);
 const view = ref("open");
 const offset = ref(0);
 const hasMore = ref(false);
@@ -269,29 +756,55 @@ const members = ref([]);
 const scheduleOptions = ref([]);
 const links = ref({});
 const selectedOutcomes = ref({});
-const statuses = { new: "New", "in-progress": "In progress", waiting: "Waiting for parent", resolved: "Resolved" };
+const offerHeaders = [
+  { title: "Family", key: "family" },
+  { title: "Offer sent", key: "sentAt" },
+  { title: "Form expires", key: "expiresAt" },
+  { title: "Status", key: "responded" },
+  { title: "Actions", key: "actions", sortable: false },
+];
+const bookingHeaders = [
+  { title: "Family", key: "family" },
+  { title: "Appointment", key: "appointmentTime" },
+  { title: "Latest parent reply", key: "lastReplyAt" },
+  { title: "Status", key: "status" },
+  { title: "Actions", key: "actions", sortable: false },
+];
+const statusColors = { new: "primary", "in-progress": "success", waiting: "warning" };
+const statuses = {
+  new: "New",
+  "in-progress": "In progress",
+  waiting: "Waiting for parent",
+  resolved: "Resolved",
+};
 const outcomes = [
   { title: "Appointment updated", value: "appointment-updated" },
   { title: "Answered", value: "answered" },
   { title: "No action needed", value: "no-action" },
 ];
-const emptyText = computed(() => ({
-  open: "No open replies.", other: "No delivery failures or automatic replies.", resolved: "No resolved replies.",
-})[view.value]);
+const emptyText = computed(
+  () =>
+    ({
+      open: "No open replies.",
+      other: "No delivery failures or automatic replies.",
+      resolved: "No resolved replies.",
+    }[view.value])
+);
 const lastSync = computed(() => mailboxes.value[0]?.lastSuccessAt);
 const syncWarning = computed(() => {
   const current = mailboxes.value[0];
   if (current?.syncError) return current.syncError + ".";
-  if (checkFailed.value) return "Could not refresh Gmail replies. DRDB will retry in five minutes.";
+  if (checkFailed.value)
+    return "Could not refresh Gmail replies. DRDB will retry in five minutes.";
   if (!lastSync.value && checking.value) return "";
   if (!lastSync.value) return "Reply sync has yet to complete.";
-  if (Date.now() - Date.parse(lastSync.value) > 15 * 60 * 1000) return "Reply sync is overdue.";
+  if (Date.now() - Date.parse(lastSync.value) > 15 * 60 * 1000)
+    return "Reply sync is overdue.";
   return "";
 });
-const owns = item => Number(item.assigneeId) === Number(store.userID);
+const owns = (item) => Number(item.assigneeId) === Number(store.userID);
 const isManager = computed(() => ["Admin", "PI", "Lab manager"].includes(store.role));
-const assignable = item => members.value.filter(member => member.id !== item.assigneeId);
-const formatDate = value => new Date(value).toLocaleString();
+const formatDate = (value) => new Date(value).toLocaleString();
 
 let request = 0;
 async function load() {
@@ -302,12 +815,19 @@ async function load() {
   error.value = "";
   try {
     const { data } = await api().get("family-email-replies", {
-      params: { lab, view: view.value, offset: offset.value },
+      params: {
+        lab,
+        view: view.value,
+        offset: offset.value,
+        includeSenders: open.value,
+      },
     });
     if (token !== request || lab !== store.lab) return;
     enabled.value = data.enabled;
+    emailUpdatesDisabled.value = Boolean(data.emailUpdatesDisabled);
     items.value = data.items || [];
     bookings.value = data.bookings || [];
+    timeOffers.value = data.timeOffers || [];
     hasMore.value = Boolean(data.hasMore);
     otherCount.value = data.otherCount || 0;
     mailboxes.value = data.mailboxes || [];
@@ -324,7 +844,9 @@ async function load() {
 
 async function loadMembers(lab) {
   try {
-    const { data } = await api().get("family-email-replies/members", { params: { lab } });
+    const { data } = await api().get("family-email-replies/members", {
+      params: { lab },
+    });
     if (lab === store.lab) members.value = data;
   } catch {
     // Assigning stays unavailable; claiming and releasing still work.
@@ -341,12 +863,21 @@ function searchSchedules(term) {
     const lab = store.lab;
     searching.value = true;
     try {
-      const { data } = await api().get("family-email-replies/schedules", { params: { lab, q: term.trim() } });
+      const { data } = await api().get("family-email-replies/schedules", {
+        params: { lab, q: term.trim() },
+      });
       if (token !== searchRequest || lab !== store.lab) return;
-      scheduleOptions.value = data.map(row => ({
+      scheduleOptions.value = data.map((row) => ({
         id: row.id,
-        title: [row.family, row.studies.join(", "), row.status,
-          row.appointmentTime ? formatDate(row.appointmentTime) : "No time set", `#${row.id}`].filter(Boolean).join(" · "),
+        title: [
+          row.family,
+          row.studies.join(", "),
+          row.status,
+          row.appointmentTime ? formatDate(row.appointmentTime) : "No time set",
+          `#${row.id}`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
       }));
     } catch {
       if (token === searchRequest) error.value = "Unable to search bookings.";
@@ -360,10 +891,15 @@ async function update(item, action, values = {}) {
   const lab = store.lab;
   busy.value = true;
   try {
-    await api().patch(`family-email-replies/${item.id}`, { action, lastReplyAt: item.lastReplyAt, ...values }, { params: { lab } });
+    await api().patch(
+      `family-email-replies/${item.id}`,
+      { action, lastReplyAt: item.lastReplyAt, previousAssigneeId: item.assigneeId ?? null, ...values },
+      { params: { lab } }
+    );
     if (lab === store.lab) await load();
   } catch (failure) {
-    if (lab === store.lab) error.value = failure.response?.data?.message || "Unable to update the reply.";
+    if (lab === store.lab)
+      error.value = failure.response?.data?.message || "Unable to update the reply.";
   } finally {
     busy.value = false;
   }
@@ -373,10 +909,15 @@ async function resolveSend(send, action) {
   const lab = store.lab;
   busy.value = true;
   try {
-    await api().post(`family-email-replies/sends/${send.id}`, { action }, { params: { lab } });
+    await api().post(
+      `family-email-replies/sends/${send.id}`,
+      { action },
+      { params: { lab } }
+    );
     if (lab === store.lab) await load();
   } catch (failure) {
-    if (lab === store.lab) error.value = failure.response?.data?.message || "Unable to update the email.";
+    if (lab === store.lab)
+      error.value = failure.response?.data?.message || "Unable to update the email.";
   } finally {
     busy.value = false;
   }
@@ -388,7 +929,10 @@ async function openAppointment(item) {
   const lab = store.lab;
   busy.value = true;
   try {
-    const { data } = await api().get(`family-email-replies/${item.id}/schedule`, { params: { lab } });
+    const targetId = item.id ?? `offers/${item.scheduleId}`;
+    const { data } = await api().get(`family-email-replies/${targetId}/schedule`, {
+      params: { lab },
+    });
     if (lab !== store.lab || (fromPreview && requestId !== previewRequest)) return;
     if (fromPreview) {
       if (data.id !== item.scheduleId) {
@@ -397,12 +941,13 @@ async function openAppointment(item) {
       }
       closePreview();
     }
-    open.value = false;
+    // Keep the queue mounted under the appointment so its tab, scroll and edits survive.
     emit("open-appointment", data);
   } catch (failure) {
     if (lab !== store.lab || (fromPreview && requestId !== previewRequest)) return;
     const target = fromPreview ? previewError : error;
-    target.value = failure.response?.data?.message || "Unable to open the linked appointment.";
+    target.value =
+      failure.response?.data?.message || "Unable to open the linked appointment.";
   } finally {
     busy.value = false;
   }
@@ -413,49 +958,96 @@ function page(delta) {
   load();
 }
 
-watch(() => [store.lab, store.trainingMode, store.token], ([lab, training, token], _, onCleanup) => {
-  request++;
-  searchRequest++;
-  clearTimeout(searchTimer);
-  error.value = "";
-  items.value = [];
-  bookings.value = [];
-  links.value = {};
-  selectedOutcomes.value = {};
-  searching.value = false;
-  open.value = false;
-  enabled.value = false;
-  offset.value = 0;
-  members.value = [];
-  scheduleOptions.value = [];
-  mailboxes.value = [];
-  checking.value = false;
-  checkFailed.value = false;
-  loading.value = false;
-  if (!lab || training || !token) return;
-  let current = true;
-  onCleanup(() => {
-    closePreview();
-    current = false;
+watch(
+  () => [store.lab, store.trainingMode, store.token],
+  ([lab, training, token], _, onCleanup) => {
     request++;
-    checks?.stop();
-    checks = undefined;
-  });
-  checks = startReplyChecks(async () => {
-    checking.value = true;
-    // Show saved replies immediately and avoid Gmail requests for disabled labs.
-    if (!enabled.value) await load();
-    if (!current || !enabled.value) return true;
-    const { data } = await api().post("family-email-replies/check-replies", {}, {
-      params: { lab }, timeout: 90000,
+    searchRequest++;
+    clearTimeout(searchTimer);
+    error.value = "";
+    emailChange.value = null;
+    items.value = [];
+    tableTab.value = "emails";
+    bookings.value = [];
+    timeOffers.value = [];
+    links.value = {};
+    selectedOutcomes.value = {};
+    searching.value = false;
+    open.value = false;
+    enabled.value = false;
+    offset.value = 0;
+    members.value = [];
+    scheduleOptions.value = [];
+    mailboxes.value = [];
+    checking.value = false;
+    checkFailed.value = false;
+    loading.value = false;
+    if (!lab || training || !token) return;
+    let current = true;
+    onCleanup(() => {
+      closePreview();
+      current = false;
+      request++;
+      checks?.stop();
+      checks = undefined;
     });
-    return data.complete;
-  }, async complete => {
-    checkFailed.value = !complete;
-    if (enabled.value) await load();
-    if (current) checking.value = false;
-  });
-}, { immediate: true });
-watch(open, value => { if (value) load(); });
-watch(view, () => { offset.value = 0; if (open.value) load(); });
+    checks = startReplyChecks(
+      async () => {
+        checking.value = true;
+        // Show saved replies immediately and avoid Gmail requests for disabled labs.
+        if (!enabled.value) await load();
+        if (!current || !enabled.value) return true;
+        const { data } = await api().post(
+          "family-email-replies/check-replies",
+          {},
+          {
+            params: { lab },
+            timeout: 90000,
+          }
+        );
+        return data.complete;
+      },
+      async (complete) => {
+        checkFailed.value = !complete;
+        if (enabled.value) await load();
+        if (current) checking.value = false;
+      }
+    );
+  },
+  { immediate: true }
+);
+defineExpose({ reloadOffers: () => enabled.value && load() });
+watch(open, (value) => {
+  if (value) load();
+});
+watch(
+  () => props.appointmentOpen,
+  (visible) => {
+    if (!visible && enabled.value) load();
+  }
+);
+watch(view, () => {
+  offset.value = 0;
+  if (open.value) load();
+});
 </script>
+
+<style scoped>
+.reply-table :deep(.v-data-table__tr > td) {
+  padding-block: 0.625rem;
+  vertical-align: middle;
+}
+.reply-actions {
+  max-width: 27rem;
+}
+.reply-actions :deep(.v-btn) {
+  letter-spacing: normal;
+  text-transform: none;
+  padding-inline: 0.5rem;
+}
+
+.family-message {
+  border-inline-start: 4px solid rgb(var(--v-theme-success));
+  background: rgba(var(--v-theme-success), 0.09);
+}
+</style>

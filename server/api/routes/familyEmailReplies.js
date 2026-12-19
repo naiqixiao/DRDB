@@ -1,11 +1,12 @@
 const router = require("express").Router();
 const asyncHandler = require("express-async-handler");
+const { body, validationResult } = require("express-validator");
 const { Op, literal } = require("sequelize");
 const checkAuth = require("../middleware/check-auth");
 const model = require("../models/DRDB");
 const { enabled, checkReplies, resolveUncertainSend, uncertainSince } = require("../services/familyEmailTracking");
 const { replyProvider, replyText, summarizeReply } = require("../services/aiReplyGuidance");
-const { previewReply } = require("../services/familyReplyPreview");
+const { previewReply, replySenders } = require("../services/familyReplyPreview");
 const { getRequester } = require("../services/reengagementService");
 const { findScheduleForLab } = require("../services/scheduleService");
 
@@ -41,14 +42,14 @@ const views = {
 };
 
 // Check every study before exposing a booking, including mixed-lab schedules.
-async function visibleBookings(labId, ids, transaction) {
+async function visibleBookings(labId, ids, { transaction, contacts = false } = {}) {
   const bookings = new Map();
   const unique = [...new Set(ids.filter(Boolean))];
   if (!unique.length) return bookings;
   const rows = await model.schedule.findAll({
-    where: { id: unique }, transaction, attributes: ["id", "AppointmentTime", "Status", "Completed"],
+    where: { id: unique }, transaction, lock: contacts && transaction?.LOCK.UPDATE, attributes: ["id", "AppointmentTime", "Status", "Completed"],
     include: [
-      { model: model.family, required: true, attributes: ["NamePrimary"], where: { TrainingSet: false } },
+      { model: model.family, required: true, attributes: contacts ? ["id", "NamePrimary", "Email", "Phone", "CellPhone"] : ["NamePrimary"], where: { TrainingSet: false } },
       { model: model.appointment, attributes: ["id"],
         include: [{ model: model.study, attributes: ["FK_Lab"] }] },
     ],
@@ -61,8 +62,6 @@ async function visibleBookings(labId, ids, transaction) {
   return bookings;
 }
 
-const gmailUrl = reply => `https://mail.google.com/mail/u/${encodeURIComponent(reply.account)}/#all/${encodeURIComponent(reply.threadId)}`;
-
 async function bookingIds(labId, replies) {
   const ids = replies.filter(reply => !reply.scheduleId && reply.sendId).map(reply => reply.sendId);
   const sends = ids.length ? await model.familyEmailSend.findAll({
@@ -72,11 +71,51 @@ async function bookingIds(labId, replies) {
   return replies.map(reply => reply.scheduleId || bySend.get(reply.sendId));
 }
 
+// Derive the wait from confirmed sends and current forms. Never manufacture
+// a Gmail message or overwrite a researcher's manual assignment or outcome.
+async function timeOfferActivity(labId) {
+  const offers = await model.scheduleTimeOffer.findAll({
+    where: { labId, ActiveScheduleId: { [Op.ne]: null }, status: ["active", "responded"] },
+    attributes: ["id", "ActiveScheduleId", "status", "expiresAt", "respondedAt"],
+  });
+  const current = new Map(offers.map(offer => [offer.ActiveScheduleId, offer]));
+  if (!current.size) return [];
+  const sends = await model.familyEmailSend.findAll({
+    where: { labId, state: "sent", scheduleId: [...current.keys()], operationKey: { [Op.like]: "offer:%" } },
+    attributes: ["id", "scheduleId", "operationKey", "actorId", "createdAt"],
+    order: [["createdAt", "DESC"], ["id", "DESC"]],
+  });
+  const latest = new Map();
+  for (const send of sends) {
+    const offer = current.get(send.scheduleId);
+    if (offer && send.operationKey.startsWith(`offer:${offer.id}:`) && !latest.has(send.scheduleId))
+      latest.set(send.scheduleId, send);
+  }
+  if (!latest.size) return [];
+  const bookings = await visibleBookings(labId, [...latest.keys()]);
+  const replies = await model.familyEmailReply.findAll({
+    where: { labId, scheduleId: [...latest.keys()], kind: ["parent", "bounce"],
+      receivedAt: { [Op.gte]: new Date(Math.min(...Array.from(latest.values(), s => +s.createdAt))) } },
+    attributes: ["scheduleId", "receivedAt", "kind", "sendId"],
+  });
+  for (const reply of replies) {
+    const send = latest.get(reply.scheduleId);
+    if (send && reply.receivedAt >= send.createdAt && (reply.kind === "parent" || reply.sendId === send.id))
+      latest.delete(reply.scheduleId);
+  }
+  return Array.from(latest.values()).filter(send => bookings.has(send.scheduleId)).map(send => {
+    const offer = current.get(send.scheduleId);
+    return { scheduleId: send.scheduleId, family: bookings.get(send.scheduleId).Family.NamePrimary,
+      sentAt: send.createdAt, senderId: send.actorId, expiresAt: offer.expiresAt,
+      responded: offer.status === "responded" };
+  });
+}
+
 // The booking list spans all pages of the reply queue.
 async function openBookings(labId) {
   const replies = await model.familyEmailReply.findAll({
     where: { labId, ...views.open },
-    attributes: ["id", "scheduleId", "sendId", "lastReplyAt", "receivedAt", "account", "threadId", "status"],
+    attributes: ["id", "scheduleId", "sendId", "lastReplyAt", "receivedAt", "updatedAt", "assigneeId", "status"],
   });
   const ids = await bookingIds(labId, replies);
   const bookings = await visibleBookings(labId, ids);
@@ -86,10 +125,13 @@ async function openBookings(labId) {
     if (!booking) return;
     const lastReplyAt = reply.lastReplyAt || reply.receivedAt;
     const previous = latest.get(booking.id);
-    if (previous && new Date(previous.lastReplyAt) >= new Date(lastReplyAt)) return;
+    if (previous) {
+      const delta = new Date(lastReplyAt) - new Date(previous.lastReplyAt);
+      if (delta < 0 || (delta === 0 && reply.id <= previous.id)) return;
+    }
     latest.set(booking.id, {
       id: reply.id, scheduleId: booking.id, family: booking.Family.NamePrimary,
-      appointmentTime: booking.AppointmentTime, lastReplyAt, status: reply.status, gmailUrl: gmailUrl(reply),
+      appointmentTime: booking.AppointmentTime, lastReplyAt, updatedAt: reply.updatedAt, status: reply.status, assigneeId: reply.assigneeId ?? null,
     });
   });
   return [...latest.values()].sort((a, b) => new Date(b.lastReplyAt) - new Date(a.lastReplyAt));
@@ -113,6 +155,29 @@ router.post("/check-replies", asyncHandler(async (req, res) => {
   res.json({ complete: await checkReplies(req.replyLab) });
 }));
 
+// Resolve only children folded into the displayed item, never later follow-ups.
+async function pageSenders(labId, page, ids, bookings) {
+  const roots = page.filter((row, index) => bookings.has(ids[index]) || (!row.scheduleId && !row.sendId));
+  if (!roots.length) return new Map();
+  const linked = await model.familyEmailReply.findAll({
+    where: { labId, parentId: roots.map(row => row.id), status: "linked" },
+    order: [["receivedAt", "DESC"], ["id", "DESC"]],
+  });
+  const latest = new Map(roots.map(row => [row.id, row]));
+  for (const child of linked) {
+    const current = latest.get(child.parentId);
+    if (!current || current.account !== child.account || current.threadId !== child.threadId || current.kind !== child.kind) continue;
+    const delta = new Date(child.receivedAt) - new Date(current.receivedAt);
+    if (delta > 0 || (delta === 0 && child.id > current.id)) latest.set(child.parentId, child);
+  }
+  const messages = page.map((root, index) => {
+    const row = latest.get(root.id);
+    return row?.scheduleId && row.scheduleId !== ids[index] ? null : row;
+  });
+  const senders = await replySenders(labId, messages.filter(Boolean));
+  return new Map(page.map((root, index) => [root.id, senders.get(messages[index]?.id)]));
+}
+
 router.get("/", asyncHandler(async (req, res) => {
   const labId = req.replyLab;
   const where = Object.prototype.hasOwnProperty.call(views, req.query.view) ? views[req.query.view] : views.open;
@@ -131,24 +196,40 @@ router.get("/", asyncHandler(async (req, res) => {
   ]);
   const page = replies.slice(0, PAGE);
   const ids = await bookingIds(labId, page);
-  const bookings = await visibleBookings(labId, ids);
+  const bookings = await visibleBookings(labId, ids, { contacts: true });
+  const senders = req.query.includeSenders === "true" ? await pageSenders(labId, page, ids, bookings) : new Map();
+  // The latest-replies table spans all pages of the queue.
+  const latest = await openBookings(labId);
+  const timeOffers = await timeOfferActivity(labId);
+  const bySchedule = new Map(timeOffers.map(offer => [offer.scheduleId, offer]));
+  function displayStatus(reply, scheduleId) {
+    const offer = bySchedule.get(scheduleId);
+    if (reply.status !== "in-progress" || !offer || offer.senderId !== reply.assigneeId ||
+        reply.updatedAt > offer.sentAt || (reply.lastReplyAt || reply.receivedAt) > offer.sentAt) return reply.status;
+    return offer.responded ? "new" : "waiting";
+  }
+  const assigneeIds = [...new Set([...page, ...latest].map(reply => reply.assigneeId).filter(Boolean))];
   const people = await model.personnel.findAll({
-    where: { id: page.map(reply => reply.assigneeId).filter(Boolean) }, attributes: ["id", "Name"],
+    where: { id: assigneeIds, FK_Lab: labId }, attributes: ["id", "Name"],
   });
+  const names = new Map(people.map(person => [person.id, person.Name]));
   const items = page.map((reply, index) => {
     const scheduleId = ids[index];
     const booking = bookings.get(scheduleId);
     return {
       id: reply.id, receivedAt: reply.receivedAt, lastReplyAt: reply.lastReplyAt || reply.receivedAt,
-      status: reply.status, kind: reply.kind, followUp: reply.followUp,
-      assigneeId: reply.assigneeId, assignee: people.find(person => person.id === reply.assigneeId)?.Name,
+      status: reply.kind === "parent" ? displayStatus(reply, booking?.id) : reply.status, kind: reply.kind, followUp: reply.followUp,
+      assigneeId: reply.assigneeId, assignee: names.get(reply.assigneeId),
       ambiguous: !scheduleId, outcome: reply.outcome, family: booking?.Family.NamePrimary,
+      familyId: booking?.Family.id, savedEmail: booking ? booking.Family.Email ?? null : undefined,
+      senderEmail: senders.get(reply.id), phone: booking?.Family.Phone, cellPhone: booking?.Family.CellPhone,
       scheduleId: booking?.id ?? null, appointmentTime: booking?.AppointmentTime,
-      gmailUrl: gmailUrl(reply),
     };
   });
   res.json({
-    bookings: await openBookings(labId),
+    timeOffers,
+    bookings: latest.map(row => ({ ...row, status: displayStatus(row, row.scheduleId), assignee: names.get(row.assigneeId) })),
+    emailUpdatesDisabled: process.env.DEMO_GOOGLE === "real",
     enabled: true, items, hasMore: replies.length > page.length, otherCount,
     mailboxes: mailboxes.map(row => ({ ...row.toJSON(), account: row.account || null })),
     pendingSends,
@@ -223,33 +304,93 @@ router.get("/schedules", asyncHandler(async (req, res) => {
     })));
 }));
 
-const loadPreview = asyncHandler(async (req, res, next) => {
-  res.set("Cache-Control", "private, no-store");
-  const labId = req.replyLab;
-  const unavailable = () => res.status(404).json({ message: "This reply is no longer available. Refresh Family replies and try again." });
-  const root = await model.familyEmailReply.findOne({
-    where: { id: Number(req.params.id) || 0, labId, ...views.open },
-  });
-  if (!root) return unavailable();
-  const [scheduleId] = await bookingIds(labId, [root]);
-  const booking = scheduleId && (await visibleBookings(labId, [scheduleId])).get(scheduleId);
-  if (!booking) return unavailable();
-
-  // Additional replies in an open conversation are folded into the original row.
-  const latest = await model.familyEmailReply.findOne({
+function latestReply(labId, root, transaction) {
+  // Only linked children belong to this row. A later follow-up after
+  // resolution starts a new row, even when Gmail reuses the thread.
+  return model.familyEmailReply.findOne({
+    transaction,
     where: {
-      labId, account: root.account, threadId: root.threadId, kind: "parent",
+      labId, account: root.account, threadId: root.threadId, kind: root.kind,
       [Op.or]: [{ id: root.id }, { parentId: root.id, status: "linked" }],
     },
     order: [["receivedAt", "DESC"], ["id", "DESC"]],
   });
-  if (!latest?.messageId || (latest.scheduleId && latest.scheduleId !== scheduleId)) return unavailable();
+}
+
+router.patch("/:id/family-email",
+  body("senderEmail").isString().bail().isEmail().isLength({ max: 40 }),
+  asyncHandler(async (req, res) => {
+    if (process.env.DEMO_GOOGLE === "real") {
+      return res.status(403).json({ message: "This demo can only use the family address selected during setup." });
+    }
+    if (!validationResult(req).isEmpty()) {
+      return res.status(400).json({ message: "Use a valid sender address of up to 40 characters." });
+    }
+    const labId = req.replyLab;
+    const { familyId, scheduleId, savedEmail, senderEmail } = req.body;
+    const where = { id: Number(req.params.id) || 0, labId, kind: "parent", status: { [Op.ne]: "linked" } };
+    const root = await model.familyEmailReply.findOne({ where });
+    const changed = () => res.status(409).json({ message: "The reply, appointment or saved address changed. Refresh Family replies and review both addresses again." });
+    if (!root || root.kind !== "parent" || !scheduleId || (await bookingIds(labId, [root]))[0] !== scheduleId) return changed();
+    const latest = await latestReply(labId, root);
+    if (!latest?.messageId || (latest.scheduleId && latest.scheduleId !== scheduleId)) return changed();
+    // Verify the proposed address against Gmail before taking database locks.
+    const sender = (await replySenders(labId, [latest], { refresh: true })).get(latest.id);
+    if (!sender) return res.status(502).json({ message: "Could not verify the sender with Gmail. Try again." });
+    if (sender !== senderEmail || sender.toLowerCase() === String(savedEmail || "").trim().toLowerCase()) return changed();
+
+    const saved = await model.sequelize.transaction(async transaction => {
+      const locked = await model.familyEmailReply.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
+      if (!locked || locked.scheduleId !== root.scheduleId || locked.sendId !== root.sendId ||
+          (await latestReply(labId, locked, transaction))?.id !== latest.id) return false;
+      const booking = (await visibleBookings(labId, [scheduleId], { transaction, contacts: true })).get(scheduleId);
+      if (!booking || booking.Family.id !== familyId || booking.Family.Email !== savedEmail) return false;
+      const [count] = await model.family.update({ Email: sender }, {
+        where: { id: familyId, Email: savedEmail, TrainingSet: false }, transaction,
+      });
+      if (!count) return false;
+      await model.familyEmailEvent.create({
+        replyId: root.id, actorId: req.replyUser.id, action: "family-email-updated", targetId: familyId,
+      }, { transaction });
+      return true;
+    });
+    if (!saved) return changed();
+    res.sendStatus(204);
+  })
+);
+
+const loadPreview = asyncHandler(async (req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  const labId = req.replyLab;
+  const unavailable = message => res.status(404).json({ message });
+  const root = await model.familyEmailReply.findOne({
+    where: { id: Number(req.params.id) || 0, labId, status: { [Op.ne]: "linked" } },
+  });
+  if (!root) return unavailable("This item is no longer in the lab’s reply queue. Refresh Family replies.");
+  const [scheduleId] = await bookingIds(labId, [root]);
+  const booking = scheduleId && (await visibleBookings(labId, [scheduleId])).get(scheduleId);
+  // An unmatched queue entry can be read before staff link it. Never treat
+  // an inaccessible or deleted booking as an unmatched message.
+  if (!booking && (root.scheduleId || root.sendId)) {
+    return unavailable("The linked appointment is unavailable to this lab. Check the appointment before previewing this reply.");
+  }
+
+  const latest = await latestReply(labId, root);
+  if (!latest?.messageId) return unavailable("The reply is missing its Gmail message reference.");
+  if (latest.scheduleId && latest.scheduleId !== scheduleId) {
+    return unavailable("This reply is linked to a different appointment. Refresh Family replies.");
+  }
   try {
     const preview = await previewReply(labId, latest);
-    if (!preview) return unavailable();
-    res.locals = { ...res.locals, preview, booking, replyId: latest.id };
+    if (!preview) return unavailable("Gmail did not return the expected incoming message for this conversation.");
+    res.locals = { ...res.locals, preview, booking, replyId: latest.id, kind: root.kind, resolved: root.status === "resolved" };
   } catch (error) {
-    if (error.response?.status === 404 || error.code === 404) return unavailable();
+    if (error.code === "REPLY_MAILBOX_MISMATCH") {
+      return unavailable("This reply belongs to a different Gmail account. Check the lab’s Google connection in Settings.");
+    }
+    if (Number(error.response?.status || error.code) === 404) {
+      return unavailable("Gmail could not find this specific message in the connected mailbox.");
+    }
     return res.status(502).json({ message: "Could not load this message from Gmail. Try again or check the lab’s Google connection." });
   }
   next();
@@ -264,16 +405,25 @@ router.get("/:id/preview", loadPreview, (req, res) => {
 router.post("/:id/guidance", loadPreview, asyncHandler(async (req, res) => {
   const { preview, booking, replyId } = res.locals;
   if (replyProvider() === "groq" && req.body?.provider !== "groq") return res.sendStatus(204);
-  if (req.body?.replyId !== replyId || req.body?.scheduleId !== booking.id) {
+  if (req.body?.replyId !== replyId || req.body?.scheduleId !== (booking?.id ?? null)) {
     return res.status(409).json({ message: "The reply or appointment changed. Reopen Preview." });
   }
   try {
-    const result = await summarizeReply(req.replyLab, preview, booking);
+    const result = await summarizeReply(req.replyLab, preview, booking, {
+      kind: res.locals.kind, resolved: res.locals.resolved,
+    });
     if (!result) return res.sendStatus(204);
     res.json(result);
   } catch {
     res.status(503).json({ message: "AI guidance is unavailable. Review the email directly." });
   }
+}));
+
+router.get("/offers/:scheduleId/schedule", asyncHandler(async (req, res) => {
+  const id = Number(req.params.scheduleId);
+  const schedule = Number.isSafeInteger(id) && await findScheduleForLab(id, req.replyLab);
+  if (!schedule) return res.status(404).json({ message: "The appointment is unavailable." });
+  res.json(schedule);
 }));
 
 router.get("/:id/schedule", asyncHandler(async (req, res) => {
@@ -308,6 +458,8 @@ router.patch("/:id", asyncHandler(async (req, res) => {
     if (["resolved", "linked"].includes(reply.status)) return 409;
     if (req.body.lastReplyAt && Date.parse(req.body.lastReplyAt) !==
         new Date(reply.lastReplyAt || reply.receivedAt).getTime()) return 409;
+    if (req.body.previousAssigneeId !== undefined &&
+        req.body.previousAssigneeId !== (reply.assigneeId ?? null)) return 409;
     const owner = reply.assigneeId === actorId;
     let changes;
     let targetId;
@@ -322,7 +474,7 @@ router.patch("/:id", asyncHandler(async (req, res) => {
     } else if (action === "link" && owner && !reply.sendId && !reply.scheduleId) {
       targetId = Number(req.body.scheduleId);
       if (!Number.isSafeInteger(targetId) || targetId < 1 ||
-          !(await visibleBookings(labId, [targetId], transaction)).has(targetId)) return 404;
+          !(await visibleBookings(labId, [targetId], { transaction })).has(targetId)) return 404;
       changes = { scheduleId: targetId };
     } else if (action === "waiting" && owner) {
       changes = { status: "waiting" };

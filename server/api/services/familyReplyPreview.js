@@ -38,14 +38,66 @@ function messageText(part) {
   }).trim();
 }
 
+const mailbox = value => value?.trim().toLowerCase();
+const incoming = (data, reply) => data.id === reply.messageId && data.threadId === reply.threadId &&
+  !data.labelIds?.some(label => label === "SENT" || label === "DRAFT");
+
+function fromAddress(message) {
+  const from = message.payload?.headers?.find(h => h.name.toLowerCase() === "from")?.value || "";
+  const value = (from.match(/<([^<>]+)>/)?.[1] || from).trim();
+  return /^[^\s<>@,]+@[^\s<>@,]+$/.test(value) ? value : null;
+}
+
+// Gmail message IDs are immutable within an account. Keep only a bounded
+// in-memory cache of From headers, never message bodies or failed lookups.
+const senders = new Map();
+async function replySenders(labId, replies, { refresh = false } = {}) {
+  const result = new Map();
+  const pending = [];
+  for (const reply of replies) {
+    if (!reply?.messageId || !reply.account) continue;
+    const key = JSON.stringify([labId, reply.account, reply.threadId, reply.messageId]);
+    if (!refresh && senders.has(key)) result.set(reply.id, senders.get(key));
+    else pending.push({ reply, key });
+  }
+  if (!pending.length) return result;
+  try {
+    const gmail = google.gmail({ version: "v1", auth: getLabOAuth2Client(labId) });
+    const { data: profile } = await gmail.users.getProfile({ userId: "me" }, { timeout: 3000 });
+    async function worker() {
+      while (pending.length) {
+        const { reply, key } = pending.shift();
+        if (mailbox(profile.emailAddress) !== mailbox(reply.account)) continue;
+        try {
+          const { data } = await gmail.users.messages.get({
+            userId: "me", id: reply.messageId, format: "metadata", metadataHeaders: ["From"],
+          }, { timeout: 3000 });
+          const address = incoming(data, reply) && fromAddress(data);
+          if (!address) continue;
+          result.set(reply.id, address);
+          senders.set(key, address);
+          if (senders.size > 500) senders.delete(senders.keys().next().value);
+        } catch {
+          // Missing messages should not hide the rest of the queue.
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, pending.length) }, worker));
+  } catch {
+    // Keep the saved queue available while Gmail is offline.
+  }
+  return result;
+}
+
 // Fetch only the recorded inbound message, never a caller-supplied Gmail ID.
 async function previewReply(labId, reply) {
   const gmail = google.gmail({ version: "v1", auth: getLabOAuth2Client(labId) });
   const { data: profile } = await gmail.users.getProfile({ userId: "me" });
-  if (profile.emailAddress?.toLowerCase() !== reply.account) return null;
+  if (!mailbox(reply.account) || mailbox(profile.emailAddress) !== mailbox(reply.account)) {
+    throw Object.assign(new Error("Mailbox mismatch"), { code: "REPLY_MAILBOX_MISMATCH" });
+  }
   const { data } = await gmail.users.messages.get({ userId: "me", id: reply.messageId, format: "full" });
-  if (data.id !== reply.messageId || data.threadId !== reply.threadId ||
-      data.labelIds?.some(label => label === "SENT" || label === "DRAFT")) return null;
+  if (!incoming(data, reply)) return null;
   const headers = Object.fromEntries((data.payload?.headers || []).map(h => [h.name.toLowerCase(), h.value]));
   const body = messageText(data.payload);
   return {
@@ -54,4 +106,4 @@ async function previewReply(labId, reply) {
   };
 }
 
-module.exports = { previewReply };
+module.exports = { previewReply, replySenders };

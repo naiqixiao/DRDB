@@ -5,6 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const express = require("express");
 const { readPrepared, RUNTIME } = require("./install");
+const roomCalendars = require("./roomCalendars");
 
 const router = express.Router();
 router.use((req, res, next) => {
@@ -36,6 +37,11 @@ router.get("/", async (req, res) => {
   const mailboxes = await model.familyEmailMailbox.findAll({ where: { labId: lab.id } });
   const replies = await model.familyEmailReply.count({ where: { labId: lab.id } });
   const flash = req.query.flash;
+  const link = roomCalendars.last;
+  const linkNote = (room) => {
+    const result = link.results.find((r) => r.calendarId === room.calendarId && r.room === room.name);
+    return result ? ` <span class="muted">${esc(result.action)}: ${esc(result.summary)}</span>` : "";
+  };
 
   res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>DRDB real-Google demo</title><style>${CSS}</style></head><body>
 <header><h1>DRDB demo: real Google</h1><p>Offers create real Google Forms and emails really send, from the account you connect. Families: <b>${esc(prepared.familyEmail)}</b>. Staff: <b>${esc(prepared.staffEmail)}</b> plus-addresses.</p></header>
@@ -45,10 +51,14 @@ router.get("/", async (req, res) => {
   <p class="muted">The token is saved in <code>server/demo/runtime-real/</code>, not in <code>server/api/google</code>. After connecting, restart <code>npm run demo:google</code> only if replies are not tracked.</p>
 </section>
 <section><h2>2. Room calendars</h2>
-  <p class="muted">Availability checks read these calendars. The demo rooms start with fictional IDs, so link them to a calendar the connected account can read.</p>
-  <table><tr><th>Room</th><th>Calendar ID</th></tr>${rooms.map((r) => `<tr><td>${esc(r.name)}</td><td><code>${esc(r.calendarId)}</code></td></tr>`).join("")}</table>
-  <p class="row">${connected ? `<form method="post" action="/demo/rooms"><input type="hidden" name="calendarId" value="${esc(lab.Email)}"><button>Use ${esc(lab.Email)}'s main calendar for all Lab A rooms</button></form>` : ""}
-  <form method="post" action="/demo/rooms" class="row"><input name="calendarId" size="44" placeholder="...@group.calendar.google.com"><button>Use this calendar ID</button></form></p>
+  <p class="muted">Availability checks read these calendars; bookings and the tentative holds for offered times are added to them.
+  Once Lab A is connected, each room gets a calendar the account can write to: one already linked is kept, a calendar named
+  "&lt;room&gt; (DRDB demo)" is reused, otherwise one is created. This runs when you connect and each time the demo starts.</p>
+  <table><tr><th>Room</th><th>Calendar ID</th></tr>${rooms.map((r) => `<tr><td>${esc(r.name)}</td><td><code>${esc(r.calendarId)}</code>${linkNote(r)}</td></tr>`).join("")}</table>
+  ${rooms.length && link.error ? `<p class="bad">Last attempt failed: ${esc(link.error)}</p>` : ""}
+  ${link.at ? `<p class="muted">Last checked ${esc(when(link.at))} (${esc(link.reason)}).</p>` : ""}
+  <p class="row">${connected ? `<form method="post" action="/demo/rooms/link"><button>Link or create room calendars now</button></form>` : ""}
+  <form method="post" action="/demo/rooms" class="row"><input name="calendarId" size="44" placeholder="...@group.calendar.google.com"><button>Use this calendar ID for all rooms</button></form></p>
 </section>
 <section><h2>3. Run the background jobs now</h2>
   <div class="row"><form method="post" action="/demo/run/offers"><button>Poll offer forms</button></form>
@@ -71,6 +81,13 @@ router.post("/rooms", async (req, res) => {
   const model = require("../api/models/DRDB");
   const [count] = await model.testingRoom.update({ calendarId }, { where: { FK_Lab: readPrepared().labAId } });
   back(res, `Linked ${count} Lab A room(s) to ${calendarId}.`);
+});
+
+router.post("/rooms/link", async (req, res) => {
+  const result = await roomCalendars.runForLab(readPrepared().labAId, "button");
+  if (result.error) return back(res, `Error: ${result.error}`);
+  const counts = ["created", "linked", "kept"].map((a) => `${result.results.filter((r) => r.action === a).length} ${a}`);
+  back(res, `Room calendars: ${counts.join(", ")}.`);
 });
 
 router.post("/run/offers", async (req, res) => {

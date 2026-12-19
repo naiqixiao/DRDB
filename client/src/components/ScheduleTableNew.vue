@@ -233,7 +233,7 @@ export default {
     followUps: Boolean,
     nofItems: { type: [String, Number], default: 10 }
   },
-  emits: ["rowSelected", "updatedSchedule", "deferralSaved", "showFamily"],
+  emits: ["offerClosed", "rowSelected", "updatedSchedule", "deferralSaved", "showFamily"],
   data: () => ({
     dialog: false,
     dialogType: null,
@@ -314,6 +314,7 @@ export default {
       this.offerTarget = item;
     },
     closeOffer() {
+      this.$emit("offerClosed");
       this.offerTarget = null;
       this.refreshOfferSummaries();
     },

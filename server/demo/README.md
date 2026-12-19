@@ -83,9 +83,15 @@ cd client && npm run dev
 - `demo:google` refuses to start if any family or staff address differs from these,
   so nothing is emailed to anyone else.
 
-Then sign in as a Lab A account, connect Google in Settings with the account that
-will be the lab mailbox, and use http://localhost:3000/demo/ to link Lab A's rooms
-to that account's calendar and to run the offer poll and reply sync on demand.
+Then sign in as a Lab A account and connect Google in Settings with the account that
+will be the lab mailbox. Within a few seconds the demo gives each Lab A room a
+calendar that account can write to. A room already on such a calendar keeps it.
+Otherwise the room is linked to the account's calendar named "<room> (DRDB demo)",
+which is created if missing. This runs again each time `npm run demo:google` starts,
+so after a reset the rooms go back to the same calendars instead of new ones. The
+panel at http://localhost:3000/demo/ shows the result, has a "Link or create room
+calendars now" button, and runs the offer poll and reply sync on demand. Delete the
+"(DRDB demo)" calendars in Google Calendar when you are done testing.
 
 Everything is real: offers create public Google Forms in the connected Drive,
 emails and calendar invites are sent, and reminder and report jobs send to the

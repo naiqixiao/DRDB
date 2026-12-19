@@ -320,7 +320,7 @@ export default {
     },
     composerOffer() {
       return this.offer && {
-        links: this.offer.links, expiresAt: this.offer.expiresAt, timeZone: this.offer.timeZone, prefilled: this.offer.prefilled,
+        id: this.offer.id, links: this.offer.links, expiresAt: this.offer.expiresAt, timeZone: this.offer.timeZone, prefilled: this.offer.prefilled,
       };
     },
     canCreate() {

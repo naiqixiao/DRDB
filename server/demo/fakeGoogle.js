@@ -25,6 +25,7 @@ function empty() {
     forms: {},         // formId -> form
     events: [],        // calendar events created by DRDB
     blocks: [],        // busy blocks added in the panel (non-DRDB calendar entries)
+    calendars: [],     // secondary calendars created through calendars.insert
     faults: { nextGmailSend: null },
     log: [],
   };
@@ -255,7 +256,19 @@ function calendar(account, method, route, params, data, tz) {
   if ((m = route.match(/^users\/me\/calendarList\/([^/]+)$/))) {
     return { id: decodeURIComponent(m[1]), backgroundColor: "#9fe1e7", foregroundColor: "#000000" };
   }
-  if (route.startsWith("users/me/calendarList") || route === "calendars") return { items: [] };
+  if (route.startsWith("users/me/calendarList")) {
+    return { items: [
+      { id: account, summary: account, accessRole: "owner", primary: true },
+      ...state.calendars.filter((c) => c.account === account).map(({ id, summary }) => ({ id, summary, accessRole: "owner" })),
+    ] };
+  }
+  if (route === "calendars" && method === "POST") {
+    const created = { id: `${nextId("cal")}@group.calendar.google.com`, summary: data?.summary, timeZone: data?.timeZone, account };
+    state.calendars.push(created);
+    note(account, `Calendar: created calendar "${created.summary}"`);
+    return { id: created.id, summary: created.summary, timeZone: created.timeZone };
+  }
+  if (route === "calendars") return { items: [] };
   if (route.startsWith("calendars/")) return { id: route.split("/")[1], summary: "Demo calendar" };
   return null;
 }

@@ -72,6 +72,7 @@ router.post("/send-test", checkAuth, [
 router.post("/preview", checkAuth, GmailController.preview);
 router.post("/send", checkAuth, [
   labValidation(),
+  body("timeOfferId").optional().isInt({ min: 1 }).toInt(),
   body("appointmentIds").optional().isArray({ min: 1, max: 100 }),
   body("appointmentIds.*").isInt({ min: 1 }).toInt(),
 ], validate, GmailController.authorizeTest, oAuth2.withFailureStatus(502), GmailController.send);

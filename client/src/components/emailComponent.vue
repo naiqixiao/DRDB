@@ -697,6 +697,10 @@ export default {
         subject: this.emailSubject,
         body: formattedEmail,
         labelNames: gmailLabels,
+        ...(this.emailType === "TimeOffer" && this.timeOffer?.id ? {
+          timeOfferId: this.timeOffer.id,
+          appointmentIds: this.appointments.map(appointment => appointment.id).filter(Boolean),
+        } : {}),
         ...(["Confirmation", "ScheduleUpdate", "Reminder"].includes(this.emailType) && this.appointmentTime ? {
           ...(this.appointments.some(appointment => appointment.id) ? {
             appointmentIds: this.appointments.map(appointment => appointment.id).filter(Boolean),

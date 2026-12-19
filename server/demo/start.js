@@ -46,6 +46,10 @@ async function main() {
   stack.splice(2, 0, ...stack.splice(-2));
 
   require("../server");
+  if (REAL) {
+    // Give Lab A's rooms calendars the connected account can write to.
+    require("./roomCalendars").watchConnection(ready.labAId, path.join(RUNTIME, `api/google/labs/lab${ready.labAId}/token.json`));
+  }
   console.log(`[demo] Database ${process.env.DB_NAME}; ${REAL ? "REAL Google" : "fake Google"}; reply tracking for labs ${process.env.FAMILY_EMAIL_TRACKING_LABS || "(none)"}.`);
   console.log(`[demo] Control panel: http://localhost:${process.env.PORT || 3000}/demo/   App: ${process.env.URL}`);
 }
