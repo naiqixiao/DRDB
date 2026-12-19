@@ -394,6 +394,9 @@ exports.updateSetting = asyncHandler(async (req, res) => {
 
   const approvalPrefix = "LabReengagementApproval_";
   const normalizedKey = SettingKey.normalize("NFKD").replace(/\p{Mark}/gu, "").trim().toLowerCase();
+  if (normalizedKey.startsWith("labholidaymode_")) {
+    return res.status(403).json({ message: "Use the lab's scheduled task settings to change holiday mode." });
+  }
   if (normalizedKey.startsWith(approvalPrefix.toLowerCase())) {
     const labId = parsePositiveInt(SettingKey.slice(approvalPrefix.length));
     const requester = await reengagement.getRequester(req.userData?.id);
@@ -469,6 +472,9 @@ exports.updateSetting = asyncHandler(async (req, res) => {
       return res.status(403).json({ message: "Use the lab’s re-engagement setting to change its policy." });
     }
     const storedKey = setting.SettingKey.normalize("NFKD").replace(/\p{Mark}/gu, "").trim().toLowerCase();
+    if (storedKey.startsWith("labholidaymode_")) {
+      return res.status(403).json({ message: "Use the lab's scheduled task settings to change holiday mode." });
+    }
     if (storedKey.startsWith("labsettings_") && setting.SettingKey !== SettingKey) {
       return res.status(403).json({ message: "Use the canonical key to change lab preferences." });
     }

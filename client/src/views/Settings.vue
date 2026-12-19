@@ -731,6 +731,7 @@
               color="primary"
               prepend-icon="mdi-refresh"
               :loading="scheduledJobsLoading"
+              :disabled="holidayModeSaving"
               @click="loadScheduledJobs"
               >Refresh</v-btn
             >
@@ -756,6 +757,25 @@
             </div>
 
             <template v-else>
+              <div class="pa-4 mb-4 rounded border">
+                <div class="d-flex align-center flex-wrap ga-3">
+                  <span class="text-body-2 font-weight-bold">Holiday mode</span>
+                  <v-chip v-if="holidayMode" color="warning" size="small">Daily reminders paused</v-chip>
+                  <v-spacer />
+                  <v-switch :model-value="holidayMode === true" color="primary" hide-details
+                    label="Pause daily researcher emails" :loading="holidayModeSaving"
+                    :disabled="holidayMode === null || holidayModeSaving"
+                    @update:model-value="saveHolidayMode" />
+                </div>
+                <p class="text-caption text-medium-emphasis">
+                  Pauses experimenter reminders, completion and rejection prompts, and deferred follow-ups
+                  for this lab until you turn it off. Enabled tasks then resume at their next scheduled time.
+                  Family emails and weekly reports continue as configured.
+                </p>
+                <v-alert v-if="holidayModeError" type="error" variant="tonal" density="compact" class="mt-3">
+                  {{ holidayModeError }}
+                </v-alert>
+              </div>
               <div class="pa-4 mb-4 rounded border">
                 <div class="d-flex align-center flex-wrap" style="gap: 12px">
                   <div class="text-body-2 font-weight-bold">Weekly lab activity report</div>
@@ -842,11 +862,11 @@
                           </td>
                           <td>
                             <v-chip
-                              :color="job.enabled ? 'success' : 'warning'"
+                              :color="job.enabled && !(holidayMode && job.researcherReminder) ? 'success' : 'warning'"
                               size="x-small"
                               variant="tonal"
                             >
-                              {{ job.enabled ? "Active" : "Shut down" }}
+                              {{ !job.enabled ? "Shut down" : holidayMode && job.researcherReminder ? "Paused" : "Active" }}
                             </v-chip>
                           </td>
                           <td>
@@ -1403,6 +1423,9 @@ export default {
       roleOptions: ["PI", "Lab manager"],
       requestInProgress: false,
       currentTestingRooms: [],
+      holidayMode: null,
+      holidayModeSaving: false,
+      holidayModeError: "",
       scheduledJobs: [],
       scheduledJobsLoading: false,
       scheduledJobsError: null,
@@ -2241,6 +2264,20 @@ export default {
         this.staleBacklogLoading = false;
       }
     },
+    async saveHolidayMode(enabled) {
+      if (this.holidayModeSaving || this.holidayMode === null) return;
+      this.holidayModeSaving = true;
+      this.holidayModeError = "";
+      try {
+        const { data } = await jobsService.updateHolidayMode(enabled);
+        this.holidayMode = data.holidayMode;
+      } catch {
+        this.holidayMode = null;
+        this.holidayModeError = "Could not confirm holiday mode. Refresh to check its status.";
+      } finally {
+        this.holidayModeSaving = false;
+      }
+    },
     async loadScheduledJobs() {
       if (!this.canViewScheduledJobs) {
         this.scheduledJobs = [];
@@ -2249,11 +2286,18 @@ export default {
       }
 
       this.scheduledJobsLoading = true;
+      this.holidayMode = null;
+      this.holidayModeError = "";
       this.scheduledJobsError = null;
 
       try {
         const response = await jobsService.getScheduledJobs();
         this.scheduledJobs = response.data.jobs || [];
+        if (typeof response.data.holidayMode === "boolean") {
+          this.holidayMode = response.data.holidayMode;
+        } else {
+          this.holidayModeError = "Holiday mode is unavailable. Refresh to try again.";
+        }
         this.scheduledJobs.forEach((job) => {
           const existing = this.jobDrafts[job.id] || {};
           this.jobDrafts[job.id] = {

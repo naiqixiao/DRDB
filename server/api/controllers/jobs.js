@@ -2,6 +2,8 @@ const model = require("../models/DRDB");
 const { listScheduledJobs, updateScheduledJob, WEEKLY_ACTIVITY_CRON } = require("../../jobs/scheduler");
 const { getEffectiveTimezone } = require("../services/timezoneService");
 
+const { isHolidayMode, setHolidayMode } = require("../services/holidayMode");
+
 const ALLOWED_ROLES = new Set(["Admin", "PI", "Lab manager"]);
 
 async function hasAccess(req) {
@@ -26,14 +28,35 @@ exports.getScheduledJobs = async (req, res) => {
   }
 
   const jobs = await listScheduledJobs(personnel.FK_Lab);
+  let holidayMode = null;
+  try {
+    if (personnel.FK_Lab) holidayMode = await isHolidayMode(personnel.FK_Lab);
+  } catch (error) {
+    console.error("Could not read holiday mode:", error.message);
+  }
   const timezone = await getEffectiveTimezone(personnel.FK_Lab);
 
   res.status(200).json({
     labId: personnel.FK_Lab,
     timezone: timezone,
+    holidayMode,
     count: jobs.length,
     jobs,
   });
+};
+
+exports.updateHolidayMode = async (req, res) => {
+  try {
+    const personnel = await hasAccess(req);
+    if (!personnel?.FK_Lab) return res.status(403).json({ message: "Access denied." });
+    const enabled = req.body?.enabled;
+    if (typeof enabled !== "boolean") return res.status(400).json({ message: "Enabled must be true or false." });
+    await setHolidayMode(personnel.FK_Lab, enabled);
+    return res.json({ holidayMode: enabled });
+  } catch (error) {
+    console.error("Could not update holiday mode:", error.message);
+    return res.status(500).json({ message: "Could not save holiday mode." });
+  }
 };
 
 exports.updateScheduledJob = async (req, res) => {

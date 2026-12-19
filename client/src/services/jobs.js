@@ -7,6 +7,9 @@ export default {
   updateActivityReportSettings(payload) {
     return api().put('jobs/activity-report', payload);
   },
+  updateHolidayMode(enabled) {
+    return api().put("jobs/holiday-mode", { enabled });
+  },
   getScheduledJobs() {
     return api().get("jobs/scheduled");
   },

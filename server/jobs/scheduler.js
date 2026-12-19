@@ -46,13 +46,14 @@ function getScheduledJobSettingModel() {
   );
 }
 
-const EDITABLE_JOB_IDS = new Set([
-  "family-reminders",
+const { isHolidayMode } = require("../api/services/holidayMode");
+const RESEARCHER_REMINDER_IDS = new Set([
   "experimenter-reminders",
   "auto-completion-prompt",
   "auto-rejection-prompt",
   "availability-resume-prompt",
 ]);
+const EDITABLE_JOB_IDS = new Set(["family-reminders", ...RESEARCHER_REMINDER_IDS]);
 const LAB_SCOPED_JOB_IDS = new Set([...EDITABLE_JOB_IDS, 'weekly-activity-report']);
 const WEEKLY_ACTIVITY_CRON = '0 5 * * 1';
 
@@ -323,6 +324,7 @@ async function listScheduledJobs(labId) {
         description: job.description,
         editable: EDITABLE_JOB_IDS.has(job.id),
         scope: EDITABLE_JOB_IDS.has(job.id) ? "lab" : "global",
+        researcherReminder: RESEARCHER_REMINDER_IDS.has(job.id),
         enabled: runtime.enabled,
         schedule: toHumanSchedule(runtime.cron),
         cron: runtime.cron,
@@ -382,7 +384,13 @@ async function scheduleJob(job, labId) {
   const handleKey = getScopedHandleKey(job.id, labId);
 
   const executeTask = LAB_SCOPED_JOB_IDS.has(job.id)
-    ? () => job.task(labId)
+    ? async () => {
+        if (RESEARCHER_REMINDER_IDS.has(job.id) && await isHolidayMode(labId)) {
+          console.log(`[Jobs] Holiday mode skipped ${job.id} for lab ${labId}.`);
+          return;
+        }
+        return job.task(labId);
+      }
     : () => job.task(timezone);
 
   const scopeText = LAB_SCOPED_JOB_IDS.has(job.id) ? ` (Lab ${labId})` : "";
