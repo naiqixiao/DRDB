@@ -32,6 +32,11 @@ router.use(checkAuth, asyncHandler(async (req, res, next) => {
 
 const outcomes = ["appointment-updated", "answered", "no-action"];
 
+// Opens the reply's thread in the lab mailbox that received it.
+const gmailUrl = ({ account, threadId }) => account && threadId
+  ? `https://mail.google.com/mail/u/?authuser=${encodeURIComponent(account)}#all/${encodeURIComponent(threadId)}`
+  : null;
+
 async function labMember(labId, id, transaction) {
   const person = await getRequester(id, transaction);
   return person && Number(person.FK_Lab) === labId ? person : null;
@@ -134,7 +139,7 @@ async function timeOfferActivity(labId) {
 async function openBookings(labId) {
   const replies = await model.familyEmailReply.findAll({
     where: { labId, ...views.open },
-    attributes: ["id", "scheduleId", "sendId", "lastReplyAt", "receivedAt", "updatedAt", "assigneeId", "status"],
+    attributes: ["id", "scheduleId", "sendId", "lastReplyAt", "receivedAt", "updatedAt", "assigneeId", "status", "account", "threadId"],
   });
   const ids = await bookingIds(labId, replies);
   const bookings = await visibleBookings(labId, ids);
@@ -151,6 +156,7 @@ async function openBookings(labId) {
     latest.set(booking.id, {
       id: reply.id, scheduleId: booking.id, family: booking.Family.NamePrimary,
       appointmentTime: booking.AppointmentTime, lastReplyAt, updatedAt: reply.updatedAt, status: reply.status, assigneeId: reply.assigneeId ?? null,
+      gmailUrl: gmailUrl(reply),
     });
   });
   return [...latest.values()].sort((a, b) => new Date(b.lastReplyAt) - new Date(a.lastReplyAt));
@@ -243,6 +249,7 @@ router.get("/", asyncHandler(async (req, res) => {
       familyId: booking?.Family.id, savedEmail: booking ? booking.Family.Email ?? null : undefined,
       senderEmail: senders.get(reply.id), phone: booking?.Family.Phone, cellPhone: booking?.Family.CellPhone,
       scheduleId: booking?.id ?? null, appointmentTime: booking?.AppointmentTime,
+      gmailUrl: gmailUrl(reply),
     };
   });
   res.json({

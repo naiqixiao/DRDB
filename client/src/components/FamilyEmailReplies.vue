@@ -105,6 +105,9 @@
             :aria-label="`Preview email from ${item.family}`" @click="previewEmail(item)">
             Preview
           </v-btn>
+          <v-btn v-if="item.gmailUrl" size="small" variant="text" color="primary"
+            prepend-icon="mdi-open-in-new" :href="item.gmailUrl" target="_blank" rel="noopener"
+            :aria-label="`Open in Gmail · ${item.family || 'family'}`">Gmail</v-btn>
           <v-btn size="small" variant="tonal" color="primary" :disabled="busy"
             @click="openAppointment(item)">Open appointment</v-btn>
           <ReplyAssignmentActions :item="item" :members="members" :manager="isManager"
@@ -318,6 +321,9 @@
         </v-card-actions>
         <v-card-actions v-else class="flex-wrap">
           <v-btn v-if="previewError" @click="previewEmail(previewBooking)">Retry</v-btn>
+          <v-btn v-if="previewBooking.gmailUrl" size="small" variant="text" color="primary"
+            prepend-icon="mdi-open-in-new" :href="previewBooking.gmailUrl" target="_blank" rel="noopener"
+            :aria-label="`Open in Gmail · ${previewBooking.family || 'family'}`">Open in Gmail</v-btn>
           <v-spacer />
           <v-btn :disabled="busy" @click="closePreview">Close</v-btn>
           <v-btn v-if="canReply" color="primary" variant="tonal" prepend-icon="mdi-reply"
@@ -543,6 +549,9 @@
                   @click="previewEmail(item)"
                   >Preview</v-btn
                 >
+                <v-btn v-if="item.gmailUrl" size="small" variant="text" color="primary"
+                  prepend-icon="mdi-open-in-new" :href="item.gmailUrl" target="_blank" rel="noopener"
+                  :aria-label="`Open in Gmail · ${item.family || 'family'}`">Open in Gmail</v-btn>
                 <v-btn
                   v-if="item.scheduleId"
                   size="small"

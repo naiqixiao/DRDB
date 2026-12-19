@@ -355,13 +355,14 @@
           </v-card>
 
           <!-- Notes & Conversations -->
-          <div class="flex-grow-1 d-flex flex-column" style="min-height: 200px;">
-            <NotesConversation 
-              :Conversation="currentFamily.Conversations" 
+          <!-- Absolutely placed so a long email list scrolls inside the panel instead of stretching the row. -->
+          <div class="flex-grow-1" style="position: relative; min-height: 320px;">
+            <NotesConversation
+              :Conversation="currentFamily.Conversations"
               :familyId="parseInt(currentFamily.id)"
-              :notes="currentFamily.Note" 
+              :notes="currentFamily.Note"
               @updateNotes="saveNotes"
-              class="flex-grow-1"
+              style="position: absolute; inset: 0;"
             ></NotesConversation>
           </div>
         </template>
