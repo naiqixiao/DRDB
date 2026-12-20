@@ -146,9 +146,12 @@ async function sendAdminEmail({ to, cc, bcc, subject, htmlBody, lab, layout = {}
  * @param {string[]} [options.labelNames] - Gmail label names to attach
  * @param {Function} [options.afterAccept] - async ({ data, account, send }) called once Gmail has accepted
  *   the message. Its failure is logged and never turns delivery into a send error.
+ * @param {Object} [options.conversation] - schedule conversation handle (scheduleEmailService.conversationFor):
+ *   begin({ account, gmail }) reserves the conversation and returns { reference, subject, reply? };
+ *   accept({ data, gmail, send }) records Gmail's acceptance; release() frees a rejected reservation.
  * @returns {Promise} Gmail API send result
  */
-async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody, labelNames, lab, layout = {}, tracking, reply, afterAccept }) {
+async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody, labelNames, lab, layout = {}, tracking, reply, afterAccept, conversation }) {
   const gmail = google.gmail({ version: "v1", auth: oAuth2Client });
 
   const prepared = await prepareEmail({ htmlBody, subject, lab, ...layout });
@@ -178,26 +181,57 @@ async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody
     }
   }
 
+  // Reserve the conversation first: it decides the subject, Message-ID and reply headers.
+  let plan;
+  if (conversation) {
+    const account = (await gmail.users.getProfile({ userId: "me" })).data.emailAddress?.toLowerCase();
+    if (!account) throw new Error("Unable to verify the sending Gmail account.");
+    plan = await conversation.begin({ account, gmail });
+    if (plan.alreadySent) return { data: plan.alreadySent };
+  }
+
   const tracker = (tracking || reply) && require("../services/familyEmailTracking");
-  const { send, alreadySent } = reply ? { send: await reply.reserve() } : (tracker && await tracker.prepareSend(
-    gmail, lab.id, { ...tracking, recipient: to }
-  )) || {};
-  if (alreadySent) return { data: { id: alreadySent.messageId, threadId: alreadySent.threadId } };
-  const raw = encodeMessage({
-    to, from, cc, bcc, subject, body: prepared.htmlBody,
-    inlineImages: prepared.inlineImages, reference: send?.reference, reply,
-  });
+  let send, alreadySent;
+  try {
+    ({ send, alreadySent } = reply ? { send: await reply.reserve() } : (tracker && await tracker.prepareSend(
+      gmail, lab.id, { ...tracking, recipient: to, reference: plan?.reference }
+    )) || {});
+  } catch (error) {
+    await conversation?.release();
+    throw error;
+  }
+  if (alreadySent) {
+    await conversation?.release();
+    return { data: { id: alreadySent.messageId, threadId: alreadySent.threadId } };
+  }
+  const threadReply = reply || plan?.reply;
+  let raw;
+  try {
+    if (send) await conversation?.linkTracking?.(send);
+    raw = encodeMessage({
+      to, from, cc, bcc, subject: plan?.subject || subject, body: prepared.htmlBody,
+      inlineImages: prepared.inlineImages, reference: send?.reference || plan?.reference, reply: threadReply,
+    });
+  } catch (error) {
+    await conversation?.release();
+    if (send) await send.update({ state: "failed", operationKey: null });
+    throw error;
+  }
 
   let result;
   try {
     result = await gmail.users.messages.send({
-      userId: "me", requestBody: { raw, labelIds, ...(reply ? { threadId: reply.threadId } : {}) },
+      userId: "me", requestBody: { raw, labelIds, ...(threadReply ? { threadId: threadReply.threadId } : {}) },
     }, { retry: false });
   } catch (error) {
     const status = Number(error.response?.status ?? error.code);
-    if (send && status >= 400 && status < 500 && status !== 408) {
+    const rejected = status >= 400 && status < 500 && status !== 408;
+    if (rejected) await conversation?.release();
+    if (send && rejected) {
       await send.update({ state: "failed", operationKey: null });
-    } else if (send) {
+    } else if (send || (conversation && !rejected)) {
+      try { await conversation?.uncertain?.(); }
+      catch (failure) { console.warn("Delivery remains pending", failure.name); }
       const uncertain = new Error("Gmail did not confirm whether the email was accepted. Check Sent mail before trying again.");
       uncertain.status = 502;
       uncertain.code = "EMAIL_ACCEPTANCE_UNCERTAIN";
@@ -212,6 +246,14 @@ async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody
       await tracker.accept(send, result.data, gmail);
     } catch (error) {
       console.warn("Family email acceptance will be reconciled", send.id, error.name);
+    }
+  }
+
+  if (conversation) {
+    try {
+      await conversation.accept({ data: result.data, gmail, send });
+    } catch (error) {
+      console.warn("Schedule conversation will need to be reconciled", error.code || error.name);
     }
   }
 

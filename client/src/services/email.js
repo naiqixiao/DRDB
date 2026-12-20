@@ -8,6 +8,10 @@ export default {
   preview(emailInfo) {
     return api().post("gmail/preview", { ...emailInfo, lab: emailInfo.lab ?? useMainStore().lab });
   },
+  // What the next send would do to the schedule's conversations; the send must present its token.
+  conversation(emailInfo) {
+    return api().post("gmail/conversation", { ...emailInfo, lab: emailInfo.lab ?? useMainStore().lab });
+  },
   sendTest(emailInfo) {
     return api().post("gmail/send-test", { ...emailInfo, lab: emailInfo.lab ?? useMainStore().lab });
   },

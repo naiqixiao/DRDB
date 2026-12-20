@@ -71,6 +71,7 @@ router.post("/send-test", checkAuth, [
 ], validate, GmailController.authorizeTest, GmailController.sendTest);
 router.post("/template-preview", checkAuth, [labValidation()], validate, GmailController.authorizeTest, GmailController.previewTemplate);
 router.post("/preview", checkAuth, GmailController.preview);
+router.post("/conversation", checkAuth, GmailController.conversation);
 router.post("/send", checkAuth, [
   labValidation(),
   body("timeOfferId").optional().isInt({ min: 1 }).toInt(),

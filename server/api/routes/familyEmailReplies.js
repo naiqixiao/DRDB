@@ -410,7 +410,7 @@ const loadPreview = asyncHandler(async (req, res, next) => {
     const context = {};
     const preview = await previewReply(labId, latest, context);
     if (!preview) return unavailable("Gmail did not return the expected incoming message for this conversation.");
-    res.locals = { ...res.locals, ...context, root, preview, booking, replyId: latest.id, kind: root.kind, resolved: root.status === "resolved" };
+    res.locals = { ...res.locals, ...context, root, preview, booking, originalSendId: latest.sendId, replyId: latest.id, kind: root.kind, resolved: root.status === "resolved" };
   } catch (error) {
     if (error.code === "REPLY_MAILBOX_MISMATCH") {
       return unavailable("This reply belongs to a different Gmail account. Check the lab’s Google connection in Settings.");

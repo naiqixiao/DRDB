@@ -22,6 +22,15 @@ module.exports = (db) => {
     // Set while this is the current conversation for its context; unique, so a
     // second current conversation cannot exist. NULL once superseded.
     currentKey: { type: T.STRING(128), unique: true },
+    // pending until first acceptance, then anchor-pending or open. pendingKey serializes
+    // delivery for this context, including continuations on an open conversation.
+    state: { type: T.STRING(16), allowNull: false, defaultValue: "open" },
+    pendingKey: { type: T.STRING(128), unique: true },
+    // The Message-ID reserved for the first message, so Gmail's Sent mail can confirm a send we never saw accepted.
+    pendingReference: T.STRING(255),
+    leaseUntil: T.DATE,
+    // thread-mismatch: Gmail placed a continuation in another thread. Staff review; histories are never merged.
+    flag: T.STRING(24),
   }, { indexes: [{ fields: ["FK_Schedule", "sequence"] }] });
 
   const scheduleEmailMessage = db.define("ScheduleEmailMessage", {
@@ -31,7 +40,10 @@ module.exports = (db) => {
     account: T.STRING(254),
     emailType: { type: T.STRING(24), allowNull: false },
     direction: { type: T.STRING(4), allowNull: false, defaultValue: "out" },
-    // pending | sent | failed
+    // Stable retry identity and reserved RFC Message-ID survive ambiguous Gmail results.
+    operationKey: { type: T.STRING(128), unique: true },
+    reference: T.STRING(255),
+    // pending | uncertain | sent | failed
     state: { type: T.STRING(16), allowNull: false, defaultValue: "sent" },
     sentAt: T.DATE,
     subject: T.TEXT,

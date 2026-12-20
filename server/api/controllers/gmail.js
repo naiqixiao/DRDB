@@ -22,12 +22,8 @@ const offerChanged = res => res.status(409).json({ code: "OFFER_CHANGED",
 
 // The browser sends only an offer ID and a placeholder; the links, times and
 // deadline always come from the saved offer.
-async function offerEmailBody(labId, { timeOfferId, appointmentIds, body }, scheduleId) {
-  if (!Number.isSafeInteger(Number(timeOfferId)) || !Array.isArray(appointmentIds) || !appointmentIds.length) return null;
-  const offer = await model.scheduleTimeOffer.findOne({
-    where: { id: Number(timeOfferId), labId },
-    include: [{ model: model.scheduleTimeOfferSlot, as: "Slots", attributes: ["startAt"] }],
-  });
+async function offerEmailBody(offer, { appointmentIds, body }, scheduleId) {
+  if (!Array.isArray(appointmentIds) || !appointmentIds.length) return null;
   const html = fillOfferMarker(body, offer);
   // The offer must belong to the same schedule as the email, not just the same family.
   if (!html || Number(offer.ActiveScheduleId) !== Number(scheduleId)) return null;
@@ -44,9 +40,28 @@ exports.send = asyncHandler(async (req, res) => {
     const lab = await model.lab.findByPk(emailContent.lab);
     if (!lab) return res.status(404).json({ error: "Lab not found" });
     const context = await contextFor(emailContent, lab);
+    // The preview's token proves the booking, offer and conversation are still what staff reviewed.
+    const restart = emailContent.restartConversation === true;
+    const offerId = Number(emailContent.timeOfferId) || 0;
+    const offer = await scheduleEmail.readOffer(lab.id, offerId);
+    const delivery = {
+      context, token: emailContent.conversationToken, operationId: emailContent.operationId, actorId: req.userData?.id,
+      to: emailContent.to, cc: emailContent.cc, bcc: emailContent.bcc, body: emailContent.body,
+      subject: emailContent.subject, restart, offerId,
+    };
+    const replay = await scheduleEmail.assertFresh({ ...delivery, offer });
+    if (replay?.alreadySent) return res.status(200).send({ data: replay.alreadySent });
     if (emailContent.timeOfferId) {
-      emailContent.body = await offerEmailBody(lab.id, { ...emailContent, appointmentIds: context.appointmentIds }, context.schedule.id);
+      emailContent.body = await offerEmailBody(offer, { ...emailContent, appointmentIds: context.appointmentIds }, context.schedule.id);
       if (!emailContent.body) return offerChanged(res);
+    }
+    if (emailContent.appointment && context.schedule.AppointmentTime) {
+      const { normalizeAppointmentTime } = require("../utils/dateTime");
+      const zone = await require("../services/timezoneService").getEffectiveTimezone(lab.id);
+      const draftTime = normalizeAppointmentTime(emailContent.appointment.time, zone);
+      if (+draftTime !== +new Date(context.schedule.AppointmentTime)) {
+        return res.status(409).json({ code: "PREVIEW_STALE", error: "The appointment time changed. Rebuild and preview the draft." });
+      }
     }
     const options = await messageOptions(emailContent, lab);
     const tracked = Boolean(emailContent.timeOfferId) || TRACKED_TYPES.includes(emailContent.emailType);
@@ -62,15 +77,31 @@ exports.send = asyncHandler(async (req, res) => {
       // Reply tracking keeps its existing opt-in: offers and appointment emails only.
       tracking: { timeOfferId: emailContent.timeOfferId, appointmentIds: tracked ? context.appointmentIds : undefined, actorId: req.userData?.id },
       ...(options.details ? { layout: { details: options.details } } : {}),
-      afterAccept: ({ data, account, send }) => scheduleEmail.recordOutbound({
-        context, account, to: emailContent.to, cc: emailContent.cc, bcc: emailContent.bcc,
-        subject: emailContent.subject, result: data, actorId: req.userData?.id, familyEmailSendId: send?.id,
-      }),
+      conversation: scheduleEmail.conversationFor(delivery),
     });
 
     res.status(200).send({ data: result.data });
   } catch (error) {
     console.error("Gmail send error:", error);
+    failure(res, error);
+  }
+});
+
+// What sending now would do to the schedule's conversations. No rendering, no Gmail access.
+const conversationInfo = (content, context, offer) => scheduleEmail.describeConversation({
+  offer,
+  context, to: content.to, cc: content.cc, bcc: content.bcc, subject: content.subject,
+  restart: content.restartConversation === true, offerId: Number(content.timeOfferId) || 0,
+});
+
+exports.conversation = asyncHandler(async (req, res) => {
+  const lab = await model.lab.findByPk(req.body.lab);
+  if (!lab) return res.status(404).json({ error: "Lab not found" });
+  try {
+    await scheduleEmail.authorizeRequester(req.userData, lab.id);
+    const context = await contextFor(req.body, lab);
+    res.json(await conversationInfo(req.body, context));
+  } catch (error) {
     failure(res, error);
   }
 });
@@ -83,20 +114,22 @@ exports.preview = asyncHandler(async (req, res) => {
   try {
     await scheduleEmail.authorizeRequester(req.userData, lab.id);
     const context = await contextFor(content, lab);
+    const offer = await scheduleEmail.readOffer(lab.id, content.timeOfferId);
     if (content.timeOfferId) {
-      content.body = await offerEmailBody(lab.id, { ...content, appointmentIds: context.appointmentIds }, context.schedule.id);
+      content.body = await offerEmailBody(offer, { ...content, appointmentIds: context.appointmentIds }, context.schedule.id);
       if (!content.body) return offerChanged(res);
     }
-    await renderPreview(res, content, lab);
+    const conversation = await conversationInfo(content, context, offer);
+    await renderPreview(res, { ...content, subject: conversation.subject ?? content.subject }, lab, conversation);
   } catch (error) {
     failure(res, error);
   }
 });
 
-async function renderPreview(res, content, lab) {
+async function renderPreview(res, content, lab, conversation) {
   const options = await messageOptions(content, lab);
   const { htmlBody } = await prepareEmail(options, { preview: true });
-  res.json({ htmlBody, appointmentIncluded: Boolean(options.details?.length) });
+  res.json({ htmlBody, appointmentIncluded: Boolean(options.details?.length), ...(conversation ? { conversation } : {}) });
 }
 
 // Study settings render sample data only. Never resolve participation or offer links here.

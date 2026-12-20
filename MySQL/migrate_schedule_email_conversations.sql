@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS `ScheduleEmailMessage` (
   `emailType` VARCHAR(24) NOT NULL,
   -- out | in
   `direction` VARCHAR(4) NOT NULL DEFAULT 'out',
-  -- pending | sent | failed
+  -- pending | uncertain | sent | failed
   `state` VARCHAR(16) NOT NULL DEFAULT 'sent',
   `sentAt` DATETIME NULL,
   `subject` TEXT NULL,
@@ -82,3 +82,17 @@ SET @ddl = IF(EXISTS (
 PREPARE migration FROM @ddl;
 EXECUTE migration;
 DEALLOCATE PREPARE migration;
+
+-- Conversation reservation and continuation (PR 2).
+ALTER TABLE ScheduleEmailThread
+  ADD COLUMN IF NOT EXISTS state VARCHAR(16) NOT NULL DEFAULT 'open',
+  ADD COLUMN IF NOT EXISTS pendingKey VARCHAR(128) NULL,
+  ADD COLUMN IF NOT EXISTS pendingReference VARCHAR(255) NULL,
+  ADD COLUMN IF NOT EXISTS leaseUntil DATETIME NULL,
+  ADD COLUMN IF NOT EXISTS flag VARCHAR(24) NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS schedule_email_thread_pending_key ON ScheduleEmailThread (pendingKey);
+
+ALTER TABLE ScheduleEmailMessage
+  ADD COLUMN IF NOT EXISTS operationKey VARCHAR(128) NULL,
+  ADD COLUMN IF NOT EXISTS reference VARCHAR(255) NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS schedule_email_operation ON ScheduleEmailMessage (operationKey);

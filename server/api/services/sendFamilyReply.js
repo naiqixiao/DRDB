@@ -7,7 +7,7 @@ const { escapeHtml } = require("../utils/emailLayout");
 
 const conflict = message => Object.assign(new Error(message), { code: "REPLY_CONFLICT" });
 
-async function sendFamilyReply({ root, booking, replyId, envelope, auth }, actorId, text, afterSend, latestReply, timeOfferId) {
+async function sendFamilyReply({ root, booking, replyId, envelope, auth, originalSendId }, actorId, text, afterSend, latestReply, timeOfferId) {
   const { labId, account } = root;
   const lab = await model.lab.findByPk(labId);
   const prefix = `reply:${labId}:${replyId}:`;
@@ -66,6 +66,11 @@ async function sendFamilyReply({ root, booking, replyId, envelope, auth }, actor
   await sendLabEmail(auth, {
     lab, from: `${lab.LabName} <${account}>`, to: envelope.recipient, subject: envelope.subject,
     htmlBody: escapeHtml(text).replace(/\r?\n/g, "<br>") + block, reply: { ...envelope, reserve },
+    // A reply stays in the conversation of the message it answers and never changes the current one.
+    afterAccept: ({ data, account: sender, send: sent }) => require("./scheduleEmailService").recordReply({
+      originalSendId, labId, scheduleId: booking.id, account: sender, threadId: envelope.threadId, result: data,
+      subject: envelope.subject, actorId, familyEmailSendId: sent?.id,
+    }),
   });
 
   // Once Gmail accepts the email, a queue conflict must never invite a resend.

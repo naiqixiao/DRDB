@@ -18,6 +18,7 @@
           v-model="emailAddress"
           :rules="$rules.email"
           @update:model-value="checkEmail"
+          @blur="refreshConversation"
           variant="plain"
           density="compact"
           class="email-field-input"
@@ -30,6 +31,7 @@
         <v-text-field
           hide-details
           v-model="emailSubject"
+          :readonly="Boolean(conversation?.locked)"
           variant="plain"
           density="compact"
           class="email-field-input"
@@ -38,7 +40,20 @@
       </div>
     </div>
 
-    <v-select v-if="emailType === 'Introduction' && introductionSubjectChoices.length > 1"
+    <v-alert v-if="needsRebuild" type="warning" density="compact">
+      The booking changed. Rebuilding replaces your draft with the latest visit details.
+      <v-btn v-if="canRebuild" variant="text" size="small" @click="rebuildDraft">Rebuild draft</v-btn>
+      <span v-else>Reopen the schedule to choose the appropriate email.</span>
+    </v-alert>
+    <v-alert v-else-if="needsPreview" type="info" density="compact">Preview the updated draft before sending.</v-alert>
+    <div v-if="conversationNote" class="text-caption d-flex align-center flex-wrap mt-1" style="gap: 4px; line-height: 1.4;" role="status">
+      <v-icon size="14">mdi-email-multiple-outline</v-icon>
+      <span>{{ conversationNote }}</span>
+      <v-btn v-if="conversation?.locked" size="x-small" variant="text" color="primary" @click="startNewConversation">Start a new conversation</v-btn>
+      <v-btn v-else-if="restartConversation" size="x-small" variant="text" color="primary" @click="keepConversation">Keep the existing conversation</v-btn>
+    </div>
+
+    <v-select v-if="emailType === 'Introduction' && introductionSubjectChoices.length > 1 && !conversation?.locked"
       :model-value="emailSubject"
       :items="introductionSubjectChoices" label="Choose a suggested subject"
       variant="outlined" density="compact" class="mt-3" hide-details
@@ -79,7 +94,7 @@
             <v-icon size="16">mdi-creation</v-icon>
             Polished preview
           </div>
-          <p v-if="polishDraft.polishedSubject && polishDraft.polishedSubject !== emailSubject" class="ai-subject-suggestion">
+          <p v-if="canChangeSubject && polishDraft.polishedSubject && polishDraft.polishedSubject !== emailSubject" class="ai-subject-suggestion">
             Suggested subject: {{ polishDraft.polishedSubject }}
           </p>
           <div class="ai-polish-preview" v-html="sanitizedPolishedBody"></div>
@@ -102,7 +117,7 @@
           <p v-if="personalizationDraft.personalizationText" class="ai-personalization-text">
             {{ personalizationDraft.personalizationText }}
           </p>
-          <p v-if="personalizationDraft.subjectSuggestion" class="ai-subject-suggestion">
+          <p v-if="canChangeSubject && personalizationDraft.subjectSuggestion" class="ai-subject-suggestion">
             Suggested subject: {{ personalizationDraft.subjectSuggestion }}
           </p>
           <div class="ai-personalization-card-actions">
@@ -110,7 +125,7 @@
               Insert paragraph
             </v-btn>
             <v-btn
-              v-if="personalizationDraft.subjectSuggestion"
+              v-if="canChangeSubject && personalizationDraft.subjectSuggestion"
               size="small"
               color="primary"
               variant="text"
@@ -162,6 +177,7 @@ import email from "@/services/email";
 import family from "@/services/family";
 import ai from "@/services/ai";
 import moment from "moment";
+import { canSuggestSubject, requiresRebuild, visitEmail, visitTime } from "@/utils/emailConversation";
 import { buildConfirmationOpening } from "@/assets/JS/emailOpenings";
 import DOMPurify from "dompurify";
 import RichTextEditor from "@/components/RichTextEditor.vue";
@@ -214,6 +230,17 @@ export default {
       emailBody: "",
       replacedRequest: false,
       emailSubject: "",
+      // What sending now would do to the schedule's conversations (see refreshConversation).
+      conversation: null,
+      draftBooking: null,
+      draftSelection: null,
+      replacementTime: null,
+      needsRebuild: false,
+      needsPreview: false,
+      operationId: null,
+      revisionRequest: 0,
+      conversationPending: null,
+      restartConversation: false,
       personalizationLoading: false,
       personalizationError: "",
       personalizationDraft: null,
@@ -248,7 +275,69 @@ export default {
       this.emailUpdate = true;
     },
 
+    // Ask the server whether this email continues the schedule's conversation. A continuation keeps
+    // the saved subject so Gmail shows one thread; the returned token proves the booking, recipients,
+    // offer and conversation are unchanged when the email is sent.
+    applyConversation(info) {
+      this.conversation = info;
+      if (this.draftSelection && this.draftSelection !== info.selectionRevision) {
+        this.needsRebuild = true;
+        return;
+      }
+      this.draftSelection = info.selectionRevision;
+      if (requiresRebuild(info, this.draftBooking, this.emailType, this.draftTime, this.store.timeZone)) {
+        this.needsRebuild = true;
+        return;
+      }
+      this.draftBooking = info.booking;
+      if (info.locked) this.emailSubject = info.subject;
+    },
+
+    rebuildDraft() {
+      if (!this.canRebuild) return;
+      this.replacementTime = visitTime(this.conversation.appointmentTime, this.store.timeZone);
+      this.draftBooking = this.conversation.booking;
+      this.needsRebuild = false;
+      this.needsPreview = true;
+      this.initializeEmail();
+    },
+
+    refreshConversation() {
+      const revision = ++this.revisionRequest;
+      if (!this.dialog || !this.emailType || !selectionIsSaved(this.scheduleId, this.appointments)) {
+        this.conversation = null;
+        return Promise.resolve();
+      }
+      const request = {
+        scheduleId: this.scheduleId, emailType: this.emailType, to: this.familyInfo.NamePrimary + " <" + this.emailAddress + ">", subject: this.emailSubject,
+        appointmentIds: this.appointments.map(appointment => appointment.id),
+        ...((this.emailType === "TimeOffer" || this.offerBlock) && this.timeOffer?.id ? { timeOfferId: this.timeOffer.id } : {}),
+        ...(this.restartConversation ? { restartConversation: true } : {}),
+      };
+      const pending = email.conversation(request).then(({ data }) => {
+        if (revision === this.revisionRequest) this.applyConversation(data);
+      }, () => {
+        if (revision === this.revisionRequest) this.conversation = null;
+      }).finally(() => {
+        if (this.conversationPending === pending) this.conversationPending = null;
+      });
+      this.conversationPending = pending;
+      return pending;
+    },
+
+    startNewConversation() {
+      this.restartConversation = true;
+      return this.refreshConversation();
+    },
+
+    keepConversation() {
+      this.restartConversation = false;
+      return this.refreshConversation();
+    },
+
     initializeEmail() {
+      this.operationId = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, "0")).join("");
+      this.restartConversation = false;
       this.resetPersonalization();
       this.resetPolish();
       this.emailBody = this.generateEmailBody();
@@ -256,10 +345,10 @@ export default {
 
       switch (this.emailType) {
         case "Confirmation":
-          this.emailSubject = "Study appointment for " + this.childNames() + " on " + moment(this.appointmentTime).format("MMM D (ddd), [at] h:mma");
+          this.emailSubject = "Study appointment for " + this.childNames() + " on " + moment(this.draftTime).format("MMM D (ddd), [at] h:mma");
           break;
         case "ScheduleUpdate":
-          this.emailSubject = "An update on your visit on " + moment(this.appointmentTime).format("MMM D (ddd), [at] h:mma");
+          this.emailSubject = "An update on your visit on " + moment(this.draftTime).format("MMM D (ddd), [at] h:mma");
           break;
         case "Introduction":
           this.emailSubject = this.introductionSubjectChoices[1]?.value || this.defaultIntroductionSubject;
@@ -284,6 +373,7 @@ export default {
           this.emailSubject = "Thank you for your participation!";
           break;
       }
+      this.refreshConversation();
     },
 
     resetPersonalization() {
@@ -336,7 +426,7 @@ export default {
     },
 
     useSubjectSuggestion() {
-      if (!this.personalizationDraft?.subjectSuggestion) return;
+      if (!this.canChangeSubject || !this.personalizationDraft?.subjectSuggestion) return;
       this.emailSubject = this.personalizationDraft.subjectSuggestion;
       this.personalizationError = "Subject suggestion applied. Please review it before sending.";
     },
@@ -376,7 +466,7 @@ export default {
     acceptPolish() {
       if (!this.polishDraft?.polishedBody) return;
       this.emailBody = this.sanitizedPolishedBody;
-      if (this.polishDraft.polishedSubject) {
+      if (this.canChangeSubject && this.polishDraft.polishedSubject) {
         this.emailSubject = this.polishDraft.polishedSubject;
       }
       this.polishDraft = null;
@@ -499,18 +589,18 @@ export default {
             break;
           case "Reminder":
             let dateLabel = "";
-            let differentDays = moment.duration(moment(this.appointmentTime).startOf("day").diff(moment().startOf("day"))).asDays();
+            let differentDays = moment.duration(moment(this.draftTime).startOf("day").diff(moment().startOf("day"))).asDays();
 
             if (differentDays === 1) {
               dateLabel = " tomorrow";
             } else {
-              dateLabel = moment(this.appointmentTime).format(" [this] dddd");
+              dateLabel = moment(this.draftTime).format(" [this] dddd");
             }
 
             if (this.appointments[0].Study.StudyType !== "Online") {
-              opening = "<p>Dear " + parentName + ",</p><p>Hope you are doing great! This is a reminder for your visit to " + this.store.labName + " with <strong>" + this.childNames() + dateLabel + moment(this.appointmentTime).format(" [at] h:mma") + "</strong>.</p>" + (this.store.transportationInstructions || "");
+              opening = "<p>Dear " + parentName + ",</p><p>Hope you are doing great! This is a reminder for your visit to " + this.store.labName + " with <strong>" + this.childNames() + dateLabel + moment(this.draftTime).format(" [at] h:mma") + "</strong>.</p>" + (this.store.transportationInstructions || "");
             } else {
-              opening = "<p>Dear " + parentName + ",</p><p>Hope you are doing great! This is " + this.store.labName + ". Just a reminder that you and <strong>" + this.childNames() + " will participate in our in our online study" + dateLabel + moment(this.appointmentTime).format(" [at] h:mma") + "</strong>.</p>";
+              opening = "<p>Dear " + parentName + ",</p><p>Hope you are doing great! This is " + this.store.labName + ". Just a reminder that you and <strong>" + this.childNames() + " will participate in our in our online study" + dateLabel + moment(this.draftTime).format(" [at] h:mma") + "</strong>.</p>";
             }
             break;
         }
@@ -674,7 +764,13 @@ export default {
     async previewEmail() {
       this.emailPreviewLoading = true;
       try {
+        await this.conversationPending;
+        const revision = ++this.revisionRequest;
         const { data } = await email.preview(this.outgoingEmail());
+        if (revision !== this.revisionRequest) return;
+        this.applyConversation(data.conversation);
+        if (this.needsRebuild) return;
+        this.needsPreview = false;
         this.emailPreviewHtml = data.htmlBody;
         this.emailPreviewOpen = true;
       } catch (error) {
@@ -708,13 +804,16 @@ export default {
         labelNames: gmailLabels,
         scheduleId: this.scheduleId,
         emailType: this.emailType,
+        conversationToken: this.conversation?.token,
+        operationId: this.operationId,
+        ...(this.restartConversation ? { restartConversation: true } : {}),
         appointmentIds: this.appointments.map(appointment => appointment.id),
         ...((this.emailType === "TimeOffer" || this.offerBlock) && this.timeOffer?.id ? {
           timeOfferId: this.timeOffer.id,
         } : {}),
-        ...(["Confirmation", "ScheduleUpdate", "Reminder"].includes(this.emailType) && this.appointmentTime ? {
+        ...(["Confirmation", "ScheduleUpdate", "Reminder"].includes(this.emailType) && this.draftTime ? {
           appointment: {
-            time: this.appointmentTime,
+            time: this.draftTime,
             studies: this.appointments.map(appointment => appointment.Study?.StudyName).filter(Boolean),
             children: this.appointments.map(appointment => appointment.Child?.Name?.split(" ")[0]).filter(Boolean),
             online: this.appointments.length > 0 && this.appointments.every(appointment => appointment.Study?.StudyType === "Online"),
@@ -726,6 +825,13 @@ export default {
 
     async sendEmail() {
       try {
+        // The conversation answer decides the subject, so wait for it rather than send without its token.
+        await this.conversationPending;
+        if (!this.conversation?.token) await this.refreshConversation();
+        if (this.needsRebuild || this.needsPreview || !this.conversation?.token) {
+          if (!this.needsRebuild) this.needsPreview = true;
+          return false;
+        }
         await email.send(this.outgoingEmail());
 
         if (this.emailUpdate) {
@@ -742,8 +848,14 @@ export default {
         return true; // Used by parent to know it succeeded
       } catch (error) {
         console.error(error);
+        const code = error.response?.data?.code;
+        // The booking, offer or conversation moved on: show the new state before anything can be sent.
+        if (["PREVIEW_STALE", "PREVIEW_REQUIRED", "SUBJECT_LOCKED", "MAILBOX_CHANGED"].includes(code)) {
+          this.needsPreview = true;
+          await this.refreshConversation();
+        }
         const message = ["INVALID_OFFER", "INVALID_SELECTION"].includes(error.code) ? error.message
-          : ["EMAIL_ACCEPTANCE_UNCERTAIN", "OFFER_CHANGED"].includes(error.response?.data?.code)
+          : ["EMAIL_ACCEPTANCE_UNCERTAIN", "OFFER_CHANGED"].includes(code) || (error.response?.status < 500 && error.response?.data?.error)
           ? error.response.data.error
           : 'Email delivery could not be confirmed. Check Sent mail before trying again.';
         this.$refs.confirmD.open('Email Error', message, { color: 'error', noconfirm: true });
@@ -769,6 +881,26 @@ export default {
     }
   },
   computed: {
+    draftTime() {
+      return this.replacementTime || this.appointmentTime;
+    },
+    canRebuild() {
+      return this.draftSelection === this.conversation?.selectionRevision && visitEmail(this.emailType) && this.conversation?.status === "Confirmed" &&
+        !this.conversation.completed && Boolean(this.conversation.appointmentTime);
+    },
+    canChangeSubject() {
+      return canSuggestSubject(this.conversation, this.conversationPending);
+    },
+    conversationNote() {
+      const info = this.conversation;
+      if (!info) return "";
+      if (info.mode === "busy") return "Another email in this conversation is still being sent. Check Sent mail, then try again in a few minutes.";
+      if (info.mode === "anchor-pending") return "Gmail accepted the previous email. Its message details still need verification before the next send.";
+      if (info.flag === "thread-mismatch") return "Gmail separated the last message. This email will start a new conversation.";
+      if (info.locked) return "The subject stays the same to help keep related messages together in the family's inbox.";
+      if (this.restartConversation) return "This email will start a new conversation with its own subject.";
+      return "";
+    },
     defaultIntroductionSubject() {
       return "An eligible study for " + this.childNames();
     },
@@ -832,6 +964,15 @@ export default {
       } else {
         this.emailBody = "";
         this.emailSubject = "";
+        this.conversation = null;
+        this.conversationPending = null;
+        this.revisionRequest++;
+        this.draftBooking = null;
+        this.draftSelection = null;
+        this.replacementTime = null;
+        this.needsRebuild = false;
+        this.needsPreview = false;
+        this.restartConversation = false;
         this.resetPersonalization();
         this.resetPolish();
       }
@@ -846,22 +987,27 @@ export default {
         this.resetPolish();
       }
     },
+    "timeOffer.id"() {
+      this.refreshConversation();
+    },
     familyInfo(newVal) {
       if (newVal && newVal.Email) {
         this.emailAddress = newVal.Email;
+        this.refreshConversation();
       }
     }
   },
   mounted() {
+    // The recipient decides whether the conversation continues, so set it before asking.
+    if (this.familyInfo && this.familyInfo.Email) {
+      this.emailAddress = this.familyInfo.Email;
+    }
+
     if (this.dialog) {
       this.initializeEmail();
     } else {
       this.emailBody = "";
       this.emailSubject = "";
-    }
-
-    if (this.familyInfo && this.familyInfo.Email) {
-      this.emailAddress = this.familyInfo.Email;
     }
   }
 };

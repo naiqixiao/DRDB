@@ -15,6 +15,7 @@ const asyncHandler = require("express-async-handler");
 const model = require("../models/DRDB");
 const log = require("../controllers/log");
 const { sendLabEmail, sendAdminEmail, getLabOAuth2Client } = require("../utils/emailUtil");
+const scheduleEmail = require("../services/scheduleEmailService");
 const {
   buildFamilyReminderBody,
   buildManualReminderBody,
@@ -279,6 +280,17 @@ exports.reminderEmail = asyncHandler(async (req, res) => {
 
           const emailContent = buildFamilyReminderBody(schedule, timeZone);
 
+          // The reminder was built from this booking. Skip it if the booking changed since.
+          const reminderLab = schedule.Appointments[0].Study.Lab;
+          const context = await scheduleEmail.automatedContext({
+            labId: reminderLab.id, scheduleId: schedule.id, expectedTime: schedule.AppointmentTime, expectedGeneration: schedule.BookingGeneration,
+            appointmentIds: schedule.Appointments.map(appointment => appointment.id),
+          });
+          if (!context) {
+            console.warn("Family reminder skipped: the booking changed for schedule", schedule.id);
+            continue;
+          }
+
           try {
             await sendLabEmail(oAuth2Client, {
               to: emailContent.to,
@@ -289,11 +301,13 @@ exports.reminderEmail = asyncHandler(async (req, res) => {
               labelNames: labels,
               tracking: {
                 appointmentIds: schedule.Appointments.map(appointment => appointment.id),
-                reminderTime: schedule.AppointmentTime,
+                reminderTime: schedule.AppointmentTime, bookingGeneration: schedule.BookingGeneration,
               },
+              // Joins the booking's appointment conversation, or starts it if confirmation went elsewhere.
+              conversation: scheduleEmail.conversationFor({ context, to: emailContent.to, subject: emailContent.subject, adoptSubject: true }),
             });
           } catch (error) {
-            if (["REMINDER_PENDING_VERIFICATION", "EMAIL_ACCEPTANCE_UNCERTAIN"].includes(error.code)) {
+            if (["REMINDER_PENDING_VERIFICATION", "EMAIL_ACCEPTANCE_UNCERTAIN", "CONVERSATION_BUSY", "PREVIEW_STALE", "APPOINTMENT_MISMATCH"].includes(error.code)) {
               console.warn("Family reminder awaiting verification for schedule", schedule.id);
               continue;
             }
@@ -305,7 +319,8 @@ exports.reminderEmail = asyncHandler(async (req, res) => {
           // (see docs/auto-completion-orphans-plan.md, C3).
           await model.schedule.update(
             { Reminded: 1 },
-            { where: { id: schedule.id }, silent: true }
+            { where: { id: schedule.id, BookingGeneration: schedule.BookingGeneration,
+              AppointmentTime: schedule.AppointmentTime, Status: "Confirmed", Completed: 0 }, silent: true }
           );
 
           await log.createLog(

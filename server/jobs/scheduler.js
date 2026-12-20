@@ -83,6 +83,13 @@ function toHumanSchedule(cronExpression) {
 
 const SCHEDULED_JOBS = [
   {
+    id: "schedule-email-recovery",
+    name: "Schedule email recovery",
+    description: "Checks Sent mail for unresolved schedule deliveries and missing message references. Never sends email.",
+    cron: "*/15 * * * *",
+    task: () => require("../api/services/scheduleEmailService").reconcileDeliveries(),
+  },
+  {
     id: "family-email-replies",
     name: "Family email replies",
     description: "Checks the enabled pilot labs for replies to tracked appointment emails.",

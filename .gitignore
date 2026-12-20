@@ -107,3 +107,5 @@ database_dumps/
 # Local demo (fake Google state and credentials)
 server/demo/runtime/
 server/demo/runtime-real/
+server/tests/
+client/tests/

@@ -345,6 +345,7 @@ async function getFamilyReminderSchedules(labId) {
   };
 
   const schedules = await fetchSchedulesInBatches({
+    attributes: ["id", "AppointmentTime", "BookingGeneration", "Status", "updatedAt"],
     where: queryString,
     include: [
       {

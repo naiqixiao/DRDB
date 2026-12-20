@@ -23,7 +23,7 @@ const gmailFor = labId => {
   return google.gmail({ version: "v1", auth: getLabOAuth2Client(labId) });
 };
 
-async function prepareSend(gmail, labId, { recipient, appointmentIds, actorId, reminderTime, timeOfferId }) {
+async function prepareSend(gmail, labId, { recipient, appointmentIds, actorId, reminderTime, bookingGeneration, timeOfferId, reference: presetReference }) {
   if (!enabled(labId) || !appointmentIds?.length) return null;
   const appointments = await model.appointment.findAll({
     where: { id: appointmentIds },
@@ -36,12 +36,14 @@ async function prepareSend(gmail, labId, { recipient, appointmentIds, actorId, r
   const scheduleId = appointments.every(row => row.FK_Schedule === first.FK_Schedule) ? first.FK_Schedule : null;
 
   const account = await mailboxAddress(gmail);
-  const reference = `<${randomUUID()}@${account.split("@").pop()}>`;
+  // A conversation reserves its Message-ID first, so the tracking row and the conversation anchor share it.
+  const reference = presetReference || `<${randomUUID()}@${account.split("@").pop()}>`;
   const defaults = {
     labId, account, reference, recipient: address(recipient), appointmentIds,
     familyId: first.FK_Family, scheduleId, actorId,
   };
-  // Each resend has a distinct Gmail thread but belongs to the same offer.
+  // Each resend is its own tracked send under a distinct operation key. Resends of one offer
+  // continue the same Gmail thread when the schedule's conversation does.
   if (timeOfferId && scheduleId) {
     const offer = await model.scheduleTimeOffer.findOne({
       where: { id: timeOfferId, labId, ActiveScheduleId: scheduleId, status: "active" },
@@ -51,7 +53,21 @@ async function prepareSend(gmail, labId, { recipient, appointmentIds, actorId, r
   }
   if (!reminderTime || !scheduleId) return { send: await model.familyEmailSend.create(defaults) };
 
-  const operationKey = `reminder:${labId}:${scheduleId}:${new Date(reminderTime).getTime()}`;
+  const legacyKey = `reminder:${labId}:${scheduleId}:${new Date(reminderTime).getTime()}`;
+  // Existing installations start at generation zero. Respect unversioned sends
+  // for that booking, including in-flight reminders during rollout.
+  const operationKey = bookingGeneration ? legacyKey + ":g" + bookingGeneration : legacyKey;
+  if (bookingGeneration) {
+    const legacy = await model.familyEmailSend.findOne({ where: { operationKey: legacyKey } });
+    if (legacy) {
+      const indexed = await model.scheduleEmailMessage.findOne({ where: { familyEmailSendId: legacy.id },
+        include: [{ model: model.scheduleEmailThread, as: "Thread" }] });
+      if (!indexed || indexed.Thread?.bookingGeneration === bookingGeneration) {
+        if (legacy.state === "sent") return { alreadySent: legacy };
+        throw Object.assign(new Error("Previous reminder pending verification."), { code: "REMINDER_PENDING_VERIFICATION" });
+      }
+    }
+  }
   const [send, created] = await model.familyEmailSend.findOrCreate({ where: { operationKey }, defaults });
   if (created) return { send };
   if (send.state === "sent") return { alreadySent: send };
@@ -61,12 +77,16 @@ async function prepareSend(gmail, labId, { recipient, appointmentIds, actorId, r
 }
 
 // Gmail can replace the Message-ID DRDB set, so store the one it actually kept.
+async function storedMessageId(gmail, messageId) {
+  const { data } = await gmail.users.messages.get({
+    userId: "me", id: messageId, format: "metadata", metadataHeaders: ["Message-ID"],
+  });
+  return headers(data)["message-id"] || "";
+}
+
 async function recordSentReference(gmail, send) {
   try {
-    const { data } = await gmail.users.messages.get({
-      userId: "me", id: send.messageId, format: "metadata", metadataHeaders: ["Message-ID"],
-    });
-    await send.update({ sentReference: headers(data)["message-id"] || "" });
+    await send.update({ sentReference: await storedMessageId(gmail, send.messageId) });
   } catch (error) {
     if (Number(error.code) === 404) await send.update({ sentReference: "" });
     else console.warn("Could not read the stored Message-ID for send", send.id, error.code || error.name);
@@ -86,15 +106,20 @@ async function findInSent(gmail, send) {
   // Gmail can rewrite Message-ID. A nearby timestamp alone never proves delivery.
   const start = Math.floor(new Date(send.createdAt).getTime() / 1000);
   if (!Number.isFinite(start)) return null;
-  const nearby = await gmail.users.messages.list({
-    userId: "me", q: `in:sent after:${start - 60} before:${start + 600}`, maxResults: 25,
-  });
-  for (const candidate of nearby.data.messages || []) {
-    const { data: message } = await gmail.users.messages.get({
-      userId: "me", id: candidate.id, format: "metadata", metadataHeaders: ["X-DRDB-Reference"],
+  let pageToken;
+  do {
+    const nearby = await gmail.users.messages.list({
+      userId: "me", q: `in:sent after:${start - 60} before:${start + 600}`, maxResults: 25,
+      ...(pageToken ? { pageToken } : {}),
     });
-    if (headers(message)["x-drdb-reference"] === send.reference) return candidate;
-  }
+    for (const candidate of nearby.data.messages || []) {
+      const { data: message } = await gmail.users.messages.get({
+        userId: "me", id: candidate.id, format: "metadata", metadataHeaders: ["X-DRDB-Reference"],
+      });
+      if (headers(message)["x-drdb-reference"] === send.reference) return candidate;
+    }
+    pageToken = nearby.data.nextPageToken;
+  } while (pageToken);
   return null;
 }
 
@@ -350,6 +375,6 @@ async function syncEnabledLabs() {
 }
 
 module.exports = {
-  accept, enabled, prepareSend, checkReplies, syncEnabledLabs, syncLab, classify, matchSend,
+  gmailFor, mailboxAddress, accept, enabled, prepareSend, storedMessageId, findInSent, checkReplies, syncEnabledLabs, syncLab, classify, matchSend,
   recordReply, resolveUncertainSend, syncErrorMessage, uncertainSince, RESCAN_DAYS,
 };
