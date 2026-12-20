@@ -1,3 +1,5 @@
+const { visitSnapshot, stageOf } = require("../utils/visitPresentation");
+const { getGeneralTimezone } = require("./timezoneService");
 const { Op, UniqueConstraintError } = require("sequelize");
 const model = require("../models/DRDB");
 const { createHash, randomUUID } = require("crypto");
@@ -83,16 +85,24 @@ async function loadContext({ labId, scheduleId, appointmentIds, emailType, trans
   });
   if (!row) fail(404, "SCHEDULE_NOT_FOUND", "That schedule no longer exists.");
 
+  const purpose = resolvePurpose(emailType, row);
+  const visit = purpose === "appointment";
   const appointments = await model.appointment.findAll({
     where: { FK_Schedule: schedule }, ...locked(transaction),
     attributes: ["id", "FK_Schedule", "FK_Family", "FK_Study", "FK_Child"],
-    include: [{ model: model.study, attributes: ["id", "FK_Lab"], required: true }],
+    include: [
+      { model: model.study, attributes: ["id", "FK_Lab", "StudyName", "StudyType"], required: true },
+      { model: model.child, attributes: ["id", "Name", "FK_Family"], required: false },
+      ...(visit ? [{ model: model.personnel, as: "PrimaryExperimenter", attributes: ["id", "ZoomLink"],
+        through: { attributes: [] }, required: false }] : []),
+    ],
   });
   if (!appointments.length) fail(400, "SCHEDULE_EMPTY", "This schedule has no appointments to email about.");
   if (appointments.some((appointment) => Number(appointment.Study.FK_Lab) !== lab)) {
     fail(403, "FORBIDDEN", "This schedule belongs to another lab.");
   }
-  if (appointments.some((appointment) => Number(appointment.FK_Family) !== Number(row.FK_Family))) {
+  if (appointments.some((appointment) => Number(appointment.FK_Family) !== Number(row.FK_Family) ||
+      (appointment.FK_Child != null || appointment.Child) && Number(appointment.Child?.FK_Family) !== Number(row.FK_Family))) {
     fail(400, "FAMILY_MISMATCH", "This schedule mixes appointments from different families.");
   }
 
@@ -109,8 +119,20 @@ async function loadContext({ labId, scheduleId, appointmentIds, emailType, trans
     selected = wanted.map((id) => byId.get(id));
   }
 
+  if (visit && (stageOf(row) !== "confirmed" || !row.AppointmentTime)) {
+    fail(409, "VISIT_NOT_CONFIRMED", "This email requires a confirmed, unfinished visit with a saved time. Reopen the schedule.");
+  }
+
+  let presentation;
+  if (visit) {
+    const settings = await model.lab.findByPk(lab, {
+      attributes: ["Location", "Timezone", "ZoomLink", "TransportationInstructions"], ...locked(transaction),
+    });
+    if (!settings) fail(404, "LAB_NOT_FOUND", "Lab not found.");
+    presentation = visitSnapshot(selected, settings, settings.Timezone || await getGeneralTimezone(transaction));
+  }
   return {
-    labId: lab, schedule: row, emailType, purpose: resolvePurpose(emailType, row),
+    labId: lab, schedule: row, emailType, purpose, presentation,
     selection: selected.map(row => [row.id, row.FK_Study, row.FK_Child]),
     appointmentIds: selected.map((appointment) => Number(appointment.id)),
   };
@@ -153,13 +175,15 @@ function describe({ context, to, cc, bcc, subject, restart, offerId }, current, 
   const continuation = sameAudience && current.state === "open" && !current.flag && current.gmailThreadId && current.rootReference;
   const mode = pending ? "busy" : blocked ? "anchor-pending" : continuation ? "continue" : "new";
   const booking = bookingRevision(context.schedule);
+  // Bind the draft to saved presentation inputs, never to clock-relative wording.
+  const selectionRevision = fingerprint([context.selection || [], context.presentation]);
   return {
-    purpose: context.purpose, mode, locked: mode === "continue", booking, selectionRevision: fingerprint(context.selection || []),
+    purpose: context.purpose, mode, locked: mode === "continue", booking, selectionRevision,
     subject: mode === "continue" ? current.subject : subject || "",
     sequence: current?.sequence ?? null, conversationId: current?.id ?? null, flag: current?.flag ?? null,
     appointmentTime: context.schedule.AppointmentTime, status: context.schedule.Status,
     completed: Boolean(Number(context.schedule.Completed)),
-    token: fingerprint([booking, context.labId, context.emailType, context.purpose, context.appointmentIds, context.selection,
+    token: fingerprint([booking, context.labId, context.emailType, context.purpose, context.appointmentIds, selectionRevision,
       normalizeRecipients(to), normalizeRecipients(cc), normalizeRecipients(bcc), mode,
       current?.id, current?.state, current?.flag, current?.account, current?.rootReference, current?.gmailThreadId,
       pending?.id, pending?.pendingReference, offerId || 0, offerRevision(offer), Boolean(restart)]),
@@ -361,6 +385,7 @@ function conversationFor(options) {
           if (bookingRevision(schedule) !== bookingRevision(context.schedule)) stale();
           const fresh = await loadContext({ labId: context.labId, scheduleId: schedule.id,
             appointmentIds: context.appointmentIds, emailType: context.emailType, transaction });
+          if (context.automated && context.presentation && fingerprint(context.presentation) !== fingerprint(fresh.presentation)) stale();
           const offer = await readOffer(context.labId, offerId, transaction);
           info = describe({ ...options, context: fresh }, current, null, offer);
           if (token && info.token !== token) stale();
@@ -427,14 +452,14 @@ function conversationFor(options) {
  * Context for an automated family reminder, or null when the booking changed since the reminder
  * was built: the schedule must still be confirmed, not completed, at the same time and generation.
  */
-async function automatedContext({ labId, scheduleId, expectedTime, expectedGeneration, appointmentIds }) {
+async function automatedContext({ labId, scheduleId, expectedTime, expectedGeneration, appointmentIds, presentation }) {
   const row = await model.schedule.findOne({
     where: { id: scheduleId }, attributes: ["id", "FK_Family", "Status", "AppointmentTime", "BookingGeneration", "Completed"],
   });
   if (!row || row.Status !== "Confirmed" || Number(row.Completed) === 1 || row.Completed === true) return null;
   if (expectedGeneration == null || row.BookingGeneration !== expectedGeneration) return null;
   if (expectedTime && new Date(row.AppointmentTime).getTime() !== new Date(expectedTime).getTime()) return null;
-  return { automated: true, labId: Number(labId), schedule: row, emailType: "Reminder", purpose: "appointment", appointmentIds };
+  return { automated: true, presentation, labId: Number(labId), schedule: row, emailType: "Reminder", purpose: "appointment", appointmentIds };
 }
 
 /**

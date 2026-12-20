@@ -17,7 +17,12 @@ function bodyFragment(html) {
     .replace(/<\/?(?:html|body)\b[^>]*>/gi, "");
 }
 
-function renderEmail({ htmlBody, subject = "", lab, category, title, reason, wide = false, details = [], preheader = "" }) {
+function detailValue({ value, href }) {
+  const text = escapeHtml(value);
+  return /^https:\/\//i.test(href || "") ? `<a href="${escapeHtml(href)}">${text}</a>` : text;
+}
+
+function renderEmail({ htmlBody, subject = "", lab, category, title, reason, wide = false, details = [], preheader = "", progress = null }) {
   if (String(htmlBody).includes('data-drdb-email="v1"')) return htmlBody;
   const name = lab?.LabName || SYSTEM_NAME;
   category = category || (lab?.LabName ? "Research participation" : "DRDB notification");
@@ -35,8 +40,16 @@ function renderEmail({ htmlBody, subject = "", lab, category, title, reason, wid
   const contact = contactLines ? `<p style="margin:0 0 12px;">${contactLines}</p>` : "";
   const detailsHtml = details.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef4f1;border:1px solid #d5e2dc;margin-bottom:24px;"><tr><td style="padding:20px 24px;font-size:16px;line-height:24px;">
     <p style="margin:0 0 12px;font-weight:bold;color:#245c54;">Your appointment</p>
-    ${details.map(({ label, value }) => `<p style="margin:0 0 8px;"><strong>${escapeHtml(label)}</strong><br>${escapeHtml(value)}</p>`).join("")}
+    ${details.map(detail => `<p style="margin:0 0 8px;"><strong>${escapeHtml(detail.label)}</strong><br>${detailValue(detail)}</p>`).join("")}
   </td></tr></table>` : "";
+  // Compact stage indicator. Text carries the meaning (markers and "Step n of 3"), colour only reinforces it.
+  const progressHtml = Array.isArray(progress) && progress.length ? (() => {
+    const index = progress.findIndex(({ state }) => state === "current");
+    const marker = { done: "&#10003;", current: "&#9679;", upcoming: "&#9675;" };
+    const cells = progress.map(({ label, state }) => `<td align="center" style="padding:0 4px 8px;font-size:13px;line-height:18px;border-bottom:3px solid ${state === "upcoming" ? "#dce2df" : "#245c54"};color:${state === "upcoming" ? "#6b7c77" : "#245c54"};${state === "current" ? "font-weight:bold;" : ""}">${marker[state] || ""} ${escapeHtml(label)}</td>`).join("");
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr>${cells}</tr></table>`
+      + `<p style="margin:-16px 0 24px;font-size:12px;line-height:18px;color:#526760;">${index >= 0 ? `Step ${index + 1} of ${progress.length}: ${escapeHtml(progress[index].label)}` : ""}</p>`;
+  })() : "";
   const content = bodyFragment(htmlBody)
     .replace(/<p>/gi, '<p style="margin:0 0 16px;">');
   return `<!doctype html>
@@ -58,6 +71,7 @@ a{color:#245c54} table{max-width:100%} td,th{overflow-wrap:anywhere}
           <p style="margin:0;font-size:22px;line-height:30px;font-weight:bold;color:#245c54;">${escapeHtml(name)}</p>
         </td></tr>
         <tr><td class="content" style="padding:32px 40px 16px;font-size:16px;line-height:26px;">
+          ${progressHtml}
           <h1 class="headline" style="margin:0 0 24px;font-family:Georgia,'Times New Roman',serif;font-size:32px;line-height:40px;font-weight:normal;color:#243536;">${escapeHtml(title)}</h1>
           ${detailsHtml}
           ${content}

@@ -12,7 +12,7 @@ function getLabModel() {
   );
 }
 
-async function getGeneralTimezone() {
+async function getGeneralTimezone(transaction) {
   const SystemSettingModel =
     model.systemSetting || model?.sequelize?.models?.SystemSetting;
 
@@ -20,10 +20,12 @@ async function getGeneralTimezone() {
 
   try {
     const setting = await SystemSettingModel.findOne({
+      ...(transaction && { transaction, lock: transaction.LOCK.UPDATE }),
       where: { SettingKey: "GeneralTimezone" },
     });
     return setting?.SettingValue || DEFAULT_TIMEZONE;
   } catch (error) {
+    if (transaction) throw error;
     return DEFAULT_TIMEZONE;
   }
 }

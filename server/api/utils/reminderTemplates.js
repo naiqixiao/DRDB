@@ -7,6 +7,7 @@
 
 const { renderEmail, escapeHtml } = require("./emailLayout");
 const { formatDateInTimezone } = require("./dateTime");
+const { presentVisit, visitSnapshot, visitFormat } = require("./visitPresentation");
 
 // ─── Shared table styles ───────────────────────────────────────────
 const TRO =
@@ -22,7 +23,7 @@ function rowStyle(index) {
 
 function childNames(Appointments) {
   var nameList = Appointments.map((appointment) => {
-    if (!!appointment.Child.Name) {
+    if (appointment.Child?.Name) {
       return appointment.Child.Name.split(" ")[0];
     }
   });
@@ -81,78 +82,45 @@ function buildFamilyReminderBody(schedule, timeZone) {
     parentName = schedule.Family.NamePrimary.split(" ")[0];
   }
 
-  var opening = "";
+  const lab = schedule.Appointments[0].Study.Lab;
+  const presentation = visitSnapshot(schedule.Appointments, lab, timeZone);
+  const { appointments } = presentation;
+  const { online, onsite, mixed } = visitFormat(appointments);
+  const visit = presentVisit({
+    emailType: "Reminder", schedule: { Status: schedule.Status ?? "Confirmed", Completed: schedule.Completed,
+      AppointmentTime: schedule.AppointmentTime }, appointments, lab, timeZone,
+  });
+  const opening = `<p>Dear ${escapeHtml(parentName)},</p><p>This is a reminder about your visit with ${escapeHtml(childNames(schedule.Appointments))}.</p>`
+    + (onsite.length ? lab.TransportationInstructions || "" : "");
 
-  if (schedule.Appointments[0].Study.StudyType !== "Online") {
-    opening =
-      "<p>Dear " +
-      parentName +
-      ",</p>" +
-      "<p>Hope you are doing great! This is a reminder for your visit to " +
-      schedule.Appointments[0].Study.Lab.LabName +
-      " with <b>" +
-      childNames(schedule.Appointments) +
-      formatDateInTimezone(
-        schedule.AppointmentTime,
-        " [tomorrow at] h:mma",
-        timeZone
-      ) +
-      "</b>.</p>" +
-      schedule.Appointments[0].Study.Lab.TransportationInstructions;
-  } else {
-    opening =
-      "<p>Dear " +
-      parentName +
-      ",</p>" +
-      "<p>Hope you are doing great! This is " +
-      schedule.Appointments[0].Study.Lab.LabName +
-      ". Just a reminder that you and " +
-      childNames(schedule.Appointments) +
-      " will participate in our online study " +
-      formatDateInTimezone(
-        schedule.AppointmentTime,
-        " [tomorrow at] h:mma",
-        timeZone
-      ) +
-      "</b>.</p>";
-  }
-
-  var ZoomLink = "Zoom Link not available.";
-
-  if ("ZoomLink" in schedule.Appointments[0].Study.Lab) {
-    if (schedule.Appointments[0].Study.Lab.ZoomLink) {
-      ZoomLink =
-        "<a href='" +
-        schedule.Appointments[0].Study.Lab.ZoomLink +
-        "'>Zoom Link</a>";
+  // Group siblings sharing a study and joining link, but retain each distinct set of instructions.
+  const groups = new Map();
+  schedule.Appointments.forEach((a, index) => {
+    const detail = appointments[index];
+    const key = JSON.stringify([a.Study.id ?? detail.studyName, detail.studyType, detail.joinUrl, a.Study.ReminderTemplate]);
+    if (!groups.has(key)) groups.set(key, { detail, template: a.Study.ReminderTemplate || "", participants: [] });
+    groups.get(key).participants.push(a);
+  });
+  let body = "";
+  for (const { detail, template, participants } of groups.values()) {
+    if (groups.size > 1) {
+      const mode = mixed ? (detail.studyType === "Online" ? " — Online" : " — In person") : "";
+      body += `<p><strong>${escapeHtml(detail.studyName)}${mode}</strong></p>`;
     }
+    const link = detail.joinUrl ? `<a href="${escapeHtml(detail.joinUrl)}">Join online</a>` : "Please contact the lab for joining details.";
+    body += template.replaceAll("${{ZoomLink}}", () => link)
+      .replaceAll("${{childName}}", () => escapeHtml(childNames(participants)));
   }
 
-  if (schedule.Appointments[0].PrimaryExperimenter.length > 0) {
-    if (schedule.Appointments[0].PrimaryExperimenter[0].ZoomLink) {
-      ZoomLink =
-        "<a href='" +
-        schedule.Appointments[0].PrimaryExperimenter[0].ZoomLink +
-        "'>Zoom Link</a>";
-    }
-  }
-
-  var body = schedule.Appointments[0].Study.ReminderTemplate.replace(
-    /\${{ZoomLink}}/g,
-    ZoomLink
-  );
-
-  body = body.replace(/\${{childName}}/g, childNames(schedule.Appointments));
-
-  if (schedule.Appointments[0].Study.StudyType === "Online") {
+  if (online.length) {
     body =
       body +
-      "<p>If this study use Zoom for online study, you can download Zoom for your computer here: <a href='https://zoom.us/download'>Download Link</a></p>" +
+      "<p>If your study uses Zoom, you can download Zoom for your computer here: <a href='https://zoom.us/download'>Download Link</a></p>" +
       "<p><a href='https://mcmasteru365-my.sharepoint.com/:p:/g/personal/xiaon8_mcmaster_ca/EdhORdZeCwlPn-X54WquFz8Boegr1YpaNy9mzlW_wJ8ZjQ?e=hvDNGr'>CLICK HERE</a> to learn a few tips to setup online study with your child.</p>";
   }
 
   const closing =
-    schedule.Appointments[0].Study.Lab.EmailClosing +
+    (lab.EmailClosing || "") +
     "<p>Best,</p><p>" +
     schedule.Personnel.Name +
     "</p><p>" +
@@ -169,18 +137,12 @@ function buildFamilyReminderBody(schedule, timeZone) {
       ">",
     to: schedule.Family.NamePrimary + "<" + schedule.Family.Email + ">",
     subject: emailSubject,
+    presentation,
     body: renderEmail({
-      htmlBody: formatedBody(opening + body + closing),
+      htmlBody: opening + body + closing,
       lab: schedule.Appointments[0].Study.Lab,
-      title: "We look forward to seeing you.",
-      category: "Study reminder",
-      preheader: "A quick reminder about your upcoming study appointment. Details are inside.",
+      ...visit,
       reason: "You’re receiving this reminder because you have a study appointment with our lab.",
-      details: [
-        { label: "When", value: formatDateInTimezone(schedule.AppointmentTime, "dddd, MMMM D, YYYY [at] h:mm A z", timeZone) },
-        { label: "Study", value: schedule.Appointments.map(a => a.Study.StudyName).filter(Boolean).join(", ") },
-        { label: "Where", value: schedule.Appointments[0].Study.StudyType === "Online" ? "Online — joining details below" : schedule.Appointments[0].Study.Lab.Location || "See visit instructions below" },
-      ],
     }),
   };
 }

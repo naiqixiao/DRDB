@@ -65,6 +65,7 @@
     <v-dialog v-model="emailPreviewOpen" max-width="760">
       <v-card>
         <v-card-title class="d-flex align-center">Email preview<v-spacer /><v-btn icon="mdi-close" variant="text" aria-label="Close email preview" @click="emailPreviewOpen = false" /></v-card-title>
+        <v-alert v-if="previewWarning" type="warning" density="compact">{{ previewWarning }}</v-alert>
         <iframe title="Outgoing email preview" sandbox="" :srcdoc="emailPreviewHtml" style="width:100%;height:70vh;border:0;"></iframe>
       </v-card>
     </v-dialog>
@@ -176,7 +177,7 @@ import { availabilityRequest, insertOfferMarker, offerMarker } from '@/utils/off
 import email from "@/services/email";
 import family from "@/services/family";
 import ai from "@/services/ai";
-import moment from "moment";
+import moment from "moment-timezone";
 import { canSuggestSubject, requiresRebuild, visitEmail, visitTime } from "@/utils/emailConversation";
 import { buildConfirmationOpening } from "@/assets/JS/emailOpenings";
 import DOMPurify from "dompurify";
@@ -225,6 +226,7 @@ export default {
       emailPreviewOpen: false,
       emailPreviewLoading: false,
       emailPreviewHtml: "",
+      previewWarning: "",
       emailAddress: "",
       emailUpdate: false,
       emailBody: "",
@@ -316,8 +318,10 @@ export default {
       };
       const pending = email.conversation(request).then(({ data }) => {
         if (revision === this.revisionRequest) this.applyConversation(data);
-      }, () => {
-        if (revision === this.revisionRequest) this.conversation = null;
+      }, error => {
+        if (revision !== this.revisionRequest) return;
+        this.conversation = null;
+        if (error?.response?.data?.code === "VISIT_NOT_CONFIRMED") this.needsRebuild = true;
       }).finally(() => {
         if (this.conversationPending === pending) this.conversationPending = null;
       });
@@ -345,10 +349,10 @@ export default {
 
       switch (this.emailType) {
         case "Confirmation":
-          this.emailSubject = "Study appointment for " + this.childNames() + " on " + moment(this.draftTime).format("MMM D (ddd), [at] h:mma");
+          this.emailSubject = "Study appointment for " + this.childNames() + " on " + moment.tz(this.draftTime, this.store.timeZone || moment.tz.guess()).format("MMM D (ddd), [at] h:mma");
           break;
         case "ScheduleUpdate":
-          this.emailSubject = "An update on your visit on " + moment(this.draftTime).format("MMM D (ddd), [at] h:mma");
+          this.emailSubject = "An update on your visit on " + moment.tz(this.draftTime, this.store.timeZone || moment.tz.guess()).format("MMM D (ddd), [at] h:mma");
           break;
         case "Introduction":
           this.emailSubject = this.introductionSubjectChoices[1]?.value || this.defaultIntroductionSubject;
@@ -535,7 +539,7 @@ export default {
       } else if (this.emailType === "ThankYou") {
         emailObj = opening + studyInfo + TYclosing;
       } else {
-        if (this.appointments && this.appointments.length > 0 && this.appointments[0].Study && this.appointments[0].Study.StudyType === "Online") {
+        if (this.appointments && this.appointments.length > 0 && this.appointments.every(a => a.Study?.StudyType === "Online")) {
           emailObj = opening + studyInfo + "<p>This study is an online study. You can participate at home! :)</p>" + closing;
         } else {
           emailObj = opening + studyInfo + (location || "") + closing;
@@ -588,25 +592,22 @@ export default {
             opening = "<p>Dear " + parentName + ",</p><p>Thank you so much for participating in our study with " + this.childNames() + "! We had a wonderful time with you both! :-) </p>";
             break;
           case "Reminder":
-            let dateLabel = "";
-            let differentDays = moment.duration(moment(this.draftTime).startOf("day").diff(moment().startOf("day"))).asDays();
-
-            if (differentDays === 1) {
-              dateLabel = " tomorrow";
-            } else {
-              dateLabel = moment(this.draftTime).format(" [this] dddd");
-            }
-
-            if (this.appointments[0].Study.StudyType !== "Online") {
-              opening = "<p>Dear " + parentName + ",</p><p>Hope you are doing great! This is a reminder for your visit to " + this.store.labName + " with <strong>" + this.childNames() + dateLabel + moment(this.draftTime).format(" [at] h:mma") + "</strong>.</p>" + (this.store.transportationInstructions || "");
-            } else {
-              opening = "<p>Dear " + parentName + ",</p><p>Hope you are doing great! This is " + this.store.labName + ". Just a reminder that you and <strong>" + this.childNames() + " will participate in our in our online study" + dateLabel + moment(this.draftTime).format(" [at] h:mma") + "</strong>.</p>";
-            }
+            opening = `<p>Dear ${this.escapeHtml(parentName)},</p><p>This is a reminder about your visit with ${this.escapeHtml(this.childNames())}.</p>`;
             break;
         }
         return opening;
       }
       return "";
+    },
+
+    visitInstructions(appointment, text) {
+      const online = appointment.Study.StudyType === "Online";
+      const mixed = this.appointments.some(a => (a.Study.StudyType === "Online") !== online);
+      const heading = mixed || (this.emailType === "Reminder" && this.appointments.length > 1)
+        ? `<p><strong>${this.escapeHtml(appointment.Study.StudyName)} — ${online ? "Online" : "In person"}</strong></p>`
+        : "";
+      // The server puts the saved joining URL in the appointment card, even if the template omits it.
+      return heading + text.replaceAll("${{ZoomLink}}", "Please contact the lab if you need help joining.");
     },
 
     emailStudyInfo() {
@@ -615,23 +616,11 @@ export default {
 
       switch (this.emailType) {
         case "Reminder":
-          if (this.appointments && this.appointments.length > 0) {
-            let ZoomLink = "Zoom Link not available.";
-            if (this.appointments[0].PrimaryExperimenter && this.appointments[0].PrimaryExperimenter.length > 0) {
-              if (this.appointments[0].PrimaryExperimenter[0].ZoomLink) {
-                ZoomLink = "<a href='" + this.appointments[0].PrimaryExperimenter[0].ZoomLink + "'>Zoom Link</a>";
-              }
-            }
-
-            let emailBody = (this.appointments[0].Study.ReminderTemplate || "").replace(/\${{ZoomLink}}/g, ZoomLink);
-
-            if (this.appointments[0].Study.StudyType === "Online") {
-              emailBody += "<p>You can download Zoom for your computer here: <a href='https://zoom.us/download'>Download Link</a></p><p><a href='https://mcmasteru365-my.sharepoint.com/:p:/g/personal/xiaon8_mcmaster_ca/EdhORdZeCwlPn-X54WquFz8Boegr1YpaNy9mzlW_wJ8ZjQ?e=hvDNGr'>CLICK HERE</a> to learn a few tips to setup online study with your child.</p>";
-            }
-
-            emailBody = emailBody.replace(/\${{childName}}/g, this.childNames());
-            emailBodyList.push(emailBody);
-          }
+          this.appointments.forEach(appointment => {
+            const template = appointment.Study.ReminderTemplate || "";
+            const text = template.replaceAll("${{childName}}", () => this.escapeHtml(appointment.Child?.Name?.split(" ")[0] || "your child"));
+            emailBodyList.push(this.visitInstructions(appointment, text));
+          });
           break;
 
         case "Confirmation":
@@ -654,11 +643,7 @@ export default {
             emailBody = emailBody.replace(/\. she/g, ". She");
             emailBody = emailBody.replace(/\. her/g, ". Her");
 
-            if (appointment.PrimaryExperimenter && appointment.PrimaryExperimenter.length > 0 && appointment.PrimaryExperimenter[0].ZoomLink) {
-                emailBody = emailBody.replace(/\${{ZoomLink}}/g, "<a href='" + appointment.PrimaryExperimenter[0].ZoomLink + "'>Zoom Link</a>");
-            }
-
-            emailBodyList.push(emailBody);
+            emailBodyList.push(this.visitInstructions(appointment, emailBody));
           });
           break;
 
@@ -704,7 +689,9 @@ export default {
           break;
       }
 
-      if (this.emailType === "Introduction" || this.emailType === "Confirmation" || this.emailType === "ScheduleUpdate") {
+      const hasOnline = this.appointments?.some(a => a.Study?.StudyType === "Online");
+      const mixed = hasOnline && this.appointments.some(a => a.Study?.StudyType !== "Online");
+      if (this.emailType === "Introduction" || (!mixed && ["Confirmation", "ScheduleUpdate"].includes(this.emailType))) {
         this.labelStudyDescriptions(emailBodyList);
       } else if (this.emailType === "Follow-up" && this.reengagement && emailBodyList.length > 1) {
         // Label the descriptions, not the closing paragraph after them.
@@ -713,6 +700,9 @@ export default {
         emailBodyList.push(closing);
       }
 
+      if (this.emailType === "Reminder" && hasOnline) {
+        emailBodyList.push("<p>If your study uses Zoom, you can download Zoom for your computer here: <a href='https://zoom.us/download'>Download Link</a></p><p><a href='https://mcmasteru365-my.sharepoint.com/:p:/g/personal/xiaon8_mcmaster_ca/EdhORdZeCwlPn-X54WquFz8Boegr1YpaNy9mzlW_wJ8ZjQ?e=hvDNGr'>CLICK HERE</a> to learn a few tips to setup online study with your child.</p>");
+      }
       studyInfo = emailBodyList.join("");
       return studyInfo;
     },
@@ -771,11 +761,12 @@ export default {
         this.applyConversation(data.conversation);
         if (this.needsRebuild) return;
         this.needsPreview = false;
+        this.previewWarning = data.warning || "";
         this.emailPreviewHtml = data.htmlBody;
         this.emailPreviewOpen = true;
       } catch (error) {
         this.$refs.confirmD.open('Preview unavailable', ['INVALID_OFFER', 'INVALID_SELECTION'].includes(error.code) ? error.message
-          : error.response?.data?.code === 'OFFER_CHANGED' ? error.response.data.error
+          : ['OFFER_CHANGED', 'VISIT_NOT_CONFIRMED'].includes(error.response?.data?.code) ? error.response.data.error
           : 'Unable to load the email preview. Please try again.', { color: 'error', noconfirm: true });
       } finally {
         this.emailPreviewLoading = false;
@@ -977,8 +968,11 @@ export default {
         this.resetPolish();
       }
     },
-    emailType(val) {
+    emailType(val, previous) {
       if (val && this.dialog) {
+        if (!this.conversation) this.needsRebuild = false;
+        // A newly generated visit draft includes saved card inputs in its selection revision.
+        if (visitEmail(val) !== visitEmail(previous)) this.draftSelection = null;
         this.initializeEmail();
       } else {
         this.emailBody = "";

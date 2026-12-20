@@ -8,7 +8,8 @@ const { OPEN_STATUSES } = require("../utils/deferredFollowUp");
 
 const model = require("../models/DRDB");
 const { Op, literal } = require("sequelize");
-const moment = require("moment");
+const moment = require("moment-timezone");
+const { getEffectiveTimezone } = require("./timezoneService");
 
 function getStudyWhereFilter(labId) {
   if (!Number.isInteger(labId)) {
@@ -324,19 +325,18 @@ async function getRejectionReminderData(labId) {
  * Get tomorrow's confirmed family schedules for reminder emails.
  */
 async function getFamilyReminderSchedules(labId) {
+  if (!Number.isInteger(labId)) {
+    const labs = await model.lab.findAll({ attributes: ["id"] });
+    const schedules = [];
+    for (const lab of labs) schedules.push(...await getFamilyReminderSchedules(lab.id));
+    return schedules;
+  }
   const labExists = getLabExistsLiteral(labId);
+  const tomorrow = moment.tz(await getEffectiveTimezone(labId)).startOf("day").add(1, "day");
   const queryString = {
     AppointmentTime: {
-      [Op.between]: [
-        moment()
-          .startOf("day")
-          .add(1, "days")
-          .toDate(),
-        moment()
-          .startOf("day")
-          .add(2, "days")
-          .toDate(),
-      ],
+      [Op.gte]: tomorrow.toDate(),
+      [Op.lt]: tomorrow.clone().add(1, "day").toDate(),
     },
     Reminded: 0,
     Status: "Confirmed",
@@ -345,7 +345,7 @@ async function getFamilyReminderSchedules(labId) {
   };
 
   const schedules = await fetchSchedulesInBatches({
-    attributes: ["id", "AppointmentTime", "BookingGeneration", "Status", "updatedAt"],
+    attributes: ["id", "FK_Family", "AppointmentTime", "BookingGeneration", "Status", "Completed", "updatedAt"],
     where: queryString,
     include: [
       {
@@ -354,7 +354,7 @@ async function getFamilyReminderSchedules(labId) {
         include: [
           {
             model: model.child,
-            attributes: ["Name", "DoB", "Sex", "IdWithinFamily"],
+            attributes: ["Name", "DoB", "Sex", "IdWithinFamily", "FK_Family"],
           },
           {
             model: model.study,

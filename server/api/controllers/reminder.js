@@ -271,7 +271,11 @@ exports.reminderEmail = asyncHandler(async (req, res) => {
         labels.push(appointment.Study.dataValues.StudyName);
       }
 
-      if (!!schedule.Appointments[0].Study.ReminderTemplate) {
+      if (schedule.Appointments.some(a => a.Child && Number(a.Child.FK_Family) !== Number(schedule.FK_Family))) {
+        console.warn("Family reminder skipped due to a child ownership mismatch for schedule", schedule.id);
+        continue;
+      }
+      if (schedule.Appointments.some(a => a.Study.ReminderTemplate)) {
         if (!!schedule.Family.Email) {
           // Family has email — send directly from the lab account
           const oAuth2Client = getLabOAuth2Client(
@@ -284,6 +288,7 @@ exports.reminderEmail = asyncHandler(async (req, res) => {
           const reminderLab = schedule.Appointments[0].Study.Lab;
           const context = await scheduleEmail.automatedContext({
             labId: reminderLab.id, scheduleId: schedule.id, expectedTime: schedule.AppointmentTime, expectedGeneration: schedule.BookingGeneration,
+            presentation: emailContent.presentation,
             appointmentIds: schedule.Appointments.map(appointment => appointment.id),
           });
           if (!context) {
@@ -307,7 +312,7 @@ exports.reminderEmail = asyncHandler(async (req, res) => {
               conversation: scheduleEmail.conversationFor({ context, to: emailContent.to, subject: emailContent.subject, adoptSubject: true }),
             });
           } catch (error) {
-            if (["REMINDER_PENDING_VERIFICATION", "EMAIL_ACCEPTANCE_UNCERTAIN", "CONVERSATION_BUSY", "PREVIEW_STALE", "APPOINTMENT_MISMATCH"].includes(error.code)) {
+            if (["REMINDER_PENDING_VERIFICATION", "EMAIL_ACCEPTANCE_UNCERTAIN", "CONVERSATION_BUSY", "PREVIEW_STALE", "VISIT_NOT_CONFIRMED", "FAMILY_MISMATCH", "APPOINTMENT_MISMATCH"].includes(error.code)) {
               console.warn("Family reminder awaiting verification for schedule", schedule.id);
               continue;
             }

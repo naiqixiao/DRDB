@@ -57,13 +57,13 @@ exports.send = asyncHandler(async (req, res) => {
     }
     if (emailContent.appointment && context.schedule.AppointmentTime) {
       const { normalizeAppointmentTime } = require("../utils/dateTime");
-      const zone = await require("../services/timezoneService").getEffectiveTimezone(lab.id);
+      const zone = context.presentation?.timeZone || await require("../services/timezoneService").getEffectiveTimezone(lab.id);
       const draftTime = normalizeAppointmentTime(emailContent.appointment.time, zone);
       if (+draftTime !== +new Date(context.schedule.AppointmentTime)) {
         return res.status(409).json({ code: "PREVIEW_STALE", error: "The appointment time changed. Rebuild and preview the draft." });
       }
     }
-    const options = await messageOptions(emailContent, lab);
+    const options = await messageOptions(emailContent, lab, context);
     const tracked = Boolean(emailContent.timeOfferId) || TRACKED_TYPES.includes(emailContent.emailType);
     const result = await sendLabEmail(req.oAuth2Client, {
       to: emailContent.to,
@@ -76,7 +76,8 @@ exports.send = asyncHandler(async (req, res) => {
       labelNames: emailContent.labelNames,
       // Reply tracking keeps its existing opt-in: offers and appointment emails only.
       tracking: { timeOfferId: emailContent.timeOfferId, appointmentIds: tracked ? context.appointmentIds : undefined, actorId: req.userData?.id },
-      ...(options.details ? { layout: { details: options.details } } : {}),
+      // Preview and delivery share one presentation, so the family sees what staff reviewed.
+      layout: layoutOf(options),
       conversation: scheduleEmail.conversationFor(delivery),
     });
 
@@ -85,6 +86,10 @@ exports.send = asyncHandler(async (req, res) => {
     console.error("Gmail send error:", error);
     failure(res, error);
   }
+});
+
+const layoutOf = ({ progress, title, preheader, category, details }) => ({
+  ...(progress && { progress }), ...(title && { title }), ...(preheader && { preheader }), ...(category && { category }), ...(details && { details }),
 });
 
 // What sending now would do to the schedule's conversations. No rendering, no Gmail access.
@@ -120,16 +125,16 @@ exports.preview = asyncHandler(async (req, res) => {
       if (!content.body) return offerChanged(res);
     }
     const conversation = await conversationInfo(content, context, offer);
-    await renderPreview(res, { ...content, subject: conversation.subject ?? content.subject }, lab, conversation);
+    await renderPreview(res, { ...content, subject: conversation.subject ?? content.subject }, lab, conversation, context);
   } catch (error) {
     failure(res, error);
   }
 });
 
-async function renderPreview(res, content, lab, conversation) {
-  const options = await messageOptions(content, lab);
+async function renderPreview(res, content, lab, conversation, context) {
+  const options = await messageOptions(content, lab, context);
   const { htmlBody } = await prepareEmail(options, { preview: true });
-  res.json({ htmlBody, appointmentIncluded: Boolean(options.details?.length), ...(conversation ? { conversation } : {}) });
+  res.json({ htmlBody, warning: options.warning, appointmentIncluded: Boolean(options.details?.length), ...(conversation ? { conversation } : {}) });
 }
 
 // Study settings render sample data only. Never resolve participation or offer links here.
