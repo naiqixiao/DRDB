@@ -156,6 +156,7 @@
 </template>
 
 <script>
+import { selectionIsSaved } from "@/utils/scheduleEmailDrafts";
 import { availabilityRequest, insertOfferMarker, offerMarker } from '@/utils/offerEmail';
 import email from "@/services/email";
 import family from "@/services/family";
@@ -183,6 +184,8 @@ export default {
   },
   props: {
     emailType: String,
+    // Every participation email belongs to exactly one saved schedule.
+    scheduleId: { type: [Number, String], default: null },
     appointmentTime: String,
     familyInfo: {
       type: Object,
@@ -675,7 +678,7 @@ export default {
         this.emailPreviewHtml = data.htmlBody;
         this.emailPreviewOpen = true;
       } catch (error) {
-        this.$refs.confirmD.open('Preview unavailable', error.code === 'INVALID_OFFER' ? error.message
+        this.$refs.confirmD.open('Preview unavailable', ['INVALID_OFFER', 'INVALID_SELECTION'].includes(error.code) ? error.message
           : error.response?.data?.code === 'OFFER_CHANGED' ? error.response.data.error
           : 'Unable to load the email preview. Please try again.', { color: 'error', noconfirm: true });
       } finally {
@@ -684,6 +687,9 @@ export default {
     },
 
     outgoingEmail() {
+      if (!selectionIsSaved(this.scheduleId, this.appointments)) {
+        throw Object.assign(new Error("Reopen this schedule to reload its saved appointments before emailing."), { code: "INVALID_SELECTION" });
+      }
       let formattedEmail = this.emailBody;
       // The server fills the placeholder from the saved offer; the editor only shows a copy.
       if (this.offerBlock && formattedEmail.split(offerMarker).length !== 2) {
@@ -700,14 +706,13 @@ export default {
         subject: this.emailSubject,
         body: formattedEmail,
         labelNames: gmailLabels,
+        scheduleId: this.scheduleId,
+        emailType: this.emailType,
+        appointmentIds: this.appointments.map(appointment => appointment.id),
         ...((this.emailType === "TimeOffer" || this.offerBlock) && this.timeOffer?.id ? {
           timeOfferId: this.timeOffer.id,
-          appointmentIds: this.appointments.map(appointment => appointment.id).filter(Boolean),
         } : {}),
         ...(["Confirmation", "ScheduleUpdate", "Reminder"].includes(this.emailType) && this.appointmentTime ? {
-          ...(this.appointments.some(appointment => appointment.id) ? {
-            appointmentIds: this.appointments.map(appointment => appointment.id).filter(Boolean),
-          } : {}),
           appointment: {
             time: this.appointmentTime,
             studies: this.appointments.map(appointment => appointment.Study?.StudyName).filter(Boolean),
@@ -737,7 +742,7 @@ export default {
         return true; // Used by parent to know it succeeded
       } catch (error) {
         console.error(error);
-        const message = error.code === "INVALID_OFFER" ? error.message
+        const message = ["INVALID_OFFER", "INVALID_SELECTION"].includes(error.code) ? error.message
           : ["EMAIL_ACCEPTANCE_UNCERTAIN", "OFFER_CHANGED"].includes(error.response?.data?.code)
           ? error.response.data.error
           : 'Email delivery could not be confirmed. Check Sent mail before trying again.';

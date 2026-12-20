@@ -4,20 +4,33 @@ const { messageOptions } = require("../services/emailMessageService");
 const { prepareEmail } = require("../services/emailBrandingService");
 const { sendLabEmail, getLabOAuth2Client } = require("../utils/emailUtil");
 const { fillOfferMarker } = require("../services/timeOfferEmail");
+const scheduleEmail = require("../services/scheduleEmailService");
+
+// Participation emails are validated against one schedule before anything is rendered or sent.
+const contextFor = (content, lab) => scheduleEmail.loadContext({
+  requireSelection: true, labId: lab.id, scheduleId: content.scheduleId, appointmentIds: content.appointmentIds, emailType: content.emailType,
+});
+// Emails whose replies DRDB tracks when the lab has tracking enabled (unchanged from before schedule history).
+const TRACKED_TYPES = ["Confirmation", "ScheduleUpdate", "Reminder"];
+const failure = (res, error) => res.status(error.status || 500).json({
+  error: error.message,
+  code: error instanceof scheduleEmail.ScheduleEmailError || error.code === "EMAIL_ACCEPTANCE_UNCERTAIN" ? error.code : undefined,
+});
 
 const offerChanged = res => res.status(409).json({ code: "OFFER_CHANGED",
   error: "The offer changed or a time has passed. Review the offered times before sending." });
 
 // The browser sends only an offer ID and a placeholder; the links, times and
 // deadline always come from the saved offer.
-async function offerEmailBody(labId, { timeOfferId, appointmentIds, body }) {
+async function offerEmailBody(labId, { timeOfferId, appointmentIds, body }, scheduleId) {
   if (!Number.isSafeInteger(Number(timeOfferId)) || !Array.isArray(appointmentIds) || !appointmentIds.length) return null;
   const offer = await model.scheduleTimeOffer.findOne({
     where: { id: Number(timeOfferId), labId },
     include: [{ model: model.scheduleTimeOfferSlot, as: "Slots", attributes: ["startAt"] }],
   });
   const html = fillOfferMarker(body, offer);
-  if (!html) return null;
+  // The offer must belong to the same schedule as the email, not just the same family.
+  if (!html || Number(offer.ActiveScheduleId) !== Number(scheduleId)) return null;
   const count = await model.appointment.count({
     where: { id: appointmentIds, FK_Schedule: offer.ActiveScheduleId },
   });
@@ -30,11 +43,13 @@ exports.send = asyncHandler(async (req, res) => {
   try {
     const lab = await model.lab.findByPk(emailContent.lab);
     if (!lab) return res.status(404).json({ error: "Lab not found" });
+    const context = await contextFor(emailContent, lab);
     if (emailContent.timeOfferId) {
-      emailContent.body = await offerEmailBody(lab.id, emailContent);
+      emailContent.body = await offerEmailBody(lab.id, { ...emailContent, appointmentIds: context.appointmentIds }, context.schedule.id);
       if (!emailContent.body) return offerChanged(res);
     }
     const options = await messageOptions(emailContent, lab);
+    const tracked = Boolean(emailContent.timeOfferId) || TRACKED_TYPES.includes(emailContent.emailType);
     const result = await sendLabEmail(req.oAuth2Client, {
       to: emailContent.to,
       from: `${lab.LabName} <${lab.Email}>`,
@@ -44,14 +59,19 @@ exports.send = asyncHandler(async (req, res) => {
       subject: emailContent.subject,
       htmlBody: emailContent.body,
       labelNames: emailContent.labelNames,
-      tracking: { timeOfferId: emailContent.timeOfferId, appointmentIds: emailContent.appointmentIds, actorId: req.userData?.id },
+      // Reply tracking keeps its existing opt-in: offers and appointment emails only.
+      tracking: { timeOfferId: emailContent.timeOfferId, appointmentIds: tracked ? context.appointmentIds : undefined, actorId: req.userData?.id },
       ...(options.details ? { layout: { details: options.details } } : {}),
+      afterAccept: ({ data, account, send }) => scheduleEmail.recordOutbound({
+        context, account, to: emailContent.to, cc: emailContent.cc, bcc: emailContent.bcc,
+        subject: emailContent.subject, result: data, actorId: req.userData?.id, familyEmailSendId: send?.id,
+      }),
     });
 
     res.status(200).send({ data: result.data });
   } catch (error) {
     console.error("Gmail send error:", error);
-    res.status(error.status || 500).json({ error: error.message, code: error.code === "EMAIL_ACCEPTANCE_UNCERTAIN" ? error.code : undefined });
+    failure(res, error);
   }
 });
 
@@ -60,13 +80,35 @@ exports.preview = asyncHandler(async (req, res) => {
   const lab = await model.lab.findByPk(req.body.lab);
   if (!lab) return res.status(404).json({ error: "Lab not found" });
   const content = { ...req.body };
-  if (content.timeOfferId) {
-    content.body = await offerEmailBody(lab.id, content);
-    if (!content.body) return offerChanged(res);
+  try {
+    await scheduleEmail.authorizeRequester(req.userData, lab.id);
+    const context = await contextFor(content, lab);
+    if (content.timeOfferId) {
+      content.body = await offerEmailBody(lab.id, { ...content, appointmentIds: context.appointmentIds }, context.schedule.id);
+      if (!content.body) return offerChanged(res);
+    }
+    await renderPreview(res, content, lab);
+  } catch (error) {
+    failure(res, error);
   }
+});
+
+async function renderPreview(res, content, lab) {
   const options = await messageOptions(content, lab);
   const { htmlBody } = await prepareEmail(options, { preview: true });
   res.json({ htmlBody, appointmentIncluded: Boolean(options.details?.length) });
+}
+
+// Study settings render sample data only. Never resolve participation or offer links here.
+exports.previewTemplate = asyncHandler(async (req, res) => {
+  try {
+    const lab = await model.lab.findByPk(req.body.lab);
+    if (!lab) return res.status(404).json({ error: "Lab not found" });
+    const { subject, body, appointment } = req.body;
+    await renderPreview(res, { subject, body, appointment }, lab);
+  } catch (error) {
+    failure(res, error);
+  }
 });
 
 // Test sends use only the explicitly entered recipient, never participant routing.

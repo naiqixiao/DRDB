@@ -41,7 +41,7 @@
             family's original email thread.
           </p>
           <emailComponent ref="emailRef" hide-preview-button :dialog="mode === 'composer'" emailType="TimeOffer"
-            :appointments="schedule.Appointments || []" :familyInfo="schedule.Family || {}"
+            :scheduleId="schedule.id" :appointments="draftAppointments" :familyInfo="schedule.Family || {}"
             :timeOffer="composerOffer" />
         </template>
 
@@ -274,6 +274,8 @@
 
 <script>
 import moment from 'moment-timezone';
+import scheduleService from '@/services/schedule';
+import { selectionIsSaved } from '@/utils/scheduleEmailDrafts';
 import offers from '@/services/scheduleOffers';
 import { conflictRange } from '@/utils/conflictRange';
 import ScheduleActionLog from './ScheduleActionLog.vue';
@@ -322,6 +324,7 @@ export default {
     actionLogs: [],
     copied: false,
     sent: false,
+    draftAppointments: [],
     checkingBooking: false,
     bookingState: null,
     bookingWarned: false,
@@ -565,7 +568,20 @@ export default {
     },
     async prepareDraft() {
       if (!this.replyMode) {
-        this.mode = 'composer';
+        this.busy = true;
+        const source = this.schedule;
+        try {
+          const rows = await scheduleService.emailAppointments(source.id, source.Appointments || []);
+          if (source !== this.schedule) return;
+          if (!selectionIsSaved(source.id, rows)) {
+            this.error = 'Reopen the schedule to reload its saved appointments before emailing.';
+            return;
+          }
+          this.draftAppointments = rows;
+          this.mode = 'composer';
+        } finally {
+          this.busy = false;
+        }
         return;
       }
       this.busy = true;

@@ -107,9 +107,17 @@ module.exports = function(sequelize, DataTypes) {
 		AvailabilityPromptedAt: {
 			type: DataTypes.DATE,
 			allowNull: true
+		},
+		// Added by api/utils/scheduleSchemaPatch.js on startup. Server-managed: the
+		// hooks below set it on real booking transitions and ignore request values.
+		BookingGeneration: {
+			type: DataTypes.INTEGER,
+			allowNull: false,
+			defaultValue: 0
 		}
 	}, {
 		sequelize,
-		tableName: 'Schedule'
+		tableName: 'Schedule',
+		hooks: require('../../utils/bookingGeneration').bookingGenerationHooks(sequelize)
 	});
 };

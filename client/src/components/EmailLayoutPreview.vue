@@ -67,7 +67,7 @@ export default {
     },
     async refreshPreview(version) {
       try {
-        const { data } = await email.preview({ lab: this.labId, subject: this.subject, body: this.body, appointment: this.appointment });
+        const { data } = await email.previewTemplate({ lab: this.labId, subject: this.subject, body: this.body, appointment: this.appointment });
         if (version !== this.version) return;
         if (this.appointment && data.appointmentIncluded !== true) {
           this.error = "The backend is still using an older email renderer. Restart the backend, then click Retry to load the appointment card.";

@@ -285,6 +285,7 @@ exports.reengagementException = ReengagementException;
 exports.sequelize = sequelize;
 Object.assign(exports, require("./familyEmailTracking")(sequelize));
 Object.assign(exports, require("./scheduleTimeOffer")(sequelize));
+Object.assign(exports, require("./scheduleEmail")(sequelize));
 
 const { seedDatabase } = require("../utils/seeder");
 const { patchLegacyFamilySchemaIfNeeded } = require("../utils/familySchemaPatch");
@@ -375,6 +376,7 @@ exports.schemaReady = (async () => {
     ["Study schema migration", () => require("../utils/studySchemaPatch").patchStudyParticipationSchema(sequelize.getQueryInterface())],
     ["Direct recruitment migration", () => require("../utils/scheduleSchemaPatch").patchDirectReengagementSchema(sequelize.getQueryInterface())],
     ["Schedule closure migration", () => require("../utils/scheduleSchemaPatch").patchScheduleClosureSchema(sequelize.getQueryInterface())],
+    ["Schedule email migration", () => require("../utils/scheduleEmailSchemaPatch").patchScheduleEmailSchema(sequelize.getQueryInterface())],
     ["Family email tracking migration", () => require("../utils/familyEmailSchemaPatch").patchFamilyEmailTrackingSchema(sequelize.getQueryInterface())],
     ["Personnel last-login migration", () => require("../utils/personnelSchemaPatch").patchPersonnelLastLoginSchema(sequelize.getQueryInterface())],
   ];

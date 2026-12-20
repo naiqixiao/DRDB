@@ -134,7 +134,7 @@
                 <v-icon size="20" color="primary">mdi-email-edit-outline</v-icon>
                 <span class="text-subtitle-2 font-weight-bold" style="color: rgb(var(--v-theme-primary))">Compose Email</span>
                 <v-spacer></v-spacer>
-                <template v-if="rescheduleId && offerEmail">
+                <template v-if="rescheduleId && offerEmail && Number(activeDraftKey) === Number(rescheduleId)">
                   <v-btn variant="tonal" color="primary" prepend-icon="mdi-calendar-multiple"
                     :disabled="loadingStatus || emailButtonIconShow" @click="offerPicker = true">
                     {{ rescheduleOffer ? 'Review offer' : 'Offer times' }}
@@ -158,18 +158,37 @@
 
               <!-- Email component -->
               <v-card-text class="pt-2 pb-2 dialog-step-body">
-                <v-alert v-if="rescheduleOffer && !emailButtonIconShow" type="info" density="compact"
+                <v-alert v-if="activeOffer && !emailButtonIconShow" type="info" density="compact"
                   variant="tonal" class="mb-2">
                   The offered times are included below. Removing them from the email leaves the form and
                   tentative holds active. To cancel them, select Review offer and then Withdraw.
                 </v-alert>
+                <!-- One draft per schedule: each keeps its own recipients, body, offer, subject and send result. -->
+                <div v-if="emailDrafts.length > 1" class="mb-2">
+                  <div class="text-caption mb-1">
+                    This save changed {{ emailDrafts.length }} schedules. Each one has its own email; send them one at a time.
+                  </div>
+                  <v-chip-group v-model="activeDraftKey" :disabled="loadingStatus" mandatory selected-class="text-primary">
+                    <v-chip v-for="draft in emailDrafts" :key="draft.key" :value="draft.key" variant="tonal" size="small">
+                      <v-icon v-if="draftSent[draft.key]" start size="16">mdi-check-circle</v-icon>
+                      {{ draft.label }}
+                    </v-chip>
+                  </v-chip-group>
+                </div>
+                <v-alert v-if="!activeDraft?.scheduleId" type="error" variant="tonal" density="compact" class="mb-2">
+                  These appointments are not linked to a saved schedule yet. Close and reopen the schedule, then try again.
+                </v-alert>
                 <emailComponent
+                  v-for="draft in emailDrafts"
+                  v-show="draft.key === activeDraftKey"
+                  :key="draft.key"
                   ref="emailComponentRef"
                   hide-preview-button
-                  :dialog="emailDialog" 
-                  :emailType="emailType"
-                  :timeOffer="rescheduleOffer"
-                  :appointments="emailAppointments" 
+                  :dialog="emailDialog"
+                  :emailType="draft.key === activeDraftKey ? emailType : draftTypes[draft.key]"
+                  :scheduleId="draft.scheduleId"
+                  :timeOffer="draft.scheduleId && Number(draft.scheduleId) === Number(rescheduleId) ? rescheduleOffer : null"
+                  :appointments="draft.appointments"
                   :appointmentTime="studyDateTime"
                   :familyInfo="currentFamily"
                   :reengagement="reengagementFollowUp"
@@ -197,12 +216,12 @@
                     <span>Check this box to skip emailing to parents.</span>
                   </v-tooltip>
                   <v-btn variant="tonal" prepend-icon="mdi-eye-outline" :loading="emailQuickPreviewLoading"
-                    :disabled="loadingStatus" @click="previewScheduleEmail">Preview</v-btn>
+                    :disabled="loadingStatus || !activeDraft?.scheduleId" @click="previewScheduleEmail">Preview</v-btn>
                   <v-btn 
                     variant="tonal"
                     color="primary"
                     @click="sendEmail"
-                    :disabled="!!rescheduleOffer && emailButtonIconShow"
+                    :disabled="loadingStatus || !activeDraft?.scheduleId || !!draftSent[activeDraftKey]"
                     :loading="loadingStatus"
                     prepend-icon="mdi-send"
                   >
@@ -366,6 +385,7 @@
 </template>
 
 <script>
+import { deliverDraft, groupDrafts, selectionIsSaved } from "@/utils/scheduleEmailDrafts";
 import dateTimePicker from '@/components/dateTimePicker.vue';
 import appointmentDetails from '@/components/appointmentDetails.vue';
 import ScheduleTimeOfferDialog from './ScheduleTimeOfferDialog.vue';
@@ -440,8 +460,9 @@ export default {
     loadingStatus: false,
     scheduleButtonIconShow: false,
     scheduleButtonText: "Create appointment",
-    emailButtonIconShow: false,
-    emailButtonText: "Send email",
+    activeDraftKey: null,
+    draftTypes: {},
+    draftSent: {},
     step23ButtonText: "Next",
     createdScheduleInSession: null,
     isFinalized: false,
@@ -557,7 +578,11 @@ export default {
         this.rescheduleOffer = null;
 
         const statusArray = ['Confirmed', 'Left a message', 'Interested', 'Update appointment time', 'Reschedule (need to follow-up)', 'No Show', 'Cancelled'];
-        this.emailAppointments = newAppointments.newAppointments.concat(newAppointments.updatedAppointments).filter(app => {
+        const [created, updated] = await Promise.all([
+          newAppointments.newAppointments.length ? schedule.emailAppointments(newSchedule.id, newAppointments.newAppointments) : [],
+          newAppointments.updatedAppointments.length ? schedule.emailAppointments(updatedSchedule.id, newAppointments.updatedAppointments) : [],
+        ]);
+        this.emailAppointments = created.concat(updated).filter(app => {
           return statusArray.includes(app.status);
         });
 
@@ -857,6 +882,7 @@ export default {
     },
 
     emailTypeChange(newVal) {
+      if (this.activeDraftKey !== null) this.draftTypes = { ...this.draftTypes, [this.activeDraftKey]: newVal };
       switch (newVal) {
         case "Reminder":
         case "ThankYou":
@@ -900,8 +926,9 @@ export default {
       this.contactType = "";
       this.loadingStatus = false;
       this.scheduleButtonText = "Create Appointment";
-      this.emailButtonIconShow = false;
-      this.emailButtonText = "Send email";
+      this.activeDraftKey = null;
+      this.draftTypes = {};
+      this.draftSent = {};
       this.scheduleButtonIconShow = false;
       this.step23ButtonText = "Next";
 
@@ -919,7 +946,7 @@ export default {
       this.step3Section2Open = true;
     },
 
-    initiateVariables(dialogType) {
+    async initiateVariables(dialogType) {
       switch (dialogType) {
         case "schedule":
           this.stepperPage = "1";
@@ -930,7 +957,15 @@ export default {
           break;
         case "email":
           this.stepperPage = "2";
-          this.emailAppointments = this.currentSchedule.Appointments || [];
+          const source = this.currentSchedule;
+          const rows = source.Appointments || [];
+          if (selectionIsSaved(source.id, rows)) {
+            this.emailAppointments = rows;
+          } else {
+            const resolved = await schedule.emailAppointments(source.id, rows);
+            if (source !== this.currentSchedule || !this.dialog) return;
+            this.emailAppointments = resolved;
+          }
           this.studyDateTime = this.currentSchedule.AppointmentTime;
           this.contactDate = this.currentFamily?.NextContactDate;
           this.nextContactNote = this.currentFamily?.NextContactNote;
@@ -946,6 +981,10 @@ export default {
           if (["TBD", "Rescheduling", "No Show", "Cancelled"].includes(this.currentSchedule.Status)) {
             this.emailType = "Follow-up";
           }
+          // One saved schedule, so one draft.
+          this.activeDraftKey = this.emailDrafts[0]?.key ?? null;
+          this.draftTypes = { [this.activeDraftKey]: this.emailType };
+          this.draftSent = {};
           break;
       }
     },
@@ -1001,37 +1040,34 @@ export default {
       if (Number(offer.scheduleId) !== Number(this.rescheduleId) || !this.offerEmail) return;
       this.offerPicker = false;
       this.rescheduleOffer = { ...offer };
-      this.$refs.emailComponentRef?.insertRescheduleBlock();
+      this.activeEmailRef()?.insertRescheduleBlock();
       this.skipConfirmationEmailStatus = false;
       this.disableStep23 = true;
     },
 
     async previewScheduleEmail() {
       this.emailQuickPreviewLoading = true;
-      try { await this.$refs.emailComponentRef?.previewEmail(); }
+      try { await this.activeEmailRef()?.previewEmail(); }
       finally { this.emailQuickPreviewLoading = false; }
     },
 
     async sendEmail() {
-      if (this.loadingStatus || (this.rescheduleOffer && this.emailButtonIconShow)) return;
+      const draft = this.activeDraft;
+      if (this.loadingStatus || !draft?.scheduleId || this.draftSent[draft.key]) return;
       this.loadingStatus = true;
-      let success = false;
       try {
-        success = await this.$refs.emailComponentRef.sendEmail();
-      } catch (error) {
-        console.error(error);
-      }
-
-      if (success) {
-        this.emailButtonText = "Email sent!";
-        this.emailButtonIconShow = true;
+        const receipt = await deliverDraft(draft, this.activeEmailRef());
+        if (!receipt) {
+          this.addLog("Send Email", false, "Failed to send email.");
+          return;
+        }
+        this.draftSent = { ...this.draftSent, [receipt.key]: true };
         this.disableStep23 = false;
-        this.addLog("Send Email", true, this.rescheduleOffer ? "Sent email with offered times." : "Successfully sent email.");
-        if (this.rescheduleOffer?.expiresAt) this.offerNextContact(this.rescheduleOffer.expiresAt);
-      } else {
-        this.addLog("Send Email", false, "Failed to send email.");
+        this.addLog("Send Email", true, receipt.withOffer ? "Sent email with offered times." : "Successfully sent email.");
+        if (receipt.expiresAt) this.offerNextContact(receipt.expiresAt);
+      } finally {
+        this.loadingStatus = false;
       }
-      this.loadingStatus = false;
     },
 
     // DRDB notifies staff when the family submits the form, so follow up only if
@@ -1078,22 +1114,16 @@ export default {
         this.stepperPage = "3";
         this.emailDialog = false;
       } else {
-        for (const appointment of this.emailAppointments) {
-          switch (appointment.status) {
-            case 'Confirmed': this.emailType = "Confirmation"; break;
-            case 'Update appointment time': this.emailType = "ScheduleUpdate"; break;
-            case 'Left a message':
-            case 'Interested': this.emailType = this.reengagementFollowUp ? "Follow-up" : "Introduction"; break;
-            case 'Reschedule (need to follow-up)': this.emailType = "Reschedule"; break;
-            case 'Cancelled': this.emailType = "cancelledReminder"; break;
-            case 'No Show': this.emailType = "noShowReminder"; break;
-          }
-        }
+        const types = {};
+        for (const draft of this.emailDrafts) types[draft.key] = this.emailTypeFor(draft.appointments, this.emailType);
+        this.draftTypes = types;
+        this.activeDraftKey = this.emailDrafts[0]?.key ?? null;
+        this.emailType = types[this.activeDraftKey] ?? this.emailType;
         this.stepperPage = "2";
         this.emailDialog = true;
         // Rescheduling / No Show: start with the offered-times picker. Closing it
         // keeps the plain "reply with your availability" email.
-        if (this.offerEmail && this.rescheduleId && !this.rescheduleOffer) {
+        if (this.offerEmail && Number(this.activeDraftKey) === Number(this.rescheduleId) && !this.rescheduleOffer) {
           this.offerPicker = true;
         }
       }
@@ -1101,6 +1131,29 @@ export default {
       this.loadingStatus = false;
       this.generateNextContactNote();
       this.emailSelectionShow = false;
+    },
+
+    // The email type a draft starts with; the last matching appointment status wins, as before.
+    emailTypeFor(appointments, fallback) {
+      let type = fallback;
+      for (const appointment of appointments) {
+        switch (appointment.status) {
+          case 'Confirmed': type = "Confirmation"; break;
+          case 'Update appointment time': type = "ScheduleUpdate"; break;
+          case 'Left a message':
+          case 'Interested': type = this.reengagementFollowUp ? "Follow-up" : "Introduction"; break;
+          case 'Reschedule (need to follow-up)': type = "Reschedule"; break;
+          case 'Cancelled': type = "cancelledReminder"; break;
+          case 'No Show': type = "noShowReminder"; break;
+        }
+      }
+      return type;
+    },
+
+    // Composers are keyed by schedule, so the active draft's is the one whose scheduleId matches.
+    activeEmailRef() {
+      const refs = [].concat(this.$refs.emailComponentRef || []);
+      return refs.find((ref) => ref && String(ref.scheduleId ?? "") === String(this.activeDraft?.scheduleId ?? ""));
     },
 
     step23() {
@@ -1128,6 +1181,27 @@ export default {
     },
   },
   computed: {
+    // Saved appointments grouped by schedule: an email never mixes schedules.
+    emailDrafts() {
+      return groupDrafts(this.emailAppointments).map((draft) => ({
+        ...draft,
+        label: draft.scheduleId ? "Schedule #" + draft.scheduleId + " · " + draft.appointments.map((appointment) => appointment.Child?.Name?.split(" ")[0]).filter(Boolean).join(", ") : "Unsaved appointments",
+      }));
+    },
+    activeDraft() {
+      return this.emailDrafts.find((draft) => draft.key === String(this.activeDraftKey)) || this.emailDrafts[0] || null;
+    },
+    emailButtonIconShow() {
+      return !!this.draftSent[this.activeDraftKey];
+    },
+    emailButtonText() {
+      return this.emailButtonIconShow ? "Email sent!" : "Send email";
+    },
+    activeOffer() {
+      return this.offerEmail && this.rescheduleOffer?.id &&
+        Number(this.rescheduleOffer.scheduleId) === Number(this.activeDraft?.scheduleId)
+        ? this.rescheduleOffer : null;
+    },
     offerEmail() {
       return ["Reschedule", "noShowReminder"].includes(this.emailType);
     },
@@ -1153,6 +1227,10 @@ export default {
     },
   },
   watch: {
+    // Switching drafts shows that schedule's own email type.
+    activeDraftKey(key) {
+      if (key !== null && this.draftTypes[key]) this.emailType = this.draftTypes[key];
+    },
     dialog(val) {
       if (val) {
         // Eligibility for additional studies depends on the current study list.

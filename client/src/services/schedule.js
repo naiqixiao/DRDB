@@ -1,3 +1,4 @@
+import { resolveSelection } from "@/utils/scheduleEmailDrafts";
 import api from "./api";
 import { useMainStore } from "@/stores/mainStore";
 
@@ -12,6 +13,23 @@ export default {
     }
 
     return api().post("schedule/add", schedule);
+  },
+  // Email history of one schedule: its conversations and a chronological message list.
+  emailHistory(scheduleId) {
+    return api().get("schedule/emails", { params: { id: scheduleId, lab: useMainStore().lab } });
+  },
+  async emailAppointments(id, rows) {
+    try {
+      const resolved = await resolveSelection(id, rows, async scheduleId => {
+        const { data } = await this.search({ id: scheduleId, trainingMode: useMainStore().trainingMode, limit: 1 });
+        return data.schedules?.find(row => String(row.id) === String(scheduleId));
+      });
+      if (resolved) return resolved;
+    } catch (error) {
+      console.warn("Could not reload appointments for email", error.message);
+    }
+    // The save succeeded. Keep the draft visible but block delivery until it can be resolved.
+    return rows.map(row => ({ ...row, FK_Schedule: null }));
   },
   search(schedule) {
     schedule.lab = useMainStore().lab;

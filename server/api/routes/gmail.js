@@ -69,6 +69,7 @@ router.post("/send-test", checkAuth, [
   body("subject").isString().bail().trim().isLength({ min: 1, max: 200 }).withMessage("A test subject is required (up to 200 characters)."),
   body("body").isString().bail().isLength({ min: 1, max: 50000 }).withMessage("A test message is required (up to 50,000 characters)."),
 ], validate, GmailController.authorizeTest, GmailController.sendTest);
+router.post("/template-preview", checkAuth, [labValidation()], validate, GmailController.authorizeTest, GmailController.previewTemplate);
 router.post("/preview", checkAuth, GmailController.preview);
 router.post("/send", checkAuth, [
   labValidation(),

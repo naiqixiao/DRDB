@@ -2,6 +2,9 @@ import api from "./api";
 import { useMainStore } from "@/stores/mainStore";
 
 export default {
+  previewTemplate(sample) {
+    return api().post("gmail/template-preview", sample);
+  },
   preview(emailInfo) {
     return api().post("gmail/preview", { ...emailInfo, lab: emailInfo.lab ?? useMainStore().lab });
   },

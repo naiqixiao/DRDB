@@ -33,7 +33,7 @@ async function canUpdateCompletedConfirmedSchedules(labId) {
 // Closure fields are set only by the server (scheduleService, autoCompletion).
 // Deferral fields are set only by POST /api/schedule/defer.
 function withoutClosureFields(body) {
-  const { ClosedBy, ClosedAt, StatusBeforeClosure, BookedDurationMinutes, ...changes } = body;
+  const { ClosedBy, ClosedAt, StatusBeforeClosure, BookedDurationMinutes, BookingGeneration, ...changes } = body;
   return scheduleService.applyDeferralFields(changes);
 }
 
@@ -547,6 +547,19 @@ exports.parkingBoard = asyncHandler(async (req, res) => {
   const labs = await model.lab.findAll({ attributes: ["id", "LabName"], order: [["id", "ASC"]] });
 
   res.status(200).send({ timeZone, labs: toParkingLabs(labs), visits: toParkingVisits(schedules) });
+});
+
+// One chronological email history per schedule, across all of its conversations.
+// Authorized exactly like a send: the requester's own lab (or an Admin) and a schedule of that lab.
+exports.emailHistory = asyncHandler(async (req, res) => {
+  const scheduleEmail = require("../services/scheduleEmailService");
+  try {
+    const labId = req.query.lab || req.userData?.lab;
+    res.status(200).json(await scheduleEmail.timeline({ labId, scheduleId: req.query.id, userData: req.userData }));
+  } catch (error) {
+    if (!(error instanceof scheduleEmail.ScheduleEmailError)) throw error;
+    res.status(error.status).json({ error: error.message, code: error.code });
+  }
 });
 
 exports.remind = asyncHandler(async (req, res) => {

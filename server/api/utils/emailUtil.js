@@ -144,9 +144,11 @@ async function sendAdminEmail({ to, cc, bcc, subject, htmlBody, lab, layout = {}
  * @param {string} options.subject    - Email subject
  * @param {string} options.htmlBody   - HTML body of the email
  * @param {string[]} [options.labelNames] - Gmail label names to attach
+ * @param {Function} [options.afterAccept] - async ({ data, account, send }) called once Gmail has accepted
+ *   the message. Its failure is logged and never turns delivery into a send error.
  * @returns {Promise} Gmail API send result
  */
-async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody, labelNames, lab, layout = {}, tracking, reply }) {
+async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody, labelNames, lab, layout = {}, tracking, reply, afterAccept }) {
   const gmail = google.gmail({ version: "v1", auth: oAuth2Client });
 
   const prepared = await prepareEmail({ htmlBody, subject, lab, ...layout });
@@ -210,6 +212,18 @@ async function sendLabEmail(oAuth2Client, { to, from, cc, bcc, subject, htmlBody
       await tracker.accept(send, result.data, gmail);
     } catch (error) {
       console.warn("Family email acceptance will be reconciled", send.id, error.name);
+    }
+  }
+
+  if (afterAccept) {
+    try {
+      let account = send?.account;
+      if (!account) {
+        try { account = (await gmail.users.getProfile({ userId: "me" })).data.emailAddress; } catch { /* fall back to the sender */ }
+      }
+      await afterAccept({ data: result.data, account: String(account || from || "").replace(/^.*<([^<>]+)>\s*$/, "$1").trim().toLowerCase(), send });
+    } catch (error) {
+      console.warn("Schedule email history will need to be reconciled", error.code || error.name);
     }
   }
 

@@ -160,6 +160,32 @@ router.get("/parkingBoard", ScheduleController.parkingBoard);
 
 /**
  * @swagger
+ * /api/schedule/emails:
+ *   get:
+ *     summary: Email history of one schedule, grouped into conversations
+ *     tags: [Schedule]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: lab
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Conversations and a chronological message list
+ *       403:
+ *         description: The schedule belongs to another lab
+ */
+router.get("/emails", checkAuth, ScheduleController.emailHistory);
+
+/**
+ * @swagger
  * /api/schedule:
  *   post:
  *     summary: Update an existing schedule
