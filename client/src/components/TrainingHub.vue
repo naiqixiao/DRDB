@@ -6,6 +6,7 @@
         session.level === "basic" ? "Families and appointments" : session.simulatedEmail
       }}</span>
       <v-spacer />
+      <v-btn v-if="session" variant="text" :href="guide" target="_blank" rel="noopener">Training guide</v-btn>
       <v-btn variant="text" :disabled="busy" @click="refresh">{{
         !ready && error ? "Retry connection" : "Refresh"
       }}</v-btn>
@@ -81,6 +82,7 @@
         exercise here without sending email.
       </p>
       <p v-else>Progress saved until {{ new Date(session.expiresAt).toLocaleString() }}.</p>
+      <a class="mt-3" :href="guide" target="_blank" rel="noopener">Open the illustrated training guide ↗</a>
       <v-card-actions class="mt-4 flex-wrap">
         <v-btn v-if="session" color="error" @click="confirm = 'end'">End training</v-btn>
         <v-spacer /><v-btn :disabled="busy" @click="dialog = false">Cancel</v-btn>
@@ -118,6 +120,7 @@ import TrainingAccount from "./TrainingAccount.vue";
 import TrainingContext from "./TrainingContext.vue";
 import TrainingExercises from "./TrainingExercises.vue";
 const store = useMainStore();
+const guide = import.meta.env.BASE_URL + "guides/training-mode-guide.html";
 const emit = defineEmits(["state", "logout"]);
 const ready = ref(false),
   session = ref(null),

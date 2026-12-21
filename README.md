@@ -146,7 +146,7 @@ because she has already completed a related paradigm.
 
 1. An admin or lab manager adds them to the lab and gives them a role.
 2. They are assigned to a study as an experimenter.
-3. They practise in **training mode** on practice families.
+3. Their welcome email explains how to sign in and select **Enter training** to practise at their own pace.
 4. They switch to **working mode** and start calling families.
 
 The full walkthrough is in the founding lab's
@@ -161,7 +161,9 @@ expected to adapt them.
 
 ### Training mode
 
-After signing in, select **Training mode** in the top bar. Use fictional names,
+The [illustrated training guide](client/public/guides/training-mode-guide.html) walks through a family’s request to move a visit. Open **Training guide** while practising, or **How to review progress** in Settings for the [lab lead section](client/public/guides/training-mode-guide.html#progress).
+
+After signing in, select **Enter training** in the top bar, then **Start training**. Use fictional names,
 birth dates and notes. Each trainee gets a private practice workspace with a
 snapshot of the lab's active study rules and experimenter names. Practice
 assignments never invite real staff. The exercises use one practice room

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finding your way in training mode · DRDB</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #F8FAFC;
+      --color-paper-2: #FFFFFF;
+      --color-ink:     #1E3A8A;
+      --color-muted:   #475569;
+      --color-soft:    #64748B;
+      --color-rule:    #E2E8F0;
+      --color-accent:  #B45309;
+      --color-link:    #2563EB;
+      --color-ok:      #15803D;
+      --color-ok-bg:   #DCFCE7;
+      --color-warn:    #B45309;
+      --color-warn-bg: #FEF3C7;
+      --color-alert:   #DC2626;
+      --font-sans:     'Fira Sans', system-ui, sans-serif;
+      --font-mono:     'Fira Code', ui-monospace, monospace;
+      --app-header:    linear-gradient(100deg, #1E3A8A 0%, #4C1D95 55%, #9F1239 100%);
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); padding: 3rem 2rem; }
+    .frame { max-width: 1280px; margin: 0 auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-mono); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 500; letter-spacing: -0.01em; line-height: 1.15; margin-bottom: 0.75rem; }
+    .lede { color: var(--color-muted); font-size: 0.95rem; max-width: 80ch; line-height: 1.55; margin-bottom: 1.5rem; }
+    .note { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.04em; color: var(--color-soft); margin-bottom: 2rem; }
+    code { font-family: var(--font-mono); font-size: 0.8em; color: var(--color-ink); background: rgba(30,58,138,0.06); padding: 0.05em 0.35em; border-radius: 4px; }
+    strong { color: var(--color-ink); }
+
+    /* ---------- table of contents ---------- */
+    .toc { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-bottom: 2.5rem; font-family: var(--font-mono); font-size: 0.72rem; }
+    .toc a { color: var(--color-link); text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    /* ---------- part headings ---------- */
+    .part { margin: 3rem 0 0.5rem; padding-top: 2.25rem; border-top: 2px solid var(--color-ink); }
+    .part .eyebrow { color: var(--color-accent); }
+    .part h2 { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 500; margin-bottom: 0.6rem; }
+    .part p { color: var(--color-muted); font-size: 0.92rem; line-height: 1.6; max-width: 82ch; }
+
+    /* ---------- context ---------- */
+    .contexts { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin: 1.25rem 0 1.5rem; }
+    .context { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-radius: 12px; padding: 1.25rem 1.35rem; box-shadow: 0 1px 3px rgba(30,58,138,0.08); }
+    .context h3 { font-family: var(--font-mono); font-size: 1rem; font-weight: 500; margin-bottom: 0.25rem; }
+    .context .tag { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.6rem; display: block; }
+    .context p { color: var(--color-muted); font-size: 0.88rem; line-height: 1.55; margin-bottom: 0.6rem; }
+    .quotes { list-style: none; display: grid; gap: 0.5rem; }
+    .quotes li { font-size: 0.86rem; line-height: 1.5; color: var(--color-muted); padding: 0.55rem 0.75rem; background: var(--color-paper); border-left: 3px solid var(--color-rule); border-radius: 0 8px 8px 0; }
+    .quotes li em { color: var(--color-ink); font-style: italic; }
+    .quotes li span { display: block; font-family: var(--font-mono); font-size: 0.66rem; color: var(--color-soft); margin-top: 0.2rem; letter-spacing: 0.02em; }
+
+    /* ---------- steps ---------- */
+    .step { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.55fr); gap: 2rem; align-items: start; padding: 2rem 0; border-top: 1px solid var(--color-rule); }
+    @media (max-width: 900px) { .step { grid-template-columns: 1fr; } }
+    .step-num { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.4rem; }
+    .step h2, .step h3 { font-family: var(--font-mono); font-size: 1.15rem; font-weight: 500; margin-bottom: 0.75rem; }
+    .step p, .step li { color: var(--color-muted); font-size: 0.9rem; line-height: 1.6; }
+    .step p + p { margin-top: 0.6rem; }
+    .step ul, .step ol { padding-left: 1.1rem; margin-top: 0.5rem; }
+    .step li { margin-bottom: 0.35rem; }
+    .tip { margin-top: 0.85rem; padding: 0.65rem 0.85rem; background: var(--color-warn-bg); border-radius: 8px; color: #78350F !important; font-size: 0.84rem !important; }
+
+    /* ---------- illustrated screens (mock app UI) ---------- */
+    .shot { position: relative; background: #FFFDF5; border: 1px solid var(--color-rule); border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(30,58,138,0.10); overflow: hidden; }
+    .shot-label { position: absolute; top: 10px; right: 14px; font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-soft); }
+    .callout { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: var(--color-accent); color: #fff; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(180,83,9,0.35); z-index: 3; }
+    .callout.inline { position: static; display: inline-flex; width: 18px; height: 18px; font-size: 0.62rem; margin-left: 6px; vertical-align: middle; box-shadow: none; }
+    .ring { outline: 2.5px solid var(--color-accent); outline-offset: 3px; border-radius: 8px; }
+    .num { color: var(--color-accent); font-weight: 600; }
+
+    .ui { font-family: var(--font-sans); color: #1F2937; font-size: 12px; }
+    .ui .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; }
+    .ui .field { border: 1px solid #9CA3AF; border-radius: 6px; padding: 9px 10px; position: relative; background: #fff; font-weight: 600; color: #1E3A8A; display: flex; justify-content: space-between; }
+    .ui .field small { position: absolute; top: -7px; left: 8px; background: #fff; padding: 0 4px; font-size: 9px; font-weight: 500; color: #374151; }
+    .ui .field.plain { font-weight: 400; color: #111827; }
+    .ui .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 6px 12px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; border: none; position: relative; }
+    .ui .btn-outline { background: #fff; color: #1E40AF; border: 1px solid currentColor; }
+    .ui .btn-tonal { background: #E0E7FF; color: #1E40AF; }
+    .ui .btn-flat { background: #1E40AF; color: #fff; }
+    .ui .btn-text { background: transparent; color: #1E40AF; }
+    .ui .btn-grey { background: transparent; color: #374151; }
+    .ui .btn-danger { background: transparent; color: #DC2626; }
+    .ui .btn-small { padding: 4px 9px; font-size: 9.5px; }
+    .ui .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid currentColor; }
+    .ui .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-size: 10.5px; font-weight: 500; white-space: nowrap; }
+    .ui .chip-ok { background: #16A34A; color: #fff; }
+    .ui .chip-warn { background: var(--color-warn-bg); color: #92400E; }
+    .ui .chip-grey { background: #F3F4F6; color: #9CA3AF; border: 1px solid #E5E7EB; }
+    .ui .chip-info { background: #DBEAFE; color: #1E40AF; }
+    .ui .chip-status { background: #EEF0F3; color: #374151; }
+    .ui .chip-tbd { background: #E0E8E6; color: #003D33; font-weight: 600; }
+    .ui .chip-due { background: #DCFCE7; color: #166534; font-weight: 700; font-size: 9.5px; }
+    .ui .chip-later { background: #FEF3C7; color: #92400E; font-weight: 700; font-size: 9.5px; }
+    .ui .dlg { background: #fff; border-radius: 10px; box-shadow: 0 12px 32px rgba(15,23,42,0.28); overflow: hidden; }
+    .ui .dlg-head { background: var(--app-header); color: #fff; padding: 12px 16px; font-family: var(--font-mono); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .ui .dlg-head.plain { background: #fff; color: #111827; font-family: var(--font-sans); font-size: 15px; padding: 14px 16px 4px; }
+    .ui .dlg-head .x { margin-left: auto; opacity: 0.85; }
+    .ui .dlg-body { padding: 14px 16px; }
+    .ui .label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #4B5563; margin: 10px 0 4px; }
+    .ui table { width: 100%; border-collapse: collapse; }
+    .ui td { padding: 6px 8px; border-bottom: 1px solid #F1F5F9; font-size: 11px; vertical-align: top; }
+    .ui td:first-child { color: #4B5563; }
+    .ui .grid-head { background: linear-gradient(100deg, #1E3A8A, #6D28D9 60%, #1F2937); color: #fff; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+    .ui .grid-head th { padding: 9px 8px; text-align: left; font-weight: 600; }
+    .ui .row td { padding: 7px 8px; }
+    .ui .name { font-weight: 600; color: #111827; }
+    .ui .sub { font-size: 9.5px; color: #6B7280; }
+    /* ---------- reference cards ---------- */
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .ref { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-left: 3px solid var(--color-accent); border-radius: 10px; padding: 1rem 1.1rem; box-shadow: 0 1px 3px rgba(30,58,138,0.08); }
+    .ref h4 { font-family: var(--font-mono); font-size: 0.62rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 0.5rem; }
+    .ref p, .ref ul { color: var(--color-muted); font-size: 0.85rem; line-height: 1.55; }
+    .ref ul { padding-left: 1.1rem; }
+    .ref li { margin-bottom: 0.35rem; }
+    .section-title { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin: 2.5rem 0 0.25rem; padding-top: 2rem; border-top: 1px solid var(--color-rule); }
+    footer { margin-top: 1.5rem; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--color-soft); line-height: 1.6; }
+    a { color: var(--color-link); text-underline-offset: .18em; }
+    .contexts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .contexts.outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .context p:last-child { margin-bottom: 0; }
+    .step > * { min-width: 0; }
+    .shot { padding-top: 32px; line-height: 1.5; }
+    .ui .dlg-head, .bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .bar + .bar { margin-top: 14px; }
+    .bar .push, .dlg-head .push { margin-left: auto; }
+    .ui .btn { font-size: .7rem; }
+    .ui .field { margin: 16px 0 10px; }
+    .ui .field small, .ui .label, .ui .sub { font-size: .68rem; }
+    .ui .card { padding: 16px; }
+    .ui .card + .card { margin-top: 12px; }
+    .ui .chip-ok { background: var(--color-ok-bg); color: #166534; }
+    .ui .chip.training { background: #b93809; color: white; font-weight: 600; }
+    .ui blockquote { padding: 14px; margin: 12px 0 16px; background: #eff6ff; border-left: 3px solid #2563eb; font-size: .88rem; }
+    .ui .slot { flex: 1 1 140px; padding: 10px 12px; border-left: 4px solid; border-radius: 5px; }
+    .booked { background: #dbeafe; color: #1e40af; }
+    .free { background: #f1f5f9; color: #475569; }
+    .ui .meter { height: 6px; border-radius: 4px; background: #e2e8f0; margin: 8px 0 13px; overflow: hidden; }
+    .meter span { display: block; height: 100%; background: #0f766e; }
+    .part + .step { border-top: 0; }
+    .path { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; margin: 1.4rem 0; color: var(--color-accent); }
+    .path a { flex: 1; background: white; border: 1px solid var(--color-rule); border-radius: 10px; padding: .9rem 1rem; text-decoration: none; }
+    .path a:hover { border-color: currentColor; }
+    .path strong { display: block; font-family: var(--font-mono); font-size: .84rem; margin-bottom: .3rem; }
+    .path small { color: var(--color-muted); }
+    details { margin: .75rem 0; font-size: .93rem; line-height: 1.6; color: var(--color-muted); background: white; border: 1px solid var(--color-rule); border-radius: 10px; }
+    summary { cursor: pointer; padding: 1rem; color: var(--color-ink); font-weight: 600; }
+    summary::marker { color: var(--color-accent); }
+    details p { padding: 0 1rem 1rem; max-width: 90ch; }
+    .cards .ref h3 { font-family: var(--font-mono); font-size: .83rem; margin-bottom: .5rem; }
+    .coach { border-left-color: #0f766e; }
+    .coach p + p { margin-top: .6rem; }
+    footer { display: flex; flex-wrap: wrap; gap: 1rem; font-size: .75rem; }
+    @media (max-width: 900px) {
+      .contexts, .contexts.outcomes, .step { grid-template-columns: minmax(0, 1fr); }
+      .step { gap: 1rem; }
+      .path { display: grid; gap: .5rem; }
+      .path span { display: none; }
+    }
+    @media (max-width: 560px) {
+      body { padding: 1.75rem 1rem; }
+      .shot { padding: 32px 10px 12px; }
+      .ui .card { padding: 12px; }
+      .cards { grid-template-columns: minmax(0, 1fr); }
+      .step p, .step li, .context p, .ref p { font-size: .96rem; }
+    }
+    @media print {
+      body { padding: 0; background: white; }
+      .step, .context, .ref, details { break-inside: avoid; }
+      .part { break-after: avoid; }
+      .shot { print-color-adjust: exact; }
+      details::details-content { content-visibility: visible; }
+      .toc, footer { display: none; }
+    }
+  </style>
+</head>
+<body id="top">
+  <main class="frame">
+    <p class="eyebrow">Guide · DRDB · New lab members</p>
+    <h1>Finding your way in training mode</h1>
+    <p class="lede">A parent writes, “Could we come another day?” You know how to answer them. But where do you change the visit, how do you check the room, and what will the next researcher see? It’s easy to lose your place when you’re learning all three at once. <strong>Start with one family and follow their request through DRDB.</strong> You can pause at any step.</p>
+    <p class="note">The screens below are illustrations. All names and bookings are fictional. Keep this guide open beside DRDB.</p>
+    <nav class="toc" aria-label="On this page">
+      <a href="#start">Start practising</a>
+      <a href="#move">Move a visit</a>
+      <a href="#scenarios">Choose a scenario</a>
+      <a href="#contact">Decide when to follow up</a>
+      <a href="#pause">Pause or try again</a>
+      <a href="#progress">For lab leads · Review progress</a>
+    </nav>
+
+    <section id="start" class="step">
+      <div>
+        <p class="step-num">Getting started</p>
+        <h2>How can I tell it’s safe to practise?</h2>
+        <p>Sign in, set your password if prompted, then select <strong>Enter training</strong> in the top bar and <strong>Start training</strong>. Look for the orange <strong>In training</strong> label before you make a change.</p>
+        <p>You’ll see the same family, scheduling and appointment screens you’ll use in the lab. Your practice records are private to your attempt. A teammate can practise with the same fictional family at the same time.</p>
+        <p class="tip"><strong>Use invented details only.</strong> Leave real family information in the working system. You can do every exercise inside DRDB without setting up email. The optional email exercise sends to an inbox you verify.</p>
+      </div>
+      <div class="shot ui" aria-hidden="true">
+        <span class="shot-label">Before and after you enter</span>
+        <div class="dlg-head">Study appointments <span class="push btn btn-outline">Enter training</span></div>
+        <div class="card">
+          <div class="bar"><span class="chip training">In training</span><span class="push btn btn-text">Pause</span><span class="btn btn-outline">Reset</span><span class="btn btn-danger">End training</span></div>
+          <div class="field"><small>Practice scenario</small>Reschedule a visit <span>⌄</span></div>
+          <div><strong>0 / 10 complete</strong> · Read Practice Indigo 2’s email and update the existing appointment.</div>
+          <div class="bar" style="margin-top:12px"><span class="btn btn-tonal ring">▸ Show hint</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="part" id="move">
+      <div class="eyebrow">Part 1 · Your first practice visit</div>
+      <h2>“I replied. Did I also move the appointment?”</h2>
+      <p>A reply tells the parent what you plan to do. Saving the appointment tells the team when to expect them. Try both, then check that the two agree. Choose <strong>Reschedule a visit</strong> from <strong>Practice scenario</strong> to follow along.</p>
+    </section>
+    <nav class="path" aria-label="Rescheduling walkthrough">
+      <a href="#read"><strong>01 · Read</strong><small>Which booking needs attention?</small></a><span aria-hidden="true">→</span>
+      <a href="#edit"><strong>02 · Update</strong><small>What changed on the calendar?</small></a><span aria-hidden="true">→</span>
+      <a href="#check"><strong>03 · Check</strong><small>Can the next person tell?</small></a>
+    </nav>
+
+    <section class="step" id="read">
+      <div>
+        <p class="step-num">Step 1 · Study appointments</p>
+        <h3>Start with the parent’s words</h3>
+        <p>Under <strong>Family Communication</strong>, find “Can we change our appointment?” Select <strong>Preview</strong>. Check the family name, booking number and original time. This is especially helpful when siblings have separate bookings.</p>
+        <p>Choose <strong>Claim &amp; reply</strong> to practise acknowledging the request. Try writing one sentence in your own words. Choose <strong>Keep in progress</strong> when sending so you can return to the message.</p>
+        <p class="tip">“Thanks for letting us know. I’ll check which times are free and get back to you.”</p>
+      </div>
+      <div class="shot ui" aria-hidden="true">
+        <span class="shot-label">Family Communication · Preview</span>
+        <div class="card">
+          <div class="bar"><strong>Practice Indigo 2</strong><span class="chip chip-info">New</span><span class="push">Booking #2</span></div>
+          <div class="label">Can we change our appointment?</div>
+          <blockquote>My shift has changed and we can't make our original appointment. Could you move it to another available hour? We're flexible on the day.</blockquote>
+          <div class="bar"><span class="btn btn-flat">Claim &amp; reply</span><span class="btn btn-tonal ring">Open appointment</span></div>
+        </div>
+      </div>
+    </section>
+    <section class="step" id="edit">
+      <div>
+        <p class="step-num">Step 2 · The linked booking</p>
+        <h3>Change the visit the family already has</h3>
+        <ol>
+          <li>Choose <strong>Open appointment</strong> for that reply. Check the booking number again before editing.</li>
+          <li>Use <strong>Practice calendar</strong> to find a free hour. Blue shows visits, amber shows tentative holds and grey marks room conflicts. Check the lab time zone.</li>
+          <li>Edit the existing appointment. Choose the new time, assign an experimenter and add a schedule note explaining the change. Save the update.</li>
+        </ol>
+        <p class="tip">A helpful note gives the next person enough context to pick up where you left off. Try “Parent requested a change. Moved Thursday’s visit to Friday at 11 am.”</p>
+      </div>
+      <div class="shot ui" aria-hidden="true">
+        <span class="shot-label">Practice calendar · Example move</span>
+        <div class="card">
+          <strong>Booking #2 · Practice Indigo 2</strong>
+          <div class="label">Before</div>
+          <div class="bar"><div class="slot booked">Thursday · 10 am<br><b>Confirmed</b></div><div class="slot free">Friday · 11 am<br>Free</div></div>
+          <div class="label">After saving</div>
+          <div class="bar"><div class="slot free">Thursday · 10 am<br>Free</div><div class="slot booked">Friday · 11 am<br><b>Confirmed</b></div></div>
+        </div>
+      </div>
+    </section>
+    <section class="step" id="check">
+      <div>
+        <p class="step-num">Step 3 · Family Communication</p>
+        <h3>Check your work and close the conversation</h3>
+        <p>Reopen the practice calendar. Can you see the visit at the new time and the old hour free? Return to the reply. Practise confirming the saved day and time with <strong>Send practice reply</strong>, then choose <strong>Resolve</strong>.</p>
+        <p>If the message disappears, look in <strong>Family replies → Resolved</strong>. If you can’t resolve it yet, check the scenario prompt and the linked appointment. DRDB waits for the requested change.</p>
+      </div>
+      <div class="shot ui" aria-hidden="true">
+        <span class="shot-label">Back in the conversation</span>
+        <div class="card">
+          <div class="bar"><strong>Practice Indigo 2 · #2</strong><span class="chip chip-status">In progress</span></div>
+          <blockquote>We’ve moved your visit to Friday at 11 am. Thanks for letting us know about the change.</blockquote>
+          <div class="bar"><span class="btn btn-flat">Send practice reply</span><span class="push btn btn-tonal ring">Resolve</span></div>
+        </div>
+        <div class="card bar"><span class="chip chip-ok">✓ Scenario complete</span><span class="push btn btn-text">Practice again</span><span class="btn btn-tonal">Next scenario</span></div>
+      </div>
+    </section>
+
+    <section class="part" id="scenarios">
+      <div class="eyebrow">Part 2 · The ten practice scenarios</div>
+      <h2>Which screen do I need?</h2>
+      <p>It’s common to remember the family’s story before you remember where a button lives. Pick the question closest to yours, then look for the bold title in <strong>Practice scenario</strong>. You can work in any order.</p>
+    </section>
+    <div class="contexts">
+      <article class="context">
+        <span class="tag">Family information</span>
+        <h3>“Have we met this family before?”</h3>
+        <p><strong>Register a family.</strong> Search by caregiver name first. Use the same fictional name to create the record. Add two children, home language, an email and a note about how to reach them.</p>
+        <p><strong>Coordinate siblings.</strong> Find Practice Maple. Give each child a different study and an experimenter. Try consecutive visits at 9 and 10 am. Save one confirmation draft for both visits in a family note.</p>
+      </article>
+      <article class="context">
+        <span class="tag">Schedule studies</span>
+        <h3>“They’re interested. Do I need a time yet?”</h3>
+        <p><strong>Recruit an eligible child.</strong> Select a study and find the practice family named after it. Review the child’s eligibility. Record the contact attempt and add a note. A <strong>TBD</strong> visit holds your place while you agree on a time.</p>
+        <p>Try the three <a href="#contact">contact decisions</a> below to see how a parent’s wording changes your next step.</p>
+      </article>
+      <article class="context">
+        <span class="tag">Study appointments</span>
+        <h3>“How do I know the time is confirmed?”</h3>
+        <p><strong>Arrange an appointment.</strong> Preview “Finding a time to visit.” Choose <strong>Offer times</strong>, replace the occupied slot and offer three free times. Read the new reply, select <strong>Book this time</strong>, assign an experimenter and choose <strong>Update appointment time</strong>.</p>
+        <p><strong>Reschedule a visit.</strong> Follow <a href="#move">the walkthrough above</a>. For extra practice, handle the cancellation message and record the reason.</p>
+      </article>
+    </div>
+    <div class="contexts outcomes">
+      <article class="context">
+        <span class="tag">Study appointments · Attended</span>
+        <h3>“We finished the study. What’s left?”</h3>
+        <p><strong>Close a completed visit.</strong> Mark the visit completed, set a future contact date and draft a thank-you. Imagine a colleague opening the record tomorrow. Could they tell when to contact the family again?</p>
+      </article>
+      <article class="context">
+        <span class="tag">Study appointments · Missed</span>
+        <h3>“The family couldn’t make it. What should I write?”</h3>
+        <p><strong>Document a missed visit.</strong> Read the family’s reply, select <strong>No Show</strong>, add a factual note and finalise with a future date. Try “Parent reported car trouble and requested a follow-up call.”</p>
+      </article>
+    </div>
+
+    <section class="part" id="contact">
+      <div class="eyebrow">Three contact decisions · Try it yourself</div>
+      <h2>Does “no” mean this visit, for now, or for good?</h2>
+      <p>Read each message and decide what a colleague should do next. Open it to compare your choice. If a real request is unclear, check with your lab lead before changing the family’s contact preferences.</p>
+    </section>
+    <details>
+      <summary>“We’ll pass on this study, but please keep us in mind for others.”</summary>
+      <p><strong>Handle a declined invitation.</strong> In <strong>Schedule studies</strong>, select the study and family. Choose <strong>Rejected</strong>, use <strong>Record decline</strong> and add a schedule note. The family is still interested in future invitations.</p>
+    </details>
+    <details>
+      <summary>“We’re travelling this month. Could you call us when we get back?”</summary>
+      <p><strong>Pause family contact.</strong> In <strong>Study appointments → Family Communication</strong>, use <strong>Defer follow-up</strong> for the linked TBD visit. Enter a future date and the reason. Your teammate will know when to try again.</p>
+    </details>
+    <details>
+      <summary>“Please take us off the list for all future studies.”</summary>
+      <p><strong>Record a withdrawal.</strong> In <strong>Family information</strong>, check the family name carefully. Use the hand icon beside <strong>Next Contact Date</strong> to mark <strong>Do not contact</strong>. This request covers future recruitment across studies.</p>
+    </details>
+
+    <section class="part" id="pause">
+      <div class="eyebrow">Part 3 · Getting unstuck</div>
+      <h2>It’s fine to take this one visit at a time</h2>
+      <p>If you can explain what the family asked for, what you changed and what still needs to happen, you’ve learned something useful. Take a break or try that same decision again.</p>
+    </section>
+    <div class="cards">
+      <article class="ref">
+        <h3>I can’t see the replies</h3>
+        <p>Check for <strong>In training</strong>, then open <strong>Study appointments → Family Communication</strong>. Expand the section if needed. With an eligible study, a fresh attempt has five messages. Check <strong>Family replies → Resolved</strong> for earlier work. If only registration is available, ask your lab lead about active studies.</p>
+      </article>
+      <article class="ref">
+        <h3>I want another try</h3>
+        <p>Use <strong>Show hint</strong> for the current step. After <strong>Scenario complete</strong>, choose <strong>Practice again</strong> to repeat that case and keep credit, or <strong>Next scenario</strong> to move on. <strong>Reset</strong> replaces the whole workspace with a fresh attempt.</p>
+      </article>
+      <article class="ref">
+        <h3>I need to leave</h3>
+        <p><strong>Pause</strong> saves your place and returns you to working mode. Stop entering practice details there. Choose <strong>Resume training</strong> before the displayed expiry date to continue. <strong>End training</strong> removes the practice records and keeps a summary of your progress.</p>
+      </article>
+      <article class="ref">
+        <h3>What can my trainer see?</h3>
+        <p>Your lab’s progress report shows your name, attempts, activity dates and which exercises you’ve completed. It leaves out the wording of your replies and notes. If you’d like feedback on a draft, show it to your trainer while you have it open.</p>
+      </article>
+    </div>
+
+    <section class="part" id="progress">
+      <div class="eyebrow">For admins, PIs and lab managers</div>
+      <h2>Use progress to plan the next conversation</h2>
+      <p>A new researcher might be confident talking with families and still feel unsure about documenting a decision. A useful first question is “Which part would you like us to walk through together?”</p>
+    </section>
+    <section class="step">
+      <div>
+        <p class="step-num">Settings · Training Progress</p>
+        <h3>Find a member and review their attempts</h3>
+        <ol>
+          <li>Open <strong>Settings → Training Progress → View progress</strong>. Select <strong>Refresh</strong> to see the latest activity for active members of your lab.</li>
+          <li>Use <strong>Find a lab member</strong> or filter by <strong>Not started</strong>, <strong>In progress</strong>, <strong>Incomplete</strong> or <strong>Completed</strong>.</li>
+          <li>Compare <strong>Latest attempt</strong> and <strong>Exercises</strong> with <strong>Last completion</strong>. Select <strong>View</strong> for exercise names and completion times. Expand an earlier attempt to review it.</li>
+        </ol>
+        <p class="tip"><strong>Why is Alex listed under Completed with 3/10?</strong> Alex finished all ten exercises on 4 May, then started a new attempt. The filter recognises that earlier completion. The exercise count describes the latest attempt.</p>
+      </div>
+      <div class="shot ui" aria-hidden="true">
+        <span class="shot-label">Training progress · Example member</span>
+        <div class="card">
+          <div class="bar"><strong>Training progress</strong><span class="push btn btn-text">↻ Refresh</span></div>
+          <div class="field"><small>Find a lab member</small>Alex</div>
+          <div class="bar"><strong>Alex Chen</strong><span class="chip chip-info">In progress</span><span class="push btn btn-tonal ring">View</span></div>
+          <div class="label">Latest attempt · 3 / 10 exercises</div>
+          <div class="meter"><span style="width:30%"></span></div>
+          <div class="bar"><span>Last activity · 12 May</span><span class="push chip chip-ok">Last completion · 4 May</span></div>
+        </div>
+        <div class="card">
+          <strong>▾ In DRDB · In progress · 3/10 · 12 May</strong>
+          <div class="bar" style="margin-top:10px"><span>✓ Arrange an appointment</span><span class="push">12 May</span></div>
+          <div class="bar"><span>○ Reschedule a visit</span><span class="push">Incomplete</span></div>
+          <div class="bar"><strong>▸ In DRDB · Completed · 10/10 · 4 May</strong></div>
+        </div>
+      </div>
+    </section>
+    <div class="cards">
+      <article class="ref coach">
+        <h3>Not started</h3>
+        <p>Check that the welcome email arrived and that the member can sign in. Offer to open the first message together.</p>
+        <p>“Let’s find the booking number. What do you think this parent needs?”</p>
+      </article>
+      <article class="ref coach">
+        <h3>Paused, incomplete or limited</h3>
+        <p>Ask what got in the way. <strong>Limited</strong> means the attempt lacked an eligible study. Check the lab’s active study rules before asking the member to start a fresh attempt. Limited attempts cannot count as completed.</p>
+        <p>“Would it help to compare a decline with a request to call later?”</p>
+      </article>
+      <article class="ref coach">
+        <h3>Completed</h3>
+        <p>Invite the member to explain a decision in their own words. Review your lab’s procedures together before they contact real families.</p>
+        <p>“If someone else picked up this visit tomorrow, where would they find the plan?”</p>
+      </article>
+    </div>
+    <footer>
+      <a href="#top">Back to the top ↑</a>
+      <a href="family-email-replies-guide.html">Family replies guide</a>
+      <a href="offer-times-guide.html">Offer times guide</a>
+      <a href="revisit-families-guide.html">Revisiting families guide</a>
+    </footer>
+  </main>
+</body>
+</html>

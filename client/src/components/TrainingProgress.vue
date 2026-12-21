@@ -17,6 +17,9 @@
       <v-btn color="primary" variant="tonal" size="small" prepend-icon="mdi-school-outline" @click="show"
         >View progress</v-btn
       >
+      <v-btn variant="text" size="small" :href="guide" target="_blank" rel="noopener">
+        How to review progress ↗
+      </v-btn>
     </v-card-text>
     <v-dialog v-model="open" max-width="1120" scrollable>
       <v-card rounded="lg">
@@ -148,6 +151,7 @@ import { ref, computed, watch } from "vue";
 import api from "@/services/api";
 import { useMainStore } from "@/stores/mainStore";
 const store = useMainStore();
+const guide = import.meta.env.BASE_URL + "guides/training-mode-guide.html#progress";
 const open = ref(false),
   loading = ref(false),
   error = ref(""),

@@ -24,6 +24,10 @@ function systemEmail(title, category, content) {
 const greeting = name => `<p style="margin:0 0 16px;">Hello ${escapeHtml(String(name || "").trim().split(/\s+/)[0])},</p>`;
 const details = rows => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;background:#f2f5f9;border:1px solid #dce4ed;"><tr><td style="padding:18px 20px;font-size:15px;line-height:24px;">${rows.map(([label, value]) => `<p style="margin:0 0 8px;"><strong>${escapeHtml(label)}</strong><br>${escapeHtml(value)}</p>`).join("")}</td></tr></table>`;
 const signIn = () => link(config.URL, "Sign in to DRDB");
+const trainingGuide = () => link(
+  config.URL.split(/[?#]/)[0].replace(/\/?$/, "/") + "guides/training-mode-guide.html",
+  "Follow the illustrated training guide"
+);
 
 function buildWelcomeEmail(name, email, role, password) {
   return {
@@ -33,6 +37,10 @@ function buildWelcomeEmail(name, email, role, password) {
 <p style="margin:0 0 16px;">Welcome to the Developmental Research Management System. Your account has been created with the following details:</p>
 ${details([["Email", email], ["Role", role], ["Temporary password", password]])}
 <p style="margin:0 0 16px;">${signIn()} with your email and temporary password to set your password${escapeHtml(config.otherRequirement)}.</p>
+<h2 style="margin:24px 0 8px;color:#365676;font-size:20px;line-height:26px;">Practise at your own pace</h2>
+<p style="margin:0 0 12px;">After setting your password, select <strong>Enter training</strong> in the top bar, then <strong>Start training</strong>. You’ll work with fictional families in a private workspace. Use made-up details only.</p>
+<p style="margin:0 0 12px;">${trainingGuide()} to practise moving a visit. Start with a parent’s message in <strong>Study appointments → Family Communication</strong>, update the appointment and check the practice calendar.</p>
+<p style="margin:0 0 24px;">Select <strong>Show hint</strong> if you get stuck. Choose <strong>Pause</strong> to save your place, then <strong>Resume training</strong> when you’re ready to continue.</p>
 <p style="margin:0 0 16px;"><strong>Lab managers:</strong> Please update your lab email template in Settings.</p>${resources}`),
   };
 }
