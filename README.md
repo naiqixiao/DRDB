@@ -112,7 +112,7 @@ twelve months the infant is eligible for Lab B's study but excluded from Lab C's
 because she has already completed a related paradigm.
 
 <p align="center">
-  <img src="site/assets/screenshots/eligible-1280.jpg" alt="Eligible participants list for a study, in shuffled order" width="720"><br>
+  <img src="site/assets/screenshots/eligible-1280.webp" alt="Eligible participants list for a study, in shuffled order" width="720"><br>
   <em>Choosing a study applies its age window and rules; eligible infants are shown in shuffled order. Fictional demo data.</em>
 </p>
 

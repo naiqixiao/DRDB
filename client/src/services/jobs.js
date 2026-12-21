@@ -10,6 +10,9 @@ export default {
   updateHolidayMode(enabled) {
     return api().put("jobs/holiday-mode", { enabled });
   },
+  updateEmailOpenings(enabled) {
+    return api().put("jobs/email-openings", { enabled });
+  },
   getScheduledJobs() {
     return api().get("jobs/scheduled");
   },

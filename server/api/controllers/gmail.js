@@ -187,7 +187,7 @@ exports.sendTest = asyncHandler(async (req, res) => {
 exports.reminderTestOptions = asyncHandler(async (req, res) => {
   const { REMINDER_SAMPLES } = require('../services/reminderPreviewService');
   const studies = await model.study.findAll({ where: { FK_Lab: req.body.lab }, attributes: ['id', 'StudyName'], order: [['StudyName', 'ASC']] });
-  res.json({ types: REMINDER_SAMPLES, studies });
+  res.json({ types: REMINDER_SAMPLES, studies, openingScenarios: require('../services/emailOpeningService').PREVIEW_SCENARIOS });
 });
 
 async function reminderSample(req) {
@@ -200,13 +200,18 @@ async function reminderSample(req) {
   }
   const { getEffectiveTimezone } = require('../services/timezoneService');
   const { buildReminderSample } = require('../services/reminderPreviewService');
-  return buildReminderSample({ type: req.body.type, lab, study, timeZone: await getEffectiveTimezone(lab.id) });
+  const timeZone = await getEffectiveTimezone(lab.id);
+  const audience = req.body.type.startsWith('family-') ? 'family' : req.body.type === 'experimenter' ? 'student' : null;
+  const { opening, enabled } = audience
+    ? await require('../services/emailOpeningService').previewOpening({ audience, scenario: req.body.openingScenario, labId: lab.id, timeZone })
+    : { opening: '', enabled: true };
+  return { ...buildReminderSample({ type: req.body.type, lab, study, timeZone, opening }), openingsEnabled: enabled, hasOpening: Boolean(opening) };
 }
 
 exports.previewReminderTest = asyncHandler(async (req, res) => {
   const sample = await reminderSample(req);
   const { htmlBody } = await prepareEmail({ ...sample, ...sample.layout }, { preview: true });
-  res.json({ htmlBody, subject: sample.subject });
+  res.json({ htmlBody, subject: sample.subject, openingsEnabled: sample.openingsEnabled, hasOpening: sample.hasOpening });
 });
 
 exports.sendReminderTest = asyncHandler(async (req, res) => {

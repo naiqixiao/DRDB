@@ -780,6 +780,25 @@
                 </v-alert>
               </div>
               <div class="pa-4 mb-4 rounded border">
+                <div class="d-flex align-center flex-wrap ga-3">
+                  <span class="text-body-2 font-weight-bold">Personal openings</span>
+                  <v-chip v-if="emailOpenings !== null" :color="emailOpenings ? 'success' : 'warning'" size="small" variant="tonal">{{ emailOpenings ? "On" : "Off" }}</v-chip>
+                  <v-spacer />
+                  <v-switch :model-value="emailOpenings === true" color="primary" hide-details
+                    label="Add a short personal opening to reminders" :loading="emailOpeningsSaving"
+                    :disabled="emailOpenings === null || emailOpeningsSaving"
+                    @update:model-value="saveEmailOpenings" />
+                </div>
+                <p class="text-caption text-medium-emphasis">
+                  Adds a warm line after the greeting in parent reminders and researcher reminders: a welcome for
+                  first visits, a birthday wish, seasonal wishes through the year, and encouragement for new
+                  student researchers. See examples under Reminder Email Tests.
+                </p>
+                <v-alert v-if="emailOpeningsError" type="error" variant="tonal" density="compact" class="mt-3">
+                  {{ emailOpeningsError }}
+                </v-alert>
+              </div>
+              <div class="pa-4 mb-4 rounded border">
                 <div class="d-flex align-center flex-wrap" style="gap: 12px">
                   <div class="text-body-2 font-weight-bold">Weekly lab activity report</div>
                   <v-chip size="x-small" :color="activityReportEnabled ? 'success' : 'warning'" variant="tonal">{{ activityReportEnabled ? 'On' : 'Off' }}</v-chip>
@@ -1431,6 +1450,9 @@ export default {
       holidayMode: null,
       holidayModeSaving: false,
       holidayModeError: "",
+      emailOpenings: null,
+      emailOpeningsSaving: false,
+      emailOpeningsError: "",
       scheduledJobs: [],
       scheduledJobsLoading: false,
       scheduledJobsError: null,
@@ -2286,6 +2308,20 @@ export default {
         this.holidayModeSaving = false;
       }
     },
+    async saveEmailOpenings(enabled) {
+      if (this.emailOpeningsSaving || this.emailOpenings === null) return;
+      this.emailOpeningsSaving = true;
+      this.emailOpeningsError = "";
+      try {
+        const { data } = await jobsService.updateEmailOpenings(enabled);
+        this.emailOpenings = data.emailOpenings;
+      } catch {
+        this.emailOpenings = null;
+        this.emailOpeningsError = "Could not confirm the setting. Refresh to check its status.";
+      } finally {
+        this.emailOpeningsSaving = false;
+      }
+    },
     async loadScheduledJobs() {
       if (!this.canViewScheduledJobs) {
         this.scheduledJobs = [];
@@ -2296,11 +2332,18 @@ export default {
       this.scheduledJobsLoading = true;
       this.holidayMode = null;
       this.holidayModeError = "";
+      this.emailOpenings = null;
+      this.emailOpeningsError = "";
       this.scheduledJobsError = null;
 
       try {
         const response = await jobsService.getScheduledJobs();
         this.scheduledJobs = response.data.jobs || [];
+        if (typeof response.data.emailOpenings === "boolean") {
+          this.emailOpenings = response.data.emailOpenings;
+        } else {
+          this.emailOpeningsError = "The openings setting is unavailable. Refresh to try again.";
+        }
         if (typeof response.data.holidayMode === "boolean") {
           this.holidayMode = response.data.holidayMode;
         } else {

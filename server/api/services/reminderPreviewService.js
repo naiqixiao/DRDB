@@ -14,7 +14,7 @@ const REMINDER_SAMPLES = [
 
 // No participant queries or persisted schedules: all records below are fictional.
 // Lab settings and an optionally selected study supply the real message content.
-function buildReminderSample({ type, lab, study, timeZone }) {
+function buildReminderSample({ type, lab, study, timeZone, opening = '' }) {
   if (!REMINDER_SAMPLES.some(sample => sample.id === type)) throw new Error('Unknown reminder sample.');
   const tomorrow = moment.tz(timeZone).add(1, 'day').hour(10).minute(30).second(0).millisecond(0).toDate();
   if (type.startsWith('family-') || type === 'manual') {
@@ -35,7 +35,7 @@ function buildReminderSample({ type, lab, study, timeZone }) {
     }
     const message = type === 'manual'
       ? templates.buildManualReminderBody(schedule, timeZone)
-      : templates.buildFamilyReminderBody(schedule, timeZone);
+      : templates.buildFamilyReminderBody(schedule, timeZone, { opening });
     return { htmlBody: message.body, subject: message.subject, lab,
       layout: type === 'manual' ? { category: 'Staff reminder', reason: 'Please contact this family by phone to remind them about their appointment.' } : {} };
   }
@@ -46,7 +46,7 @@ function buildReminderSample({ type, lab, study, timeZone }) {
     experimenter.PrimaryExperimenterof[0].Schedule.AppointmentTime = tomorrow;
     experimenter.PrimaryExperimenterof[0].Study.StudyName = study?.StudyName || MOCK.studyName;
     experimenter.SecondaryExperimenterof[0].Schedule.AppointmentTime = moment(tomorrow).add(3, 'hours').toDate();
-    return { htmlBody: templates.buildExperimenterReminderBody(experimenter, timeZone), subject: 'Reminder for upcoming studies', lab, layout };
+    return { htmlBody: templates.buildExperimenterReminderBody(experimenter, timeZone, { opening }), subject: 'Reminder for upcoming studies', lab, layout };
   }
   const list = mockScheduleList().map((row, index) => ({ ...row, LabName: lab.LabName, LabEmail: lab.Email, LabID: lab.id,
     StudyName: index === 0 && study ? study.StudyName : row.StudyName,

@@ -1,0 +1,64 @@
+.step > * { min-width: 0; }
+.guide-shot {
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  align-content: start;
+  gap: 14px;
+  background: white;
+  border: 1px solid var(--color-rule);
+  border-radius: 12px;
+  break-inside: avoid;
+}
+.guide-shot figcaption {
+  width: 100%;
+  font: 500 .8rem/1.5 var(--font-mono);
+  color: var(--color-muted);
+}
+.guide-shot .capture {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: white;
+  cursor: zoom-in;
+  box-shadow: 0 1px 6px #14284421;
+}
+.capture img { display: block; width: 100%; height: auto; }
+.capture:hover, .capture:focus-visible { outline: 2px solid var(--color-accent); }
+.guide-shot [popover] {
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  margin: auto;
+  max-width: 96vw;
+  max-height: 94dvh;
+  overflow: auto;
+}
+.guide-shot [popover]::backdrop { background: #0f172abf; }
+.guide-shot [popover] button {
+  position: sticky;
+  top: 0;
+  left: 0;
+  display: block;
+  padding: .65rem 1rem;
+  color: white;
+  background: #19364e;
+  border: none;
+  border-radius: 0 0 6px;
+  cursor: pointer;
+}
+.guide-shot [popover] img { display: block; }
+@supports not selector(:popover-open) {
+  .guide-shot [popover] { display: none; }
+}
+@media (max-width: 600px) {
+  body { padding: 1.5rem 1rem; }
+  .contexts, .cards, .step { grid-template-columns: minmax(0, 1fr); }
+  .guide-shot { padding: 10px; }
+  .decide { table-layout: fixed; overflow-wrap: anywhere; }
+  footer { overflow-wrap: anywhere; }
+}

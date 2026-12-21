@@ -14,6 +14,8 @@
         <v-row>
           <v-col cols="12" md="5">
             <v-select v-model="type" :items="types" item-title="label" item-value="id" label="Reminder type" variant="outlined" density="compact" :disabled="sending" />
+            <v-select v-if="scenarioItems.length" v-model="openingScenario" :items="scenarioItems" item-title="label" item-value="id" label="Opening example" variant="outlined" density="compact" :disabled="sending" />
+            <v-alert v-if="supportsOpening && openingsEnabled === false" type="info" variant="tonal" density="compact" class="mb-3">Personal openings are turned off for this lab, so reminders go out without them. Turn them on under Scheduled Backend Tasks.</v-alert>
             <v-select v-model="studyId" :items="studies" item-title="StudyName" item-value="id" label="Study (optional)" placeholder="Example study" clearable variant="outlined" density="compact" :disabled="sending" />
             <p class="text-body-2 text-medium-emphasis mb-4">Choose a study to use its saved reminder snippet and name. An example snippet is used when none is saved. Family names and appointment details are fictional.</p>
             <v-btn variant="text" size="small" prepend-icon="mdi-refresh" :loading="loadingPreview" :disabled="sending" class="mb-4" @click="refreshPreview">Refresh preview</v-btn>
@@ -42,22 +44,34 @@ import api from "@/services/api";
 export default {
   props: { labId: { type: [Number, String], required: true }, brandingVersion: Number },
   data: () => ({
-    types: [], studies: [], type: "family-inperson", studyId: null,
+    types: [], studies: [], type: "family-inperson", studyId: null, openingScenarios: [], openingScenario: "auto", openingsEnabled: null,
     loaded: false, loadingOptions: false, loadingPreview: false, sending: false,
     html: "", subject: "", recipient: "", error: "", sendError: "", success: "", version: 0,
     recipientRules: [value => !!value?.trim() || "Enter a recipient email address.", value => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(value?.trim() || "") || "Enter one valid email address."],
   }),
-  watch: { type: "refreshPreview", studyId: "refreshPreview", brandingVersion: "refreshPreview" },
+  computed: {
+    audience() { return this.type.startsWith("family-") ? "family" : this.type === "experimenter" ? "student" : null; },
+    supportsOpening() { return this.audience !== null; },
+    scenarioItems() { return this.openingScenarios.filter(item => item.audience === this.audience); },
+  },
+  watch: {
+    type() { this.openingScenario = "auto"; this.refreshPreview(); },
+    openingScenario: "refreshPreview", studyId: "refreshPreview", brandingVersion: "refreshPreview",
+  },
   mounted() { this.load(); },
   beforeUnmount() { this.version++; },
   methods: {
-    payload() { return { lab: this.labId, type: this.type, studyId: this.studyId }; },
+    payload() {
+      const payload = { lab: this.labId, type: this.type, studyId: this.studyId };
+      if (this.supportsOpening) payload.openingScenario = this.openingScenario;
+      return payload;
+    },
     message(error, fallback) { return error.response?.data?.message || error.response?.data?.errors?.[0]?.msg || error.response?.data?.error?.message || fallback; },
     async load() {
       this.loadingOptions = true; this.error = "";
       try {
         const { data } = await api().post("gmail/reminder-test-options", { lab: this.labId });
-        this.types = data.types; this.studies = data.studies; this.loaded = true;
+        this.types = data.types; this.studies = data.studies; this.openingScenarios = data.openingScenarios || []; this.loaded = true;
         await this.refreshPreview();
       } catch (error) { this.error = this.message(error, "Unable to load reminder tests."); }
       finally { this.loadingOptions = false; }
@@ -68,7 +82,7 @@ export default {
       this.loadingPreview = true; this.error = ""; this.html = ""; this.subject = ""; this.success = ""; this.sendError = "";
       try {
         const { data } = await api().post("gmail/reminder-preview", this.payload());
-        if (version === this.version) { this.html = data.htmlBody; this.subject = data.subject; }
+        if (version === this.version) { this.html = data.htmlBody; this.subject = data.subject; this.openingsEnabled = data.openingsEnabled ?? null; }
       } catch (error) { if (version === this.version) this.error = this.message(error, "Unable to preview the reminder."); }
       finally { if (version === this.version) this.loadingPreview = false; }
     },

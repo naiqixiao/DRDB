@@ -106,6 +106,8 @@ Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `p
 
 ## Frontend Architecture
 
+**Screenshots:** Save all published screenshots as WebP, including guide images, README examples and every responsive size on the public site. Prefer lossless WebP for UI captures to preserve small text. Keep only the WebP files in the repository and update both `src` and `srcset` references in source templates and generated pages.
+
 **Entry point:** `client/src/main.js` — creates Vue app with Vuetify (full component/directive import), Pinia (with `pinia-plugin-persistedstate`), Vue Router, and a global `parameters` plugin (`client/src/plugins/parameters.js`). Vuetify theme: primary `#1E40AF`, secondary `#3B82F6`, background `#F8FAFC`. Also imports `style.css` and `design-system.css`.
 
 **Router:** `client/src/router/index.js` — hash-based routing (`createWebHashHistory`). 11 routes: Login, Home, Family, Appointment, Schedule, Personnel, Study, Settings, EmailTest, CalendarTest, Setup.

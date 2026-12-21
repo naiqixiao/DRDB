@@ -3,6 +3,7 @@ const { listScheduledJobs, updateScheduledJob, WEEKLY_ACTIVITY_CRON } = require(
 const { getEffectiveTimezone } = require("../services/timezoneService");
 
 const { isHolidayMode, setHolidayMode } = require("../services/holidayMode");
+const { isOpeningsEnabled, setOpeningsEnabled } = require("../services/emailOpeningSettings");
 
 const ALLOWED_ROLES = new Set(["Admin", "PI", "Lab manager"]);
 
@@ -34,15 +35,36 @@ exports.getScheduledJobs = async (req, res) => {
   } catch (error) {
     console.error("Could not read holiday mode:", error.message);
   }
+  let emailOpenings = null;
+  try {
+    if (personnel.FK_Lab) emailOpenings = await isOpeningsEnabled(personnel.FK_Lab);
+  } catch (error) {
+    console.error("Could not read email openings setting:", error.message);
+  }
   const timezone = await getEffectiveTimezone(personnel.FK_Lab);
 
   res.status(200).json({
     labId: personnel.FK_Lab,
     timezone: timezone,
     holidayMode,
+    emailOpenings,
     count: jobs.length,
     jobs,
   });
+};
+
+exports.updateEmailOpenings = async (req, res) => {
+  try {
+    const personnel = await hasAccess(req);
+    if (!personnel?.FK_Lab) return res.status(403).json({ message: "Access denied." });
+    const enabled = req.body?.enabled;
+    if (typeof enabled !== "boolean") return res.status(400).json({ message: "Enabled must be true or false." });
+    await setOpeningsEnabled(personnel.FK_Lab, enabled);
+    return res.json({ emailOpenings: enabled });
+  } catch (error) {
+    console.error("Could not update email openings:", error.message);
+    return res.status(500).json({ message: "Could not save the email openings setting." });
+  }
 };
 
 exports.updateHolidayMode = async (req, res) => {

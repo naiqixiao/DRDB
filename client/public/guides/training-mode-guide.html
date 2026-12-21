@@ -67,51 +67,6 @@
     .step li { margin-bottom: 0.35rem; }
     .tip { margin-top: 0.85rem; padding: 0.65rem 0.85rem; background: var(--color-warn-bg); border-radius: 8px; color: #78350F !important; font-size: 0.84rem !important; }
 
-    /* ---------- illustrated screens (mock app UI) ---------- */
-    .shot { position: relative; background: #FFFDF5; border: 1px solid var(--color-rule); border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(30,58,138,0.10); overflow: hidden; }
-    .shot-label { position: absolute; top: 10px; right: 14px; font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-soft); }
-    .callout { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: var(--color-accent); color: #fff; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(180,83,9,0.35); z-index: 3; }
-    .callout.inline { position: static; display: inline-flex; width: 18px; height: 18px; font-size: 0.62rem; margin-left: 6px; vertical-align: middle; box-shadow: none; }
-    .ring { outline: 2.5px solid var(--color-accent); outline-offset: 3px; border-radius: 8px; }
-    .num { color: var(--color-accent); font-weight: 600; }
-
-    .ui { font-family: var(--font-sans); color: #1F2937; font-size: 12px; }
-    .ui .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; }
-    .ui .field { border: 1px solid #9CA3AF; border-radius: 6px; padding: 9px 10px; position: relative; background: #fff; font-weight: 600; color: #1E3A8A; display: flex; justify-content: space-between; }
-    .ui .field small { position: absolute; top: -7px; left: 8px; background: #fff; padding: 0 4px; font-size: 9px; font-weight: 500; color: #374151; }
-    .ui .field.plain { font-weight: 400; color: #111827; }
-    .ui .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 6px 12px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; border: none; position: relative; }
-    .ui .btn-outline { background: #fff; color: #1E40AF; border: 1px solid currentColor; }
-    .ui .btn-tonal { background: #E0E7FF; color: #1E40AF; }
-    .ui .btn-flat { background: #1E40AF; color: #fff; }
-    .ui .btn-text { background: transparent; color: #1E40AF; }
-    .ui .btn-grey { background: transparent; color: #374151; }
-    .ui .btn-danger { background: transparent; color: #DC2626; }
-    .ui .btn-small { padding: 4px 9px; font-size: 9.5px; }
-    .ui .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid currentColor; }
-    .ui .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-size: 10.5px; font-weight: 500; white-space: nowrap; }
-    .ui .chip-ok { background: #16A34A; color: #fff; }
-    .ui .chip-warn { background: var(--color-warn-bg); color: #92400E; }
-    .ui .chip-grey { background: #F3F4F6; color: #9CA3AF; border: 1px solid #E5E7EB; }
-    .ui .chip-info { background: #DBEAFE; color: #1E40AF; }
-    .ui .chip-status { background: #EEF0F3; color: #374151; }
-    .ui .chip-tbd { background: #E0E8E6; color: #003D33; font-weight: 600; }
-    .ui .chip-due { background: #DCFCE7; color: #166534; font-weight: 700; font-size: 9.5px; }
-    .ui .chip-later { background: #FEF3C7; color: #92400E; font-weight: 700; font-size: 9.5px; }
-    .ui .dlg { background: #fff; border-radius: 10px; box-shadow: 0 12px 32px rgba(15,23,42,0.28); overflow: hidden; }
-    .ui .dlg-head { background: var(--app-header); color: #fff; padding: 12px 16px; font-family: var(--font-mono); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
-    .ui .dlg-head.plain { background: #fff; color: #111827; font-family: var(--font-sans); font-size: 15px; padding: 14px 16px 4px; }
-    .ui .dlg-head .x { margin-left: auto; opacity: 0.85; }
-    .ui .dlg-body { padding: 14px 16px; }
-    .ui .label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #4B5563; margin: 10px 0 4px; }
-    .ui table { width: 100%; border-collapse: collapse; }
-    .ui td { padding: 6px 8px; border-bottom: 1px solid #F1F5F9; font-size: 11px; vertical-align: top; }
-    .ui td:first-child { color: #4B5563; }
-    .ui .grid-head { background: linear-gradient(100deg, #1E3A8A, #6D28D9 60%, #1F2937); color: #fff; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-    .ui .grid-head th { padding: 9px 8px; text-align: left; font-weight: 600; }
-    .ui .row td { padding: 7px 8px; }
-    .ui .name { font-weight: 600; color: #111827; }
-    .ui .sub { font-size: 9.5px; color: #6B7280; }
     /* ---------- reference cards ---------- */
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
     .ref { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-left: 3px solid var(--color-accent); border-radius: 10px; padding: 1rem 1.1rem; box-shadow: 0 1px 3px rgba(30,58,138,0.08); }
@@ -126,23 +81,6 @@
     .contexts.outcomes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .context p:last-child { margin-bottom: 0; }
     .step > * { min-width: 0; }
-    .shot { padding-top: 32px; line-height: 1.5; }
-    .ui .dlg-head, .bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    .bar + .bar { margin-top: 14px; }
-    .bar .push, .dlg-head .push { margin-left: auto; }
-    .ui .btn { font-size: .7rem; }
-    .ui .field { margin: 16px 0 10px; }
-    .ui .field small, .ui .label, .ui .sub { font-size: .68rem; }
-    .ui .card { padding: 16px; }
-    .ui .card + .card { margin-top: 12px; }
-    .ui .chip-ok { background: var(--color-ok-bg); color: #166534; }
-    .ui .chip.training { background: #b93809; color: white; font-weight: 600; }
-    .ui blockquote { padding: 14px; margin: 12px 0 16px; background: #eff6ff; border-left: 3px solid #2563eb; font-size: .88rem; }
-    .ui .slot { flex: 1 1 140px; padding: 10px 12px; border-left: 4px solid; border-radius: 5px; }
-    .booked { background: #dbeafe; color: #1e40af; }
-    .free { background: #f1f5f9; color: #475569; }
-    .ui .meter { height: 6px; border-radius: 4px; background: #e2e8f0; margin: 8px 0 13px; overflow: hidden; }
-    .meter span { display: block; height: 100%; background: #0f766e; }
     .part + .step { border-top: 0; }
     .path { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; margin: 1.4rem 0; color: var(--color-accent); }
     .path a { flex: 1; background: white; border: 1px solid var(--color-rule); border-radius: 10px; padding: .9rem 1rem; text-decoration: none; }
@@ -165,8 +103,6 @@
     }
     @media (max-width: 560px) {
       body { padding: 1.75rem 1rem; }
-      .shot { padding: 32px 10px 12px; }
-      .ui .card { padding: 12px; }
       .cards { grid-template-columns: minmax(0, 1fr); }
       .step p, .step li, .context p, .ref p { font-size: .96rem; }
     }
@@ -174,18 +110,18 @@
       body { padding: 0; background: white; }
       .step, .context, .ref, details { break-inside: avoid; }
       .part { break-after: avoid; }
-      .shot { print-color-adjust: exact; }
       details::details-content { content-visibility: visible; }
       .toc, footer { display: none; }
     }
   </style>
+  <link rel="stylesheet" href="screens.css">
 </head>
 <body id="top">
   <main class="frame">
     <p class="eyebrow">Guide · DRDB · New lab members</p>
     <h1>Finding your way in training mode</h1>
     <p class="lede">A parent writes, “Could we come another day?” You know how to answer them. But where do you change the visit, how do you check the room, and what will the next researcher see? It’s easy to lose your place when you’re learning all three at once. <strong>Start with one family and follow their request through DRDB.</strong> You can pause at any step.</p>
-    <p class="note">The screens below are illustrations. All names and bookings are fictional. Keep this guide open beside DRDB.</p>
+    <p class="note">These examples use DRDB screens and email templates with fictional data. Select any screenshot to enlarge it. Keep this guide open beside DRDB.</p>
     <nav class="toc" aria-label="On this page">
       <a href="#start">Start practising</a>
       <a href="#move">Move a visit</a>
@@ -203,16 +139,24 @@
         <p>You’ll see the same family, scheduling and appointment screens you’ll use in the lab. Your practice records are private to your attempt. A teammate can practise with the same fictional family at the same time.</p>
         <p class="tip"><strong>Use invented details only.</strong> Leave real family information in the working system. You can do every exercise inside DRDB without setting up email. The optional email exercise sends to an inbox you verify.</p>
       </div>
-      <div class="shot ui" aria-hidden="true">
-        <span class="shot-label">Before and after you enter</span>
-        <div class="dlg-head">Study appointments <span class="push btn btn-outline">Enter training</span></div>
-        <div class="card">
-          <div class="bar"><span class="chip training">In training</span><span class="push btn btn-text">Pause</span><span class="btn btn-outline">Reset</span><span class="btn btn-danger">End training</span></div>
-          <div class="field"><small>Practice scenario</small>Reschedule a visit <span>⌄</span></div>
-          <div><strong>0 / 10 complete</strong> · Read Practice Indigo 2’s email and update the existing appointment.</div>
-          <div class="bar" style="margin-top:12px"><span class="btn btn-tonal ring">▸ Show hint</span></div>
+      <figure class="guide-shot">
+        <figcaption>Enter training and choose a scenario</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-enter" aria-label="Enlarge · Training mode entry" style="width:1198px"><img src="screens/enter.webp" width="1797" height="98" alt="Training mode entry"></button>
+        <div popover id="zoom-enter">
+          <button type="button" popovertarget="zoom-enter" popovertargetaction="hide">Close ×</button>
+          <img src="screens/enter.webp" width="1797" height="98" alt="Training mode entry">
         </div>
-      </div>
+        <button class="capture" type="button" popovertarget="zoom-training" aria-label="Enlarge · Active training toolbar" style="width:1198px"><img src="screens/training.webp" width="1797" height="54" alt="Active training toolbar"></button>
+        <div popover id="zoom-training">
+          <button type="button" popovertarget="zoom-training" popovertargetaction="hide">Close ×</button>
+          <img src="screens/training.webp" width="1797" height="54" alt="Active training toolbar">
+        </div>
+        <button class="capture" type="button" popovertarget="zoom-prompt" aria-label="Enlarge · Scenario selector and hint" style="width:1198px"><img src="screens/prompt.webp" width="1797" height="101" alt="Scenario selector and hint"></button>
+        <div popover id="zoom-prompt">
+          <button type="button" popovertarget="zoom-prompt" popovertargetaction="hide">Close ×</button>
+          <img src="screens/prompt.webp" width="1797" height="101" alt="Scenario selector and hint">
+        </div>
+      </figure>
     </section>
 
     <section class="part" id="move">
@@ -234,15 +178,14 @@
         <p>Choose <strong>Claim &amp; reply</strong> to practise acknowledging the request. Try writing one sentence in your own words. Choose <strong>Keep in progress</strong> when sending so you can return to the message.</p>
         <p class="tip">“Thanks for letting us know. I’ll check which times are free and get back to you.”</p>
       </div>
-      <div class="shot ui" aria-hidden="true">
-        <span class="shot-label">Family Communication · Preview</span>
-        <div class="card">
-          <div class="bar"><strong>Practice Indigo 2</strong><span class="chip chip-info">New</span><span class="push">Booking #2</span></div>
-          <div class="label">Can we change our appointment?</div>
-          <blockquote>My shift has changed and we can't make our original appointment. Could you move it to another available hour? We're flexible on the day.</blockquote>
-          <div class="bar"><span class="btn btn-flat">Claim &amp; reply</span><span class="btn btn-tonal ring">Open appointment</span></div>
+      <figure class="guide-shot">
+        <figcaption>Practice family’s request to change an appointment</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-preview" aria-label="Enlarge · Practice family’s request to change an appointment" style="width:720px"><img src="screens/preview.webp" width="1080" height="804" alt="Practice family’s request to change an appointment"></button>
+        <div popover id="zoom-preview">
+          <button type="button" popovertarget="zoom-preview" popovertargetaction="hide">Close ×</button>
+          <img src="screens/preview.webp" width="1080" height="804" alt="Practice family’s request to change an appointment">
         </div>
-      </div>
+      </figure>
     </section>
     <section class="step" id="edit">
       <div>
@@ -255,16 +198,21 @@
         </ol>
         <p class="tip">A helpful note gives the next person enough context to pick up where you left off. Try “Parent requested a change. Moved Thursday’s visit to Friday at 11 am.”</p>
       </div>
-      <div class="shot ui" aria-hidden="true">
-        <span class="shot-label">Practice calendar · Example move</span>
-        <div class="card">
-          <strong>Booking #2 · Practice Indigo 2</strong>
-          <div class="label">Before</div>
-          <div class="bar"><div class="slot booked">Thursday · 10 am<br><b>Confirmed</b></div><div class="slot free">Friday · 11 am<br>Free</div></div>
-          <div class="label">After saving</div>
-          <div class="bar"><div class="slot free">Thursday · 10 am<br>Free</div><div class="slot booked">Friday · 11 am<br><b>Confirmed</b></div></div>
+      <figure class="guide-shot">
+        <figcaption>Practice calendar · Follow the outlined booking as it moves from Thursday to Friday</figcaption>
+        <strong style="width:100%">Before · Thursday at 10 am</strong>
+        <button class="capture" type="button" popovertarget="zoom-calendar-0" aria-label="Enlarge · Thursday at 10 am" style="width:1140px"><img src="screens/calendar-0.webp" width="1710" height="1311" alt="Thursday at 10 am"></button>
+        <div popover id="zoom-calendar-0">
+          <button type="button" popovertarget="zoom-calendar-0" popovertargetaction="hide">Close ×</button>
+          <img src="screens/calendar-0.webp" width="1710" height="1311" alt="Thursday at 10 am">
         </div>
-      </div>
+        <strong style="width:100%">After · Friday at 11 am</strong>
+        <button class="capture" type="button" popovertarget="zoom-calendar-1" aria-label="Enlarge · Friday at 11 am" style="width:1140px"><img src="screens/calendar-1.webp" width="1710" height="1311" alt="Friday at 11 am"></button>
+        <div popover id="zoom-calendar-1">
+          <button type="button" popovertarget="zoom-calendar-1" popovertargetaction="hide">Close ×</button>
+          <img src="screens/calendar-1.webp" width="1710" height="1311" alt="Friday at 11 am">
+        </div>
+      </figure>
     </section>
     <section class="step" id="check">
       <div>
@@ -273,15 +221,19 @@
         <p>Reopen the practice calendar. Can you see the visit at the new time and the old hour free? Return to the reply. Practise confirming the saved day and time with <strong>Send practice reply</strong>, then choose <strong>Resolve</strong>.</p>
         <p>If the message disappears, look in <strong>Family replies → Resolved</strong>. If you can’t resolve it yet, check the scenario prompt and the linked appointment. DRDB waits for the requested change.</p>
       </div>
-      <div class="shot ui" aria-hidden="true">
-        <span class="shot-label">Back in the conversation</span>
-        <div class="card">
-          <div class="bar"><strong>Practice Indigo 2 · #2</strong><span class="chip chip-status">In progress</span></div>
-          <blockquote>We’ve moved your visit to Friday at 11 am. Thanks for letting us know about the change.</blockquote>
-          <div class="bar"><span class="btn btn-flat">Send practice reply</span><span class="push btn btn-tonal ring">Resolve</span></div>
+      <figure class="guide-shot">
+        <figcaption>Send a practice reply and resolve the conversation</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-reply" aria-label="Enlarge · Practice reply ready to send" style="width:720px"><img src="screens/reply.webp" width="1080" height="1341" alt="Practice reply ready to send"></button>
+        <div popover id="zoom-reply">
+          <button type="button" popovertarget="zoom-reply" popovertargetaction="hide">Close ×</button>
+          <img src="screens/reply.webp" width="1080" height="1341" alt="Practice reply ready to send">
         </div>
-        <div class="card bar"><span class="chip chip-ok">✓ Scenario complete</span><span class="push btn btn-text">Practice again</span><span class="btn btn-tonal">Next scenario</span></div>
-      </div>
+        <button class="capture" type="button" popovertarget="zoom-resolve-actions" aria-label="Enlarge · Resolve in the actions column" style="width:387px"><img src="screens/resolve-actions.webp" width="581" height="122" alt="Resolve in the actions column"></button>
+        <div popover id="zoom-resolve-actions">
+          <button type="button" popovertarget="zoom-resolve-actions" popovertargetaction="hide">Close ×</button>
+          <img src="screens/resolve-actions.webp" width="581" height="122" alt="Resolve in the actions column">
+        </div>
+      </figure>
     </section>
 
     <section class="part" id="scenarios">
@@ -380,23 +332,14 @@
         </ol>
         <p class="tip"><strong>Why is Alex listed under Completed with 3/10?</strong> Alex finished all ten exercises on 4 May, then started a new attempt. The filter recognises that earlier completion. The exercise count describes the latest attempt.</p>
       </div>
-      <div class="shot ui" aria-hidden="true">
-        <span class="shot-label">Training progress · Example member</span>
-        <div class="card">
-          <div class="bar"><strong>Training progress</strong><span class="push btn btn-text">↻ Refresh</span></div>
-          <div class="field"><small>Find a lab member</small>Alex</div>
-          <div class="bar"><strong>Alex Chen</strong><span class="chip chip-info">In progress</span><span class="push btn btn-tonal ring">View</span></div>
-          <div class="label">Latest attempt · 3 / 10 exercises</div>
-          <div class="meter"><span style="width:30%"></span></div>
-          <div class="bar"><span>Last activity · 12 May</span><span class="push chip chip-ok">Last completion · 4 May</span></div>
+      <figure class="guide-shot">
+        <figcaption>Training progress with one member’s checklist expanded</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-progress" aria-label="Enlarge · Training progress with one member’s checklist expanded" style="width:1120px"><img src="screens/progress.webp" width="1680" height="1389" alt="Training progress with one member’s checklist expanded"></button>
+        <div popover id="zoom-progress">
+          <button type="button" popovertarget="zoom-progress" popovertargetaction="hide">Close ×</button>
+          <img src="screens/progress.webp" width="1680" height="1389" alt="Training progress with one member’s checklist expanded">
         </div>
-        <div class="card">
-          <strong>▾ In DRDB · In progress · 3/10 · 12 May</strong>
-          <div class="bar" style="margin-top:10px"><span>✓ Arrange an appointment</span><span class="push">12 May</span></div>
-          <div class="bar"><span>○ Reschedule a visit</span><span class="push">Incomplete</span></div>
-          <div class="bar"><strong>▸ In DRDB · Completed · 10/10 · 4 May</strong></div>
-        </div>
-      </div>
+      </figure>
     </section>
     <div class="cards">
       <article class="ref coach">

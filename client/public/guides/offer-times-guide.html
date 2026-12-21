@@ -76,93 +76,6 @@
     .step li { margin-bottom: 0.35rem; }
     .tip { margin-top: 0.85rem; padding: 0.65rem 0.85rem; background: var(--color-warn-bg); border-radius: 8px; color: #78350F !important; font-size: 0.84rem !important; }
 
-    /* ---------- illustrated screens (mock app UI) ---------- */
-    .shot { position: relative; background: #FFFDF5; border: 1px solid var(--color-rule); border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(30,58,138,0.10); overflow: hidden; }
-    .shot-label { position: absolute; top: 10px; right: 14px; font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-soft); }
-    .callout { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: var(--color-accent); color: #fff; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(180,83,9,0.35); z-index: 3; }
-    .callout.inline { position: static; display: inline-flex; width: 18px; height: 18px; font-size: 0.62rem; margin-left: 6px; vertical-align: middle; box-shadow: none; }
-    .ring { outline: 2.5px solid var(--color-accent); outline-offset: 3px; border-radius: 8px; }
-    .num { color: var(--color-accent); font-weight: 600; }
-
-    .ui { font-family: var(--font-sans); color: #1F2937; font-size: 12px; }
-    .ui .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; }
-    .ui .field { border: 1px solid #9CA3AF; border-radius: 6px; padding: 9px 10px; position: relative; background: #fff; font-weight: 600; color: #1E3A8A; display: flex; justify-content: space-between; }
-    .ui .field small { position: absolute; top: -7px; left: 8px; background: #fff; padding: 0 4px; font-size: 9px; font-weight: 500; color: #374151; }
-    .ui .field.plain { font-weight: 400; color: #111827; }
-    .ui .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 6px 12px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; border: none; position: relative; }
-    .ui .btn-outline { background: #fff; color: #1E40AF; border: 1px solid currentColor; }
-    .ui .btn-tonal { background: #E0E7FF; color: #1E40AF; }
-    .ui .btn-flat { background: #1E40AF; color: #fff; }
-    .ui .btn-text { background: transparent; color: #1E40AF; }
-    .ui .btn-grey { background: transparent; color: #374151; }
-    .ui .btn-danger { background: transparent; color: #DC2626; }
-    .ui .btn-small { padding: 4px 9px; font-size: 9.5px; }
-    .ui .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid currentColor; }
-    .ui .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-size: 10.5px; font-weight: 500; white-space: nowrap; }
-    .ui .chip-ok { background: #16A34A; color: #fff; }
-    .ui .chip-warn { background: var(--color-warn-bg); color: #92400E; }
-    .ui .chip-grey { background: #F3F4F6; color: #9CA3AF; border: 1px solid #E5E7EB; }
-    .ui .chip-info { background: #DBEAFE; color: #1E40AF; }
-    .ui .chip-status { background: #EEF0F3; color: #374151; }
-    .ui .chip-tbd { background: #E0E8E6; color: #003D33; font-weight: 600; }
-    .ui .chip-due { background: #DCFCE7; color: #166534; font-weight: 700; font-size: 9.5px; }
-    .ui .chip-later { background: #FEF3C7; color: #92400E; font-weight: 700; font-size: 9.5px; }
-    .ui .dlg { background: #fff; border-radius: 10px; box-shadow: 0 12px 32px rgba(15,23,42,0.28); overflow: hidden; }
-    .ui .dlg-head { background: var(--app-header); color: #fff; padding: 12px 16px; font-family: var(--font-mono); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
-    .ui .dlg-head.plain { background: #fff; color: #111827; font-family: var(--font-sans); font-size: 15px; padding: 14px 16px 4px; }
-    .ui .dlg-head .x { margin-left: auto; opacity: 0.85; }
-    .ui .dlg-body { padding: 14px 16px; }
-    .ui .label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #4B5563; margin: 10px 0 4px; }
-    .ui table { width: 100%; border-collapse: collapse; }
-    .ui td { padding: 6px 8px; border-bottom: 1px solid #F1F5F9; font-size: 11px; vertical-align: top; }
-    .ui td:first-child { color: #4B5563; }
-    .ui .grid-head { background: linear-gradient(100deg, #1E3A8A, #6D28D9 60%, #1F2937); color: #fff; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-    .ui .grid-head th { padding: 9px 8px; text-align: left; font-weight: 600; }
-    .ui .row td { padding: 7px 8px; }
-    .ui .name { font-weight: 600; color: #111827; }
-    .ui .sub { font-size: 9.5px; color: #6B7280; }
-    .ui .menu { position: absolute; background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,0.25); padding: 6px 0; width: 290px; z-index: 2; }
-    .ui .menu-item { padding: 7px 14px; display: flex; gap: 10px; align-items: flex-start; }
-    .ui .menu-item b { display: block; font-size: 11.5px; font-weight: 500; color: #111827; }
-    .ui .menu-item span { font-size: 9.5px; color: #6B7280; }
-    .ui .caption { font-size: 10px; color: #6B7280; line-height: 1.45; }
-    .ui .ico { width: 14px; height: 14px; flex: none; }
-    .ui .email { border: 1px solid #E5E7EB; border-radius: 8px; padding: 14px 16px; font-size: 11.5px; line-height: 1.55; background: #fff; }
-    .ui .email p { margin-bottom: 8px; }
-    .ui .email .subj { font-size: 10px; color: #6B7280; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #F1F5F9; }
-    .ui .email .subj b { color: #111827; font-weight: 600; }
-    .ui .email .staff { display: inline-block; font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B7280; background: #F1F5F9; border-radius: 4px; padding: 2px 6px; margin-bottom: 8px; }
-    .ui .email table th { background: #245c54; color: #fff; padding: 6px 8px; font-size: 10px; font-weight: 600; text-align: center; }
-    .ui .email table td { text-align: center; color: #1F2937; }
-    .ui .desc { background: #F8FAFC; border-left: 3px solid #CBD5E1; padding: 6px 10px; color: #64748B; font-style: italic; margin-bottom: 8px; }
-    .ui .tabs { display: flex; border-bottom: 1px solid #E5E7EB; padding: 0 8px; }
-    .ui .tab { padding: 10px 14px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6B7280; display: inline-flex; align-items: center; gap: 6px; }
-    .ui .tab.on { color: #111827; border-bottom: 2px solid #1E40AF; }
-    .ui .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-alert); }
-    .ui .dot.corner { position: absolute; top: -3px; right: -3px; box-shadow: 0 0 0 2px #FFFDF5; }
-    .ui .mini { font-size: 10px; color: #6B7280; line-height: 1.5; margin-bottom: 10px; }
-    .ui .status-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-
-    .schedule-shot .table-scroll { overflow-x: auto; }
-    .schedule-shot table { min-width: 530px; color: #17283E; }
-    .schedule-shot .grid-head { background: linear-gradient(135deg, #01579B 0%, #7A003C 45%, #263238 100%); }
-    .schedule-shot td { padding: 9px 8px; white-space: nowrap; }
-    .schedule-shot .study-time { border-inline-start: 2px solid #DCE5EF; padding-inline-start: 6px; }
-    .schedule-shot .participant-study { display: flex; gap: 12px; }
-    .schedule-shot .family-details { flex: 1; }
-    .schedule-shot .study-details { flex: 0 0 36%; }
-    .schedule-shot .child-name, .schedule-shot .study-name { font-size: 12.5px; }
-    .schedule-shot .study-name, .schedule-shot .contact-email { color: #1E40AF; }
-    .schedule-shot .parent-details { margin: 3px 0 0 6px; }
-    .schedule-shot .detail-icon { margin-inline-start: 2px; color: #1E40AF; }
-    .schedule-shot .status, .schedule-shot .actions, .schedule-shot .expand { vertical-align: middle; }
-    .schedule-shot .action-row { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
-    .schedule-shot .icon-btn { width: 24px; height: 24px; border: 0; border-radius: 6px; color: #1E40AF; }
-    .schedule-shot .icon-btn.tonal { background: #E0E7FF; }
-    .schedule-shot .follow-up { padding-inline: 2px; letter-spacing: normal; text-transform: none; }
-    .schedule-shot .expand { text-align: center; }
-    .schedule-shot .callout.inline { flex: none; }
-
     /* ---------- reference cards ---------- */
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
     .ref { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-left: 3px solid var(--color-accent); border-radius: 10px; padding: 1rem 1.1rem; box-shadow: 0 1px 3px rgba(30,58,138,0.08); }
@@ -172,18 +85,13 @@
     .ref li { margin-bottom: 0.35rem; }
     .section-title { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin: 2.5rem 0 0.25rem; padding-top: 2rem; border-top: 1px solid var(--color-rule); }
     footer { margin-top: 1.5rem; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--color-soft); line-height: 1.6; }
-    .family-note { margin: 10px 0; padding: 10px 12px; border-left: 4px solid #1565c0; background: #eff6ff; color: #172b46; line-height: 1.5; }
-    .family-note strong { display: block; margin-bottom: 3px; }
-    .reply-count { display: inline-block; margin-left: 6px; padding: 2px 6px; border-radius: 1rem; color: white; background: #b91c1c; }
     .step > * { min-width: 0; }
-    .shot { overflow-x: auto; }
     @media (max-width: 600px) {
       body { padding: 1.5rem 1rem; }
       .contexts, .cards, .step { grid-template-columns: minmax(0, 1fr); }
       .decide th, .decide td { padding: 0.5rem; overflow-wrap: anywhere; }
       .decide { table-layout: fixed; }
       .decide th:nth-child(2) { width: 23%; }
-      .shot .card, .shot .dlg { min-width: 370px; }
       footer { overflow-wrap: anywhere; }
     }
     .handoff { margin: 1.4rem 0; padding: 1rem; background: white; border: 1px solid var(--color-rule); border-radius: 14px; }
@@ -205,13 +113,14 @@
       .holds th:nth-child(2) { width: auto; }
     }
   </style>
+  <link rel="stylesheet" href="screens.css">
 </head>
 <body>
   <div class="frame">
     <p class="eyebrow">Guide · DRDB · Researcher view</p>
     <h1>Offer appointment times with Google Forms</h1>
     <p class="lede">Send a family up to three times in one email. When they reply, open <strong>Study appointments → Follow-ups</strong> to see their choice and any note they left. You still need to check availability and confirm the booking.</p>
-    <p class="note">The screens below are illustrations of the real pages. Every family, child, researcher and study in them is made up.</p>
+    <p class="note">These examples use DRDB screens and email templates with fictional data. Select any screenshot to enlarge it.</p>
 
     <nav class="toc">
       <a href="#overview">Recruitment overview</a>
@@ -408,32 +317,25 @@
         <p class="step-num">Step 1</p>
         <h3>Open the offer dialog</h3>
         <ol>
-          <li>In the schedule table, find the family’s open row and click <strong>Offer times</strong> in the <strong>Actions</strong> column (<span class="num">1</span>). It appears on <strong>TBD</strong> and <strong>Rescheduling</strong> rows — and on rows DRDB <em>closed as stale</em>, whose status was TBD. Saving an offer on a stale row reopens it as TBD; the dialog tells you before you commit. A row a person rejected stays closed: manual rejection is final.</li>
+          <li>In the schedule table, find the family’s open row and click <strong>Offer times</strong> in the <strong>Actions</strong> column. It appears on <strong>TBD</strong> and <strong>Rescheduling</strong> rows — and on rows DRDB <em>closed as stale</em>, whose status was TBD. Saving an offer on a stale row reopens it as TBD; the dialog tells you before you commit. A row a person rejected stays closed: manual rejection is final.</li>
           <li>If the lab’s Google connection predates Forms, you won’t get a broken form — you’ll get a prompt to <strong>Reconnect Google in Settings</strong>.</li>
           <li>Every study on the schedule needs a <strong>testing room</strong> on file, and an offer can’t span two in-person rooms. Online-only schedules simply skip the room check.</li>
         </ol>
         <p class="tip">Families marked <em>Interested</em> or <em>Left a message</em> are recorded as TBD, so they show up here too — this is the fastest path from “call me back” to a booked visit.</p>
       </div>
-      <div class="shot ui" style="padding: 30px 18px 22px;">
-        <span class="shot-label">Schedule table · Actions</span>
-        <div class="card" style="padding: 12px 14px;">
-          <div style="display: flex; gap: 14px; align-items: center;">
-            <div style="flex: 1;">
-              <div class="name">Nora Ahmadi <span class="sub">2m, F · Family 4471</span></div>
-              <div class="sub">Leila Ahmadi · Baby Faces</div>
-            </div>
-            <span class="chip chip-tbd" style="background: #E0E8E6; color: #003D33; font-weight: 600; border-radius: 6px; padding: 3px 9px;">TBD</span>
-            <span class="btn btn-text btn-small ring" style="text-transform: none;">▦ Offer times</span><span class="callout inline">1</span>
-          </div>
+      <figure class="guide-shot">
+        <figcaption>Offer times in Actions and the warning for stale bookings</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-table-eligible" aria-label="Enlarge · Offer times in Actions" style="width:1110px"><img src="screens/table-eligible.webp" width="1665" height="242" alt="Offer times in Actions"></button>
+        <div popover id="zoom-table-eligible">
+          <button type="button" popovertarget="zoom-table-eligible" popovertargetaction="hide">Close ×</button>
+          <img src="screens/table-eligible.webp" width="1665" height="242" alt="Offer times in Actions">
         </div>
-        <div class="dlg" style="margin-top: 14px;">
-          <div class="dlg-head">▦ Offer times <span class="x">✕</span></div>
-          <div class="dlg-body" style="padding-top: 10px;">
-            <div style="background: #EFF6FF; border-radius: 8px; padding: 9px 11px; font-size: 10.5px; line-height: 1.5; color: #1F2937;">This schedule was closed as stale. Saving the offer reopens it as <strong>TBD</strong>.</div>
-            <p class="caption" style="margin-top: 8px;">Seen when the row was auto-rejected from TBD. The family never has to start over.</p>
-          </div>
+        <button class="capture" type="button" popovertarget="zoom-reopen" aria-label="Enlarge · Reopening a stale booking" style="width:772px"><img src="screens/reopen.webp" width="1158" height="68" alt="Reopening a stale booking"></button>
+        <div popover id="zoom-reopen">
+          <button type="button" popovertarget="zoom-reopen" popovertargetaction="hide">Close ×</button>
+          <img src="screens/reopen.webp" width="1158" height="68" alt="Reopening a stale booking">
         </div>
-      </div>
+      </figure>
     </section>
 
     <!-- T2 -->
@@ -442,39 +344,20 @@
         <p class="step-num">Step 2</p>
         <h3>Pick times, watch the room check</h3>
         <ul>
-          <li>Choose the <strong>Appointment duration</strong> first (<span class="num">2</span>) — <strong>1 hour (default)</strong>, or another value from the dropdown (30–180 minutes). The duration you pick is used for every slot, the room check, and the calendar event when the visit is booked.</li>
-          <li>Choose one to three distinct future times. Avoid times skipped or repeated when the clocks change. Enter each time with the same date and time controls as booking, in your <strong>lab’s time zone</strong>. Each row gets a live chip (<span class="num">2</span>): <strong>Fully available</strong>, <strong>Partially available</strong>, <strong>Unavailable</strong>, or <strong>Availability unknown</strong> if the calendar can’t be read. A slot the calendar has clear but another family is already deciding on shows <strong>Free, but offered to another family</strong> in amber instead of the green chip.</li>
-          <li>Under each row, every conflict is explained (<span class="num">3</span>): a <strong>booked study appointment</strong> (with its studies and time), a time <strong>offered to</strong> or <strong>chosen by another family</strong>, or <strong>another event on the room calendar</strong>. The row’s own schedule never lists its own bookings. You decide whether to move the time or go ahead.</li>
+          <li>Choose the <strong>Appointment duration</strong> first — <strong>1 hour (default)</strong>, or another value from the dropdown (30–180 minutes). The duration you pick is used for every slot, the room check, and the calendar event when the visit is booked.</li>
+          <li>Choose one to three distinct future times. Avoid times skipped or repeated when the clocks change. Enter each time with the same date and time controls as booking, in your <strong>lab’s time zone</strong>. Each row gets a live chip: <strong>Fully available</strong>, <strong>Partially available</strong>, <strong>Unavailable</strong>, or <strong>Availability unknown</strong> if the calendar can’t be read. A slot the calendar has clear but another family is already deciding on shows <strong>Free, but offered to another family</strong> in amber instead of the green chip.</li>
+          <li>Under each row, every conflict is explained: a <strong>booked study appointment</strong> (with its studies and time), a time <strong>offered to</strong> or <strong>chosen by another family</strong>, or <strong>another event on the room calendar</strong>. The row’s own schedule never lists its own bookings. You decide whether to move the time or go ahead.</li>
         </ul>
-        <p>When you click <strong>Create form</strong> (<span class="num">4</span>), the room calendar is checked once more. If any time is not fully free on the calendar — even a conflict you already saw — a <em>“Room availability changed”</em> popup lists the conflicts and offers <strong>Review times</strong> or <strong>Create anyway</strong>. Unknown availability asks for confirmation too. A time that is free on the calendar but offered to another family does not trigger the popup; that warning lives only in the picker, so check it there.</p>
+        <p>When you click <strong>Create form</strong>, the room calendar is checked once more. If any time is not fully free on the calendar — even a conflict you already saw — a <em>“Room availability changed”</em> popup lists the conflicts and offers <strong>Review times</strong> or <strong>Create anyway</strong>. Unknown availability asks for confirmation too. A time that is free on the calendar but offered to another family does not trigger the popup; that warning lives only in the picker, so check it there.</p>
       </div>
-      <div class="shot ui" style="padding: 30px 18px 22px;">
-        <span class="shot-label">Offer times · picker</span>
-        <div class="p" style="font-size: 10.5px; color: #6B7280; margin-bottom: 8px;">Offer up to three times in America/New_York. Availability is checked on <b style="color:#111827;">Behaviour Room</b>.</div>
-        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 12px;"><div class="field plain" style="max-width: 210px;"><small>Appointment duration</small>1 hour (default) <span>▾</span></div><span class="callout inline">2</span></div>
-        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px;">
-          <div class="field plain" style="max-width: 150px;"><small>Date 1</small>2027-01-20 <span>▦</span></div>
-          <div class="field plain" style="max-width: 70px;"><small>Hour</small>10 <span>▾</span></div><span style="color:#6B7280;">:</span>
-          <div class="field plain" style="max-width: 70px;"><small>Min</small>00 <span>▾</span></div>
-          <span class="chip chip-ok" style="border-radius: 6px;">✓ Fully available</span>
+      <figure class="guide-shot">
+        <figcaption>Appointment duration and room conflicts</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-offer-picker" aria-label="Enlarge · Appointment duration and room conflicts" style="width:820px"><img src="screens/offer-picker.webp" width="1230" height="747" alt="Appointment duration and room conflicts"></button>
+        <div popover id="zoom-offer-picker">
+          <button type="button" popovertarget="zoom-offer-picker" popovertargetaction="hide">Close ×</button>
+          <img src="screens/offer-picker.webp" width="1230" height="747" alt="Appointment duration and room conflicts">
         </div>
-        <div style="margin-bottom: 10px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <div class="field plain ring" style="max-width: 150px;"><small>Date 2</small>2027-01-21 <span>▦</span></div>
-            <div class="field plain" style="max-width: 70px;"><small>Hour</small>14 <span>▾</span></div><span style="color:#6B7280;">:</span>
-            <div class="field plain" style="max-width: 70px;"><small>Min</small>30 <span>▾</span></div>
-            <span class="chip chip-warn ring" style="border-radius: 6px;">⚠ Partially available</span><span class="callout inline">2</span>
-          </div>
-          <ul class="conflict-list" style="margin: 8px 0 0 0; padding-left: 18px; font-size: 10px; color: #6B7280; line-height: 1.6;">
-            <li><span style="color:#DC2626;">📅</span> Booked study appointment: Word Learning in Toddlers, 2:00–3:00 PM</li>
-            <li><span style="color:#B45309;">🕑</span> Offered to another family (Baby Faces), 2:30–3:30 PM; reply due Jan 19 <span class="callout inline">3</span></li>
-          </ul>
-        </div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px;">
-          <span class="btn btn-text btn-small">+ Add another time</span>
-          <span class="btn btn-flat btn-small ring">Create form</span><span class="callout inline">4</span>
-        </div>
-      </div>
+      </figure>
     </section>
 
     <!-- T3 -->
@@ -484,53 +367,28 @@
         <h3>Create the form and preview the email</h3>
         <ol>
           <li>Select <strong>Create form</strong>. Check the status messages for the Google Form and any tentative room events. For in-person visits with a room calendar, DRDB adds a <strong>Tentative study visit</strong> for each option. Others can still book the room.</li>
-          <li>The email draft opens after saving. Use <strong>Back</strong> to inspect the form links (<span class="num">5</span>) and hold deadline. Choose <strong>Draft email</strong> to return. Each time link normally opens the same form with that option selected.</li>
-          <li>Choose <strong>Preview</strong> to check the links, deadline and red <strong style="color:#b91c1c">Submit</strong> reminder above the times (<span class="num">6</span>). Choose <strong>Send email</strong> and check the send status, or use <strong>Copy reply</strong> to paste the text into an existing thread.</li>
+          <li>The email draft opens after saving. Use <strong>Back</strong> to inspect the form links and hold deadline. Choose <strong>Draft email</strong> to return. Each time link normally opens the same form with that option selected.</li>
+          <li>Choose <strong>Preview</strong> to check the links, deadline and red <strong style="color:#b91c1c">Submit</strong> reminder above the times. Choose <strong>Send email</strong> and check the send status, or use <strong>Copy reply</strong> to paste the text into an existing thread.</li>
         </ol>
         <p class="tip">If DRDB can’t preselect the times, it supplies one form link. Families select their time in the form. If a time has passed before you send, reopen the offer and replace it with future times.</p>
       </div>
       <div style="display: grid; gap: 14px;">
-        <div class="shot ui" style="padding: 30px 18px 22px;">
-          <span class="shot-label">Saved offer</span>
-          <div class="dlg">
-            <div class="dlg-head">▦ Offer times <span class="x">✕</span></div>
-            <div class="dlg-body">
-              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
-                <span class="chip chip-info">Waiting for the family</span>
-                <span class="sub">60 minutes · Behaviour Room · Respond by Jan 19, 10:00 AM</span>
-              </div>
-              <table>
-                <thead><tr class="grid-head"><th>Offered time</th><th style="text-align: right;">Form link</th></tr></thead>
-                <tbody>
-                  <tr class="row"><td class="ring" style="outline-offset: 2px;">Wednesday, January 20 at 10:00 AM</td><td style="text-align: right;"><span class="btn btn-text btn-small">Open</span><span class="callout inline">5</span></td></tr>
-                  <tr class="row"><td>Friday, January 22 at 10:00 AM</td><td style="text-align: right;"><span class="btn btn-text btn-small">Open</span></td></tr>
-                  <tr class="row"><td>Saturday, January 23 at 9:30 AM</td><td style="text-align: right;"><span class="btn btn-text btn-small">Open</span></td></tr>
-                </tbody>
-              </table>
-              <p class="caption">3 tentative holds on the room calendar. Hold deadline: Jan 14, 10:00 AM.</p>
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 12px;">
-                <span class="btn btn-grey btn-small" style="color:#DC2626;">Withdraw</span>
-                <span style="display: inline-flex; gap: 6px;"><span class="btn btn-text btn-small">Replace offer</span><span class="btn btn-flat btn-small">Draft email</span></span>
-              </div>
-            </div>
+        <figure class="guide-shot">
+          <figcaption>Saved offer with family form links</figcaption>
+          <button class="capture" type="button" popovertarget="zoom-offer-active" aria-label="Enlarge · Saved offer with family form links" style="width:820px"><img src="screens/offer-active.webp" width="1230" height="612" alt="Saved offer with family form links"></button>
+          <div popover id="zoom-offer-active">
+            <button type="button" popovertarget="zoom-offer-active" popovertargetaction="hide">Close ×</button>
+            <img src="screens/offer-active.webp" width="1230" height="612" alt="Saved offer with family form links">
           </div>
-        </div>
-        <div class="shot ui" style="padding: 30px 18px 22px;">
-          <span class="shot-label">Family email · draft <span class="callout inline">6</span></span>
-          <div class="email">
-            <div class="subj">From: <b>Infant Cognition Lab</b> · Subject: <b>Choose a time for Nora’s study visit</b></div>
-            <p>Dear Leila,</p>
-            <p>Click the time that works best for you. The form opens with that time selected; please press <strong style="color:#b91c1c">Submit</strong> to send it to us.</p>
-            <ul style="padding-left: 18px; margin-bottom: 8px; color:#1E40AF;">
-              <li>Wednesday, January 20 at 10:00 AM</li>
-              <li>Friday, January 22 at 10:00 AM</li>
-              <li>Saturday, January 23 at 9:30 AM</li>
-            </ul>
-            <p>If none of these times work, <span style="color:#1E40AF">open this link</span> and tell us which days and times suit you.</p>
-            <p>Please respond by <strong>Tuesday, January 19 at 10:00 AM EST</strong>. We will confirm your appointment separately once we hear from you.</p>
-            <p class="caption">Copy reply copies the draft. You still need to paste and send it.</p>
+        </figure>
+        <figure class="guide-shot">
+          <figcaption>Family email with three appointment choices</figcaption>
+          <button class="capture" type="button" popovertarget="zoom-email-offer" aria-label="Enlarge · Family email with three appointment choices" style="width:720px"><img src="screens/email-offer.webp" width="1080" height="1220" alt="Family email with three appointment choices"></button>
+          <div popover id="zoom-email-offer">
+            <button type="button" popovertarget="zoom-email-offer" popovertargetaction="hide">Close ×</button>
+            <img src="screens/email-offer.webp" width="1080" height="1220" alt="Family email with three appointment choices">
           </div>
-        </div>
+        </figure>
       </div>
     </section>
 
@@ -633,41 +491,27 @@
         <ul>
           <li>Open or refresh <strong>Study appointments</strong>. DRDB checks Google Forms immediately and every <strong>five minutes</strong> while the page is open. The server also checks every five minutes in the background.</li>
           <li>The red number on <strong>Follow-ups</strong> counts pending replies for your lab in the current mode. Select it to see those schedules first, newest reply first. Opening a reply clears your personal unread dot but leaves the shared count in place while the reply still needs action.</li>
-          <li>Click the response chip (<span class="num">1</span>) or <strong>Offered times</strong>. The researcher responsible also gets an email (<span class="num">2</span>) with a link to the schedule. Look for <strong>Note from the family</strong> in both places before booking.</li>
+          <li>Click the response chip or <strong>Offered times</strong>. The researcher responsible also gets an email with a link to the schedule. Look for <strong>Note from the family</strong> in both places before booking.</li>
         </ul>
         <p class="tip">If the assigned researcher is unavailable, DRDB tries the offer creator, then a lab manager, PI or Admin. A delayed email doesn’t prevent the lab from reviewing a saved response.</p>
       </div>
       <div style="display: grid; gap: 14px;">
-        <div class="shot ui" style="padding: 30px 18px 22px;">
-          <span class="shot-label">Schedule table · answered</span>
-          <div class="btn btn-grey btn-small" style="margin-bottom:12px;text-transform:none">Follow-ups <span class="reply-count">1</span></div>
-          <div class="card" style="padding: 12px 14px;">
-            <div style="display: flex; gap: 14px; align-items: center;">
-              <div style="flex: 1;">
-                <div class="name">Nora Ahmadi <span class="sub">2m, F · Family 4471</span></div>
-                <div class="sub">Leila Ahmadi · Baby Faces</div>
-              </div>
-              <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
-                <span class="chip chip-tbd" style="background: #E0E8E6; color: #003D33; font-weight: 600; border-radius: 6px; padding: 3px 9px;">TBD</span>
-                <span class="chip ring" style="background: #DCFCE7; color: #166534; font-weight: 700; border-radius: 6px; font-size: 9.5px; position: relative;">Family chose a time<span class="dot corner"></span></span><span class="callout inline">1</span>
-              </div>
-              <span class="btn btn-text btn-small" style="text-transform: none;">▦ Offered times</span>
-            </div>
+        <figure class="guide-shot">
+          <figcaption>Family response in the schedule table</figcaption>
+          <button class="capture" type="button" popovertarget="zoom-table-answered" aria-label="Enlarge · Family response in the schedule table" style="width:1110px"><img src="screens/table-answered.webp" width="1665" height="242" alt="Family response in the schedule table"></button>
+          <div popover id="zoom-table-answered">
+            <button type="button" popovertarget="zoom-table-answered" popovertargetaction="hide">Close ×</button>
+            <img src="screens/table-answered.webp" width="1665" height="242" alt="Family response in the schedule table">
           </div>
-        </div>
-        <div class="shot ui" style="padding: 30px 18px 22px;">
-          <span class="shot-label">Recruiter email <span class="callout inline">2</span></span>
-          <div class="email">
-            <div class="subj">From: <b>Infant Cognition Lab</b> · To: <b>Priya Raman</b> · Subject: <b>A family chose an appointment time</b></div>
-            <span class="staff">Staff notification</span>
-            <p>Hi Priya,</p>
-            <p>A family responded to the times you offered for schedule #4471 (Baby Faces) on Jan 13, 2027 at 9:26 AM.</p>
-            <p>They chose <strong>Wednesday, January 20 at 10:00 AM</strong>.</p>
-            <div class="family-note"><strong>Note from the family</strong>Can we bring Nora’s older brother? He’ll be with us that morning.</div>
-            <p><a href="#" style="color:#2563EB;">Open the schedule in DRDB</a> to follow up or book the appointment. A response does not book anything until you confirm it.</p>
-            <p class="caption">If no offered time works, the subject is <b>“A family declined the offered times”</b>. Open the schedule to see any alternative.</p>
+        </figure>
+        <figure class="guide-shot">
+          <figcaption>Staff notification with the family’s choice</figcaption>
+          <button class="capture" type="button" popovertarget="zoom-email-response" aria-label="Enlarge · Staff notification with the family’s choice" style="width:720px"><img src="screens/email-response.webp" width="1080" height="1019" alt="Staff notification with the family’s choice"></button>
+          <div popover id="zoom-email-response">
+            <button type="button" popovertarget="zoom-email-response" popovertargetaction="hide">Close ×</button>
+            <img src="screens/email-response.webp" width="1080" height="1019" alt="Staff notification with the family’s choice">
           </div>
-        </div>
+        </figure>
       </div>
     </section>
 
@@ -679,36 +523,19 @@
         <ol>
           <li><strong>Family chose a time</strong> means the family picked one of your options. Review the selected time and any note in the pop-up. A submitted reply releases all tentative events, including the chosen time.</li>
           <li>For a chosen time, <strong>Check room</strong> re-runs the calendar check for that slot. If someone booked the room while the family was deciding, you’re warned before anything is saved, and you can offer new times instead.</li>
-          <li><strong>Book this time</strong> (<span class="num">3</span>) hands off to the usual schedule dialog with the chosen time filled in — assign experimenters, confirm, done. Keep that time as it is: DRDB then saves the offer’s duration with the booking, so the calendar event is the right length, and closes the offer. If you change the time, it becomes an ordinary booking with the 1-hour default. If you already saw a warning and want it anyway, the button becomes <strong>Book anyway</strong>.</li>
+          <li><strong>Book this time</strong> hands off to the usual schedule dialog with the chosen time filled in — assign experimenters, confirm, done. Keep that time as it is: DRDB then saves the offer’s duration with the booking, so the calendar event is the right length, and closes the offer. If you change the time, it becomes an ordinary booking with the 1-hour default. If you already saw a warning and want it anyway, the button becomes <strong>Book anyway</strong>.</li>
           <li><strong>Family suggested a time</strong> means there’s an alternative to review. <strong>No times worked</strong> means no alternative time was supplied. Check for a note in either case, then contact the family or use <strong>Replace offer</strong> to send new options.</li>
           <li>In the scheduling dialog, use <strong>Preview email</strong> to review the confirmation before sending.</li>
         </ol>
       </div>
-      <div class="shot ui" style="padding: 30px 18px 22px;">
-        <span class="shot-label">Offer · response arrived</span>
-        <div class="dlg">
-          <div class="dlg-head">▦ Offer times <span class="x">✕</span></div>
-          <div class="dlg-body">
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
-              <span class="chip" style="background: #DCFCE7; color: #166534; font-weight: 600;">Family responded</span>
-              <span class="sub">60 minutes · Behaviour Room · Respond by Jan 19, 10:00 AM</span>
-            </div>
-            <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 11px; line-height: 1.55;">
-              <b>The family chose Wednesday, January 20 at 10:00 AM</b>
-              <div class="family-note"><strong>Note from the family</strong>Can we bring Nora’s older brother? He’ll be with us that morning.</div>
-              <div class="sub" style="margin-top: 3px;">Responded Jan 13, 9:26 AM. A response does not book anything until you confirm it.</div>
-            </div>
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-              <span class="btn btn-grey btn-small" style="color:#DC2626;">Withdraw</span>
-              <span style="display: inline-flex; gap: 6px; align-items: center;">
-                <span class="btn btn-text btn-small">Check room</span>
-                <span class="btn btn-text btn-small">Replace offer</span>
-                <span class="btn btn-flat btn-small ring">Book this time</span><span class="callout inline">3</span>
-              </span>
-            </div>
-          </div>
+      <figure class="guide-shot">
+        <figcaption>Review the response and book the selected time</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-offer-responded" aria-label="Enlarge · Review the response and book the selected time" style="width:820px"><img src="screens/offer-responded.webp" width="1230" height="816" alt="Review the response and book the selected time"></button>
+        <div popover id="zoom-offer-responded">
+          <button type="button" popovertarget="zoom-offer-responded" popovertargetaction="hide">Close ×</button>
+          <img src="screens/offer-responded.webp" width="1230" height="816" alt="Review the response and book the selected time">
         </div>
-      </div>
+      </figure>
     </section>
 
     <!-- T6 -->
@@ -724,31 +551,47 @@
         </ul>
       </div>
       <div style="display: grid; gap: 14px;">
-        <div class="shot ui">
-          <span class="shot-label">Offer states at a glance</span>
-          <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-            <span class="chip chip-info">Waiting for the family</span>
-            <span class="chip chip-ok" style="border-radius: 999px;">Family responded</span>
-            <span class="chip chip-warn">Expired</span>
-            <span class="chip chip-grey">Replaced</span>
-            <span class="chip chip-grey">Withdrawn</span>
-            <span class="chip chip-grey">Closed</span><span class="callout inline">4</span>
+        <figure class="guide-shot">
+          <figcaption>Offer states</figcaption>
+          <button class="capture" type="button" popovertarget="zoom-badge-active" aria-label="Enlarge · Active" style="width:149px"><img src="screens/badge-active.webp" width="224" height="41" alt="Active"></button>
+          <div popover id="zoom-badge-active">
+            <button type="button" popovertarget="zoom-badge-active" popovertargetaction="hide">Close ×</button>
+            <img src="screens/badge-active.webp" width="224" height="41" alt="Active">
           </div>
-          <p class="caption" style="margin-top: 10px;">Only <b>Waiting for the family</b> accepts submissions. The others keep the record and the family’s answer, visible to your lab.</p>
-        </div>
-        <div class="shot ui" style="padding: 30px 18px 22px;">
-          <span class="shot-label">After the deadline</span>
-          <div class="dlg">
-            <div class="dlg-head">▦ Offer times <span class="x">✕</span></div>
-            <div class="dlg-body">
-              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
-                <span class="chip chip-warn ring">Expired</span>
-                <span class="sub">This offer is closed. Create a new offer to send other times.</span>
-              </div>
-              <div style="display: flex; justify-content: flex-end; gap: 6px;"><span class="btn btn-flat btn-small">New offer</span></div>
-            </div>
+          <button class="capture" type="button" popovertarget="zoom-badge-responded" aria-label="Enlarge · Responded" style="width:125px"><img src="screens/badge-responded.webp" width="188" height="41" alt="Responded"></button>
+          <div popover id="zoom-badge-responded">
+            <button type="button" popovertarget="zoom-badge-responded" popovertargetaction="hide">Close ×</button>
+            <img src="screens/badge-responded.webp" width="188" height="41" alt="Responded">
           </div>
-        </div>
+          <button class="capture" type="button" popovertarget="zoom-badge-expired" aria-label="Enlarge · Expired" style="width:65px"><img src="screens/badge-expired.webp" width="98" height="41" alt="Expired"></button>
+          <div popover id="zoom-badge-expired">
+            <button type="button" popovertarget="zoom-badge-expired" popovertargetaction="hide">Close ×</button>
+            <img src="screens/badge-expired.webp" width="98" height="41" alt="Expired">
+          </div>
+          <button class="capture" type="button" popovertarget="zoom-badge-replaced" aria-label="Enlarge · Replaced" style="width:75px"><img src="screens/badge-replaced.webp" width="113" height="41" alt="Replaced"></button>
+          <div popover id="zoom-badge-replaced">
+            <button type="button" popovertarget="zoom-badge-replaced" popovertargetaction="hide">Close ×</button>
+            <img src="screens/badge-replaced.webp" width="113" height="41" alt="Replaced">
+          </div>
+          <button class="capture" type="button" popovertarget="zoom-badge-withdrawn" aria-label="Enlarge · Withdrawn" style="width:84px"><img src="screens/badge-withdrawn.webp" width="126" height="41" alt="Withdrawn"></button>
+          <div popover id="zoom-badge-withdrawn">
+            <button type="button" popovertarget="zoom-badge-withdrawn" popovertargetaction="hide">Close ×</button>
+            <img src="screens/badge-withdrawn.webp" width="126" height="41" alt="Withdrawn">
+          </div>
+          <button class="capture" type="button" popovertarget="zoom-badge-closed" aria-label="Enlarge · Closed" style="width:60px"><img src="screens/badge-closed.webp" width="90" height="41" alt="Closed"></button>
+          <div popover id="zoom-badge-closed">
+            <button type="button" popovertarget="zoom-badge-closed" popovertargetaction="hide">Close ×</button>
+            <img src="screens/badge-closed.webp" width="90" height="41" alt="Closed">
+          </div>
+        </figure>
+        <figure class="guide-shot">
+          <figcaption>Options after the deadline</figcaption>
+          <button class="capture" type="button" popovertarget="zoom-offer-expired" aria-label="Enlarge · Options after the deadline" style="width:820px"><img src="screens/offer-expired.webp" width="1230" height="564" alt="Options after the deadline"></button>
+          <div popover id="zoom-offer-expired">
+            <button type="button" popovertarget="zoom-offer-expired" popovertargetaction="hide">Close ×</button>
+            <img src="screens/offer-expired.webp" width="1230" height="564" alt="Options after the deadline">
+          </div>
+        </figure>
       </div>
     </section>
 

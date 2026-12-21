@@ -76,94 +76,6 @@
     .step li { margin-bottom: 0.35rem; }
     .tip { margin-top: 0.85rem; padding: 0.65rem 0.85rem; background: var(--color-warn-bg); border-radius: 8px; color: #78350F !important; font-size: 0.84rem !important; }
 
-    /* ---------- illustrated screens (mock app UI) ---------- */
-    .shot { position: relative; background: #FFFDF5; border: 1px solid var(--color-rule); border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(30,58,138,0.10); overflow: hidden; }
-    .shot-label { position: absolute; top: 10px; right: 14px; font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-soft); }
-    .callout { position: absolute; width: 24px; height: 24px; border-radius: 50%; background: var(--color-accent); color: #fff; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(180,83,9,0.35); z-index: 3; }
-    .callout.inline { position: static; display: inline-flex; width: 18px; height: 18px; font-size: 0.62rem; margin-left: 6px; vertical-align: middle; box-shadow: none; }
-    .ring { outline: 2.5px solid var(--color-accent); outline-offset: 3px; border-radius: 8px; }
-    .num { color: var(--color-accent); font-weight: 600; }
-
-    .ui { font-family: var(--font-sans); color: #1F2937; font-size: 12px; }
-    .ui .card { background: #fff; border: 1px solid #E5E7EB; border-radius: 10px; }
-    .ui .field { border: 1px solid #9CA3AF; border-radius: 6px; padding: 9px 10px; position: relative; background: #fff; font-weight: 600; color: #1E3A8A; display: flex; justify-content: space-between; }
-    .ui .field small { position: absolute; top: -7px; left: 8px; background: #fff; padding: 0 4px; font-size: 9px; font-weight: 500; color: #374151; }
-    .ui .field.plain { font-weight: 400; color: #111827; }
-    .ui .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 6px 12px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; border: none; position: relative; }
-    .ui .btn-outline { background: #fff; color: #1E40AF; border: 1px solid currentColor; }
-    .ui .btn-tonal { background: #E0E7FF; color: #1E40AF; }
-    .ui .btn-flat { background: #1E40AF; color: #fff; }
-    .ui .btn-text { background: transparent; color: #1E40AF; }
-    .ui .btn-grey { background: transparent; color: #374151; }
-    .ui .btn-danger { background: transparent; color: #DC2626; }
-    .ui .btn-small { padding: 4px 9px; font-size: 9.5px; }
-    .ui .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid currentColor; }
-    .ui .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 3px 9px; font-size: 10.5px; font-weight: 500; white-space: nowrap; }
-    .ui .chip-ok { background: #16A34A; color: #fff; }
-    .ui .chip-warn { background: var(--color-warn-bg); color: #92400E; }
-    .ui .chip-grey { background: #F3F4F6; color: #9CA3AF; border: 1px solid #E5E7EB; }
-    .ui .chip-info { background: #DBEAFE; color: #1E40AF; }
-    .ui .chip-tbd { background: #E0E8E6; color: #003D33; font-weight: 600; }
-    .ui .chip-due { background: #DCFCE7; color: #166534; font-weight: 700; font-size: 9.5px; }
-    .ui .chip-later { background: #FEF3C7; color: #92400E; font-weight: 700; font-size: 9.5px; }
-    .ui .dlg { background: #fff; border-radius: 10px; box-shadow: 0 12px 32px rgba(15,23,42,0.28); overflow: hidden; }
-    .ui .dlg-head { background: var(--app-header); color: #fff; padding: 12px 16px; font-family: var(--font-mono); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
-    .ui .dlg-head.plain { background: #fff; color: #111827; font-family: var(--font-sans); font-size: 15px; padding: 14px 16px 4px; }
-    .ui .dlg-head .x { margin-left: auto; opacity: 0.85; }
-    .ui .dlg-body { padding: 14px 16px; }
-    .ui .label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #4B5563; margin: 10px 0 4px; }
-    .ui table { width: 100%; border-collapse: collapse; }
-    .ui td { padding: 6px 8px; border-bottom: 1px solid #F1F5F9; font-size: 11px; vertical-align: top; }
-    .ui td:first-child { color: #4B5563; }
-    .ui .grid-head { background: linear-gradient(100deg, #1E3A8A, #6D28D9 60%, #1F2937); color: #fff; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-    .ui .grid-head th { padding: 9px 8px; text-align: left; font-weight: 600; }
-    .ui .row td { padding: 7px 8px; }
-    .ui .name { font-weight: 600; color: #111827; }
-    .ui .sub { font-size: 9.5px; color: #6B7280; }
-    .ui .menu { position: absolute; background: #fff; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,0.25); padding: 6px 0; width: 290px; z-index: 2; }
-    .ui .menu-item { padding: 7px 14px; display: flex; gap: 10px; align-items: flex-start; }
-    .ui .menu-item b { display: block; font-size: 11.5px; font-weight: 500; color: #111827; }
-    .ui .menu-item span { font-size: 9.5px; color: #6B7280; }
-    .ui .caption { font-size: 10px; color: #6B7280; line-height: 1.45; }
-    .ui .ico { width: 14px; height: 14px; flex: none; }
-    .ui .email { border: 1px solid #E5E7EB; border-radius: 8px; padding: 14px 16px; font-size: 11.5px; line-height: 1.55; background: #fff; }
-    .ui .email p { margin-bottom: 8px; }
-    .ui .email .subj { font-size: 10px; color: #6B7280; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #F1F5F9; }
-    .ui .email .subj b { color: #111827; font-weight: 600; }
-    .ui .email .staff { display: inline-block; font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.14em; text-transform: uppercase; color: #6B7280; background: #F1F5F9; border-radius: 4px; padding: 2px 6px; margin-bottom: 8px; }
-    .ui .email table th { background: #245c54; color: #fff; padding: 6px 8px; font-size: 10px; font-weight: 600; text-align: center; }
-    .ui .email table td { text-align: center; color: #1F2937; }
-    .ui .desc { background: #F8FAFC; border-left: 3px solid #CBD5E1; padding: 6px 10px; color: #64748B; font-style: italic; margin-bottom: 8px; }
-    .ui .tabs { display: flex; border-bottom: 1px solid #E5E7EB; padding: 0 8px; }
-    .ui .tab { padding: 10px 14px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #6B7280; display: inline-flex; align-items: center; gap: 6px; }
-    .ui .tab.on { color: #111827; border-bottom: 2px solid #1E40AF; }
-    .ui .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-alert); }
-    .ui .dot.corner { position: absolute; top: -3px; right: -3px; box-shadow: 0 0 0 2px #FFFDF5; }
-    .ui .mini { font-size: 10px; color: #6B7280; line-height: 1.5; margin-bottom: 10px; }
-    .ui .status-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-
-    .schedule-shot .table-scroll { overflow-x: auto; }
-    .schedule-shot table { min-width: 530px; color: #17283E; }
-    .schedule-shot .grid-head { background:
-    url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='15' cy='15' r='3' fill='rgba(255,255,255,0.07)'/%3E%3Ccircle cx='45' cy='10' r='2' fill='rgba(255,255,255,0.05)'/%3E%3Ccircle cx='30' cy='40' r='4' fill='rgba(255,255,255,0.06)'/%3E%3Ccircle cx='8' cy='48' r='2.5' fill='rgba(255,255,255,0.04)'/%3E%3Ccircle cx='52' cy='35' r='1.5' fill='rgba(255,255,255,0.08)'/%3E%3Ccircle cx='38' cy='55' r='2' fill='rgba(255,255,255,0.05)'/%3E%3Ccircle cx='22' cy='28' r='1' fill='rgba(255,255,255,0.06)'/%3E%3C/svg%3E"),
-    linear-gradient(135deg, #01579B 0%, #7A003C 45%, #263238 100%); }
-    .schedule-shot td { padding: 9px 8px; white-space: nowrap; }
-    .schedule-shot .study-time { border-inline-start: 2px solid #DCE5EF; padding-inline-start: 6px; }
-    .schedule-shot .participant-study { display: flex; gap: 12px; }
-    .schedule-shot .family-details { flex: 1; }
-    .schedule-shot .study-details { flex: 0 0 36%; }
-    .schedule-shot .child-name, .schedule-shot .study-name { font-size: 12.5px; }
-    .schedule-shot .study-name, .schedule-shot .contact-email { color: #1E40AF; }
-    .schedule-shot .parent-details { margin: 3px 0 0 6px; }
-    .schedule-shot .detail-icon { margin-inline-start: 2px; color: #1E40AF; }
-    .schedule-shot .status, .schedule-shot .actions, .schedule-shot .expand { vertical-align: middle; }
-    .schedule-shot .action-row { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
-    .schedule-shot .icon-btn { width: 24px; height: 24px; border: 0; border-radius: 6px; color: #1E40AF; }
-    .schedule-shot .icon-btn.tonal { background: #E0E7FF; }
-    .schedule-shot .follow-up { padding-inline: 2px; letter-spacing: normal; text-transform: none; }
-    .schedule-shot .expand { text-align: center; }
-    .schedule-shot .callout.inline { flex: none; }
-
     /* ---------- reference cards ---------- */
     .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem; }
     .ref { background: var(--color-paper-2); border: 1px solid var(--color-rule); border-left: 3px solid var(--color-accent); border-radius: 10px; padding: 1rem 1.1rem; box-shadow: 0 1px 3px rgba(30,58,138,0.08); }
@@ -174,13 +86,14 @@
     .section-title { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin: 2.5rem 0 0.25rem; padding-top: 2rem; border-top: 1px solid var(--color-rule); }
     footer { margin-top: 1.5rem; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--color-soft); line-height: 1.6; }
   </style>
+  <link rel="stylesheet" href="screens.css">
 </head>
 <body>
   <div class="frame">
     <p class="eyebrow">Guide · DRDB v3.3 · Researcher view</p>
     <h1>Bringing Families Back: Deferred Follow-ups and Revisit Families</h1>
     <p class="lede">Recruiting infants and young children rarely goes in a straight line. Caregivers miss emails, babies get colds the week of the visit, and a family that says "not right now" often means "ask us again in a month". DRDB has two tools for these moments. <strong>Deferred follow-ups</strong> keep a "later" answer from getting lost. <strong>Revisit families</strong> lets you invite a child back to a study after their earlier invitation closed.</p>
-    <p class="note">The screens below are illustrations of the real pages. Every family, child, researcher and study in them is made up.</p>
+    <p class="note">These examples use DRDB screens and email templates with fictional data. Select any screenshot to enlarge it.</p>
 
     <nav class="toc">
       <a href="#context">When to use which</a>
@@ -319,84 +232,24 @@
         <h3>Record the caregiver's "later"</h3>
         <ol>
           <li>Open <strong>Study appointments</strong>, select <strong>TBD</strong> under <strong>Status</strong>, and click <strong>Search</strong>. Add the study name or family ID if you need to narrow the results. Choose <strong>Rescheduling</strong> if the family is arranging a new time for an existing visit.</li>
-          <li>On the open invitation, click <strong>Defer follow-up</strong> in the <strong>Actions</strong> column (<span class="num">1</span>). The <strong>Follow-ups</strong> shortcut can also surface open invitations with this action.</li>
-          <li>Enter the agreed <strong>Follow-up date</strong>, up to a year ahead (<span class="num">2</span>). Add any useful details, such as the caregiver’s preferred contact method or time of day (<span class="num">3</span>), then click <strong>Save</strong>.</li>
+          <li>On the open invitation, click <strong>Defer follow-up</strong> in the <strong>Actions</strong> column. The <strong>Follow-ups</strong> shortcut can also surface open invitations with this action.</li>
+          <li>Enter the agreed <strong>Follow-up date</strong>, up to a year ahead. Add any useful details, such as the caregiver’s preferred contact method or time of day, then click <strong>Save</strong>.</li>
         </ol>
         <p class="tip">For age-window timing, use the day the infant enters the study's age group, not the day you'd like to test them. That leaves time to schedule a visit inside the window.</p>
       </div>
-      <div class="shot ui" style="padding: 30px 22px 22px;">
-        <span class="shot-label">Study appointments · Status = TBD</span>
-        <div class="card schedule-shot">
-          <div class="table-scroll">
-            <table aria-label="Example study appointments table with an open invitation">
-              <thead>
-                <tr class="grid-head"><th scope="col">Study time</th><th scope="col">Participant and study</th><th scope="col">Status</th><th scope="col">Actions</th><th scope="col" aria-label="Details"></th></tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><div class="study-time">Not available</div></td>
-                  <td>
-                    <div class="participant-study">
-                      <div class="family-details">
-                        <strong class="child-name">Nora Ahmadi</strong> <span class="sub">2m, F</span>
-                        <div class="parent-details">
-                          <div><strong>Parent:</strong> Leila Ahmadi <span class="sub">Family ID 1042</span>
-                            <span class="detail-icon" aria-hidden="true">❐</span>
-                            <span class="detail-icon" aria-hidden="true">▤</span>
-                          </div>
-                          <div class="sub"><strong>Phone:</strong> (905) 555-0142</div>
-                          <div class="sub"><strong>Email:</strong> leila@example.com</div>
-                        </div>
-                      </div>
-                      <div class="study-details">
-                        <strong class="study-name">Baby Faces</strong>
-                        <div><strong>Infant Learning Lab</strong></div>
-                        <div class="sub"><strong>E1:</strong> Maya Patel</div>
-                        <div class="sub contact-email">maya@example.com <span class="detail-icon" aria-hidden="true">❐</span></div>
-                        <div class="sub">(905) 555-0108 <span class="detail-icon" aria-hidden="true">❐</span></div>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="status"><span class="chip chip-tbd">TBD</span></td>
-                  <td class="actions">
-                    <div class="action-row">
-                      <span class="icon-btn tonal" role="img" aria-label="Update appointment">
-                        <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                          <path d="M11 17H4V4h12v5M4 8h12M7 2v4m6-4v4M11 15l5-5 2 2-5 5h-2z"/>
-                        </svg>
-                      </span>
-                      <span class="icon-btn" role="img" aria-label="Email family">
-                        <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                          <rect x="2" y="4" width="16" height="12" rx="2"/><path d="m3 6 7 5 7-5"/>
-                        </svg>
-                      </span>
-                    </div>
-                    <div class="action-row">
-                      <span class="btn btn-text btn-small follow-up ring">
-                        <svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                          <path d="M3 7h13M6 2v4m7-4v4M9 16H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4"/>
-                          <circle cx="14" cy="14" r="4.5"/><path d="M14 11.5V14l1.7 1"/>
-                        </svg>
-                        Defer follow-up
-                      </span><span class="callout inline">1</span>
-                    </div>
-                  </td>
-                  <td class="expand"><span role="img" aria-label="Show appointment details">⌄</span></td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+      <figure class="guide-shot">
+        <figcaption>Defer follow-up on an open invitation</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-table-young" aria-label="Enlarge · Defer follow-up in Actions" style="width:1110px"><img src="screens/table-young.webp" width="1665" height="242" alt="Defer follow-up in Actions"></button>
+        <div popover id="zoom-table-young">
+          <button type="button" popovertarget="zoom-table-young" popovertargetaction="hide">Close ×</button>
+          <img src="screens/table-young.webp" width="1665" height="242" alt="Defer follow-up in Actions">
         </div>
-        <div class="dlg" style="max-width: 400px; margin: 18px 0 0 auto;">
-          <div class="dlg-head plain">Defer follow-up</div>
-          <div class="dlg-body">
-            <p class="mini">The invitation stays open. Once the follow-up is due, the researcher who last updated it (or the lab account, if they have left) gets a daily reminder.</p>
-            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 12px;"><div class="field plain ring" style="flex: 1;"><small>Follow-up date</small>2027-01-04 <span>▦</span></div><span class="callout inline">2</span></div>
-            <div style="display: flex; align-items: flex-start; gap: 6px;"><div class="field plain ring" style="flex: 1; min-height: 52px; font-size: 11px;"><small>Follow-up note (optional)</small>Nora turns 3 months on Jan 4. Mum prefers texts in the afternoon.</div><span class="callout inline">3</span></div>
-            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px;"><span class="btn btn-grey">Cancel</span><span class="btn btn-flat">Save</span></div>
-          </div>
+        <button class="capture" type="button" popovertarget="zoom-defer-form" aria-label="Enlarge · Follow-up date and note" style="width:520px"><img src="screens/defer-form.webp" width="780" height="465" alt="Follow-up date and note"></button>
+        <div popover id="zoom-defer-form">
+          <button type="button" popovertarget="zoom-defer-form" popovertargetaction="hide">Close ×</button>
+          <img src="screens/defer-form.webp" width="780" height="465" alt="Follow-up date and note">
         </div>
-      </div>
+      </figure>
     </section>
 
     <!-- D2 -->
@@ -404,7 +257,7 @@
       <div>
         <p class="step-num">Step 2</p>
         <h3>While you wait</h3>
-        <p>Nothing goes to the family. The invitation stays open, and the status cell shows when to call back (<span class="num">4</span>). Hover the chip to read the note.</p>
+        <p>Nothing goes to the family. The invitation stays open, and the status cell shows when to call back. Hover the chip to read the note.</p>
         <ul>
           <li><strong>It won't close for inactivity.</strong> A deferred invitation is never closed automatically, even after its date passes. Someone has to act on it.</li>
           <li><strong>The family stays with your lab</strong>, so another lab can't book them in the meantime.</li>
@@ -412,22 +265,19 @@
         </ul>
         <p>Use <strong>Manage follow-up</strong> in the appointment row to change the date or remove the deferral.</p>
       </div>
-      <div class="shot ui">
-        <span class="shot-label">Status cell</span>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-          <div class="card" style="padding: 16px; text-align: center;">
-            <div class="label" style="margin-top: 0;">Before the date</div>
-            <div class="status-cell" style="margin-top: 10px;"><span class="chip chip-tbd">TBD</span><span class="chip chip-later ring">Follow up Jan 4</span></div>
-            <div style="margin-top: 18px;"><span class="callout inline" style="margin: 0;">4</span></div>
-            <div class="caption" style="margin-top: 10px; background: #1F2937; color: #F9FAFB; border-radius: 6px; padding: 6px 8px; text-align: left;">Nora turns 3 months on Jan 4. Mum prefers texts in the afternoon.</div>
-          </div>
-          <div class="card" style="padding: 16px; text-align: center;">
-            <div class="label" style="margin-top: 0;">On or after the date</div>
-            <div class="status-cell" style="margin-top: 10px;"><span class="chip chip-tbd">TBD</span><span class="chip chip-due">Follow-up due</span></div>
-            <p class="caption" style="margin-top: 18px; text-align: left;">The invitation is back in <b>Follow-ups</b>, and the reminders in step 3 start.</p>
-          </div>
+      <figure class="guide-shot">
+        <figcaption>Follow-up status before and on the due date</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-table-defer" aria-label="Enlarge · Upcoming follow-up" style="width:144px"><img src="screens/table-defer.webp" width="216" height="182" alt="Upcoming follow-up"></button>
+        <div popover id="zoom-table-defer">
+          <button type="button" popovertarget="zoom-table-defer" popovertargetaction="hide">Close ×</button>
+          <img src="screens/table-defer.webp" width="216" height="182" alt="Upcoming follow-up">
         </div>
-      </div>
+        <button class="capture" type="button" popovertarget="zoom-table-due" aria-label="Enlarge · Due follow-up" style="width:144px"><img src="screens/table-due.webp" width="216" height="182" alt="Due follow-up"></button>
+        <div popover id="zoom-table-due">
+          <button type="button" popovertarget="zoom-table-due" popovertargetaction="hide">Close ×</button>
+          <img src="screens/table-due.webp" width="216" height="182" alt="Due follow-up">
+        </div>
+      </figure>
     </section>
 
     <!-- D3 -->
@@ -435,39 +285,27 @@
       <div>
         <p class="step-num">Step 3</p>
         <h3>When the date arrives, DRDB reminds you</h3>
-        <p>On the <strong>Schedule studies</strong> page, select the study. A red dot on <strong>Revisit families</strong> (<span class="num">5</span>) means at least one deferred follow-up for that study is due today. Hover it to see how many.</p>
-        <p>The researcher who last updated each invitation also gets a <strong>reminder email</strong> each morning listing their due follow-ups (<span class="num">6</span>). If that person has left the lab, the email goes to the lab account. The emails continue daily until someone books the visit, sets a new date, or marks the follow-up attempted.</p>
+        <p>On the <strong>Schedule studies</strong> page, select the study. A red dot on <strong>Revisit families</strong> means at least one deferred follow-up for that study is due today. Hover it to see how many.</p>
+        <p>The researcher who last updated each invitation also gets a <strong>reminder email</strong> each morning listing their due follow-ups. If that person has left the lab, the email goes to the lab account. The emails continue daily until someone books the visit, sets a new date, or marks the follow-up attempted.</p>
         <p>A family isn't counted as due if they asked not to be contacted, or if their next-contact date hasn't come yet.</p>
       </div>
       <div style="display: grid; gap: 14px;">
-        <div class="shot ui">
-          <span class="shot-label">Schedule studies</span>
-          <div style="max-width: 440px;">
-            <div class="field"><small>Select Study Active in View</small>Baby Faces <span>▾</span></div>
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px; gap: 10px;">
-              <span style="display: flex; align-items: center; gap: 8px; color: #374151;"><span style="width: 26px; height: 14px; border-radius: 999px; background: #D1D5DB; display: inline-block;"></span>Hide phone-only families (no email)</span>
-              <span style="display: inline-flex; align-items: center;"><span class="btn btn-tonal ring">
-                <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/></svg>
-                Revisit families<span class="dot corner"></span>
-              </span><span class="callout inline">5</span></span>
-            </div>
-            <div style="text-align: right; margin-top: 8px;"><span class="caption" style="background: #374151; color: #fff; border-radius: 4px; padding: 3px 7px;">2 deferred follow-ups due</span></div>
+        <figure class="guide-shot">
+          <figcaption>Revisit families with a reminder dot</figcaption>
+          <button class="capture" type="button" popovertarget="zoom-study-early" aria-label="Enlarge · Revisit families with a reminder dot" style="width:544px"><img src="screens/study-early.webp" width="816" height="279" alt="Revisit families with a reminder dot"></button>
+          <div popover id="zoom-study-early">
+            <button type="button" popovertarget="zoom-study-early" popovertargetaction="hide">Close ×</button>
+            <img src="screens/study-early.webp" width="816" height="279" alt="Revisit families with a reminder dot">
           </div>
-        </div>
-        <div class="shot ui">
-          <span class="shot-label">Daily email · Jan 5 <span class="callout inline">6</span></span>
-          <div class="email">
-            <div class="subj">From: <b>Infant Cognition Lab</b> · Subject: <b>Deferred follow-ups due</b></div>
-            <span class="staff">Staff reminder</span>
-            <p>Hi Priya,</p>
-            <p>Open Deferred Follow-ups for the study in DRDB to review contact preferences and notes. After you reach out, select Mark follow-up attempted to stop daily reminders.</p>
-            <table>
-              <tr><th>Study</th><th>Parent</th><th>Follow-up date</th></tr>
-              <tr><td>Baby Faces</td><td>Leila Ahmadi</td><td>2027-01-04</td></tr>
-            </table>
-            <p class="caption" style="margin: 8px 0 0;">Marcus Bell's follow-up is unassigned, so it goes in a separate email to the lab account.</p>
+        </figure>
+        <figure class="guide-shot">
+          <figcaption>Daily reminder for deferred follow-ups</figcaption>
+          <button class="capture" type="button" popovertarget="zoom-email-due" aria-label="Enlarge · Daily reminder for deferred follow-ups" style="width:900px"><img src="screens/email-due.webp" width="1350" height="903" alt="Daily reminder for deferred follow-ups"></button>
+          <div popover id="zoom-email-due">
+            <button type="button" popovertarget="zoom-email-due" popovertargetaction="hide">Close ×</button>
+            <img src="screens/email-due.webp" width="1350" height="903" alt="Daily reminder for deferred follow-ups">
           </div>
-        </div>
+        </figure>
       </div>
     </section>
 
@@ -476,33 +314,21 @@
       <div>
         <p class="step-num">Step 4</p>
         <h3>Work through the Deferred follow-ups tab</h3>
-        <p>Click <strong>Revisit families</strong>. When anything is due, the dialog opens on the <strong>Deferred follow-ups</strong> tab, whose title shows how many families are waiting (<span class="num">7</span>). The list covers the selected study only.</p>
+        <p>Click <strong>Revisit families</strong>. When anything is due, the dialog opens on the <strong>Deferred follow-ups</strong> tab, whose title shows how many families are waiting. The list covers the selected study only.</p>
         <ul>
-          <li>Rows are ordered by date, so overdue and due families come first. <strong>Due</strong> rows show the caregiver's email and phone (<span class="num">8</span>), so you can call straight from the list.</li>
+          <li>Rows are ordered by date, so overdue and due families come first. <strong>Due</strong> rows show the caregiver's email and phone, so you can call straight from the list.</li>
           <li><strong>Researcher</strong> is who last updated the invitation. <em>Unassigned</em> means that person is no longer active in the lab, and anyone can pick the family up.</li>
           <li>Rows that aren't due yet are listed too, so you can see what's coming up.</li>
         </ul>
       </div>
-      <div class="shot ui" style="padding: 30px 18px 22px;">
-        <span class="shot-label">Deferred follow-ups · Jan 5</span>
-        <div class="dlg">
-          <div class="dlg-head">
-            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/></svg>
-            Revisit families · Baby Faces <span class="x">✕</span>
-          </div>
-          <div class="tabs"><span class="tab">Revisit candidates</span><span class="tab on ring">Deferred follow-ups (3 families) <span class="dot"></span></span><span class="callout inline" style="align-self: center;">7</span></div>
-          <div class="dlg-body">
-            <p class="mini">Families who said they can't take part right now but could later. Their invitation stays open and the family stays with your lab until the follow-up date. Rows marked <b>Due</b> have reached that date: contact the family, then <b>Book</b> the visit, or use <b>Manage</b> to change the date or mark the follow-up attempted (which stops the daily reminder emails).</p>
-            <table>
-              <tr class="grid-head"><th>Family</th><th>Follow-up date</th><th>Researcher</th><th>Note</th><th>Actions</th></tr>
-              <tr class="row"><td><div class="name">Marcus Bell</div><div class="sub">Family 2318</div><div class="sub">m.bell@example.org · (905) 555-0187</div></td><td><span class="chip chip-warn" style="font-size: 9.5px;">Due</span><div style="margin-top: 3px;">2027-01-02</div></td><td>Unassigned</td><td class="sub" style="max-width: 170px;">Twins had RSV in December. Call after the holidays once both are well.</td><td style="white-space: nowrap;"><span class="btn btn-flat btn-small">▣ Book</span> <span class="btn btn-tonal btn-small">Manage</span></td></tr>
-              <tr class="row"><td><div class="name">Leila Ahmadi</div><div class="sub">Family 4471</div><div class="sub ring" style="display: inline-block; padding: 0 2px;">leila.a@example.org · (905) 555-0142</div><span class="callout inline">8</span></td><td><span class="chip chip-warn" style="font-size: 9.5px;">Due</span><div style="margin-top: 3px;">2027-01-04</div></td><td>Priya Raman</td><td class="sub" style="max-width: 170px;">Nora turns 3 months on Jan 4. Mum prefers texts in the afternoon.</td><td style="white-space: nowrap;"><span class="btn btn-flat btn-small">▣ Book</span> <span class="btn btn-tonal btn-small">Manage</span></td></tr>
-              <tr class="row"><td><div class="name">Daniel Okonkwo</div><div class="sub">Family 3925</div></td><td><div>2027-03-01</div></td><td>Sam Wu</td><td class="sub" style="max-width: 170px;">Starting daycare in January. Mornings hard; try March.</td><td style="white-space: nowrap;"><span class="btn btn-flat btn-small">▣ Book</span> <span class="btn btn-tonal btn-small">Manage</span></td></tr>
-            </table>
-            <div style="display: flex; justify-content: flex-end; gap: 18px; align-items: center; margin-top: 10px;" class="caption">Items per page: 10 ▾ <span>1–3 of 3</span></div>
-          </div>
+      <figure class="guide-shot">
+        <figcaption>Deferred follow-ups ordered by date</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-deferred" aria-label="Enlarge · Deferred follow-ups ordered by date" style="width:1100px"><img src="screens/deferred.webp" width="1650" height="849" alt="Deferred follow-ups ordered by date"></button>
+        <div popover id="zoom-deferred">
+          <button type="button" popovertarget="zoom-deferred" popovertargetaction="hide">Close ×</button>
+          <img src="screens/deferred.webp" width="1650" height="849" alt="Deferred follow-ups ordered by date">
         </div>
-      </div>
+      </figure>
     </section>
 
     <!-- D5 -->
@@ -512,34 +338,20 @@
         <h3>Contact the caregiver, then close the loop</h3>
         <p>Every due follow-up should end in one of three actions:</p>
         <ul>
-          <li><strong>Book</strong> (<span class="num">9</span>): the family is ready. The usual schedule dialog opens on the <em>same</em> invitation, with the child and study filled in. Saving it as <em>Confirmed</em> clears the deferral and removes the row. No re-engagement is needed, because the invitation never closed.</li>
+          <li><strong>Book</strong>: the family is ready. The usual schedule dialog opens on the <em>same</em> invitation, with the child and study filled in. Saving it as <em>Confirmed</em> clears the deferral and removes the row. No re-engagement is needed, because the invitation never closed.</li>
           <li><strong>Manage → new date → Save</strong>: the caregiver needs more time ("after the move", "once he's walking"). The follow-up goes back to waiting.</li>
-          <li><strong>Manage → Mark follow-up attempted</strong> (<span class="num">10</span>): you left a voicemail or sent a text and heard nothing back. Reminders stop and the usual 13-day clock restarts. If the family replies, book them as normal. If not, the invitation closes as <em>Deferred — lapsed</em> and the child shows up under Revisit families.</li>
+          <li><strong>Manage → Mark follow-up attempted</strong>: you left a voicemail or sent a text and heard nothing back. Reminders stop and the usual 13-day clock restarts. If the family replies, book them as normal. If not, the invitation closes as <em>Deferred — lapsed</em> and the child shows up under Revisit families.</li>
         </ul>
         <p><strong>Remove deferral</strong> takes the date off and makes the invitation an ordinary open invitation again.</p>
       </div>
-      <div class="shot ui" style="padding: 30px 22px 22px;">
-        <span class="shot-label">Book · Manage · Jan 5</span>
-        <div style="display: flex; justify-content: flex-start; gap: 6px; align-items: center; margin-bottom: 16px;">
-          <span class="caption">Leila Ahmadi · Due</span><span style="flex: 1;"></span>
-          <span class="btn btn-flat btn-small ring">▣ Book</span><span class="callout inline">9</span>
-          <span class="btn btn-tonal btn-small" style="margin-left: 8px;">Manage</span>
+      <figure class="guide-shot">
+        <figcaption>Manage a deferred follow-up</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-manage" aria-label="Enlarge · Manage a deferred follow-up" style="width:520px"><img src="screens/manage.webp" width="780" height="531" alt="Manage a deferred follow-up"></button>
+        <div popover id="zoom-manage">
+          <button type="button" popovertarget="zoom-manage" popovertargetaction="hide">Close ×</button>
+          <img src="screens/manage.webp" width="780" height="531" alt="Manage a deferred follow-up">
         </div>
-        <div class="dlg" style="max-width: 460px; margin-left: auto;">
-          <div class="dlg-head plain">Manage deferred follow-up</div>
-          <div class="dlg-body">
-            <p class="mini">The invitation stays open. Once the follow-up is due, the researcher who last updated it (or the lab account, if they have left) gets a daily reminder.</p>
-            <div class="field plain" style="margin-bottom: 12px;"><small>Follow-up date</small>2027-01-04 <span>▦</span></div>
-            <div class="field plain" style="min-height: 52px; font-size: 11px;"><small>Follow-up note (optional)</small>Nora turns 3 months on Jan 4. Mum prefers texts in the afternoon.</div>
-            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px;">
-              <span class="btn btn-danger">Remove deferral</span>
-              <span class="btn btn-tonal ring">Mark follow-up attempted</span><span class="callout inline">10</span>
-              <span style="flex: 1;"></span>
-              <span class="btn btn-grey">Cancel</span><span class="btn btn-flat">Save</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      </figure>
     </section>
 
     <!-- ================= PART 2: REVISIT ================= -->
@@ -655,23 +467,17 @@
       <div>
         <p class="step-num">Step 1</p>
         <h3>Open Revisit families</h3>
-        <p>On the <strong>Schedule studies</strong> page, select a study. The <strong>Revisit families</strong> button sits beside the phone-only filter (<span class="num">1</span>). It stays greyed out until a study is selected.</p>
+        <p>On the <strong>Schedule studies</strong> page, select a study. The <strong>Revisit families</strong> button sits beside the phone-only filter. It stays greyed out until a study is selected.</p>
         <p>The dialog has two tabs: <strong>Revisit candidates</strong> (this part) and <strong>Deferred follow-ups</strong> (Part 1). Both cover only the selected study.</p>
       </div>
-      <div class="shot ui">
-        <span class="shot-label">Schedule studies</span>
-        <div style="max-width: 440px;">
-          <div class="field"><small>Select Study Active in View</small>Word Learning in Toddlers <span>▾</span></div>
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px; gap: 10px;">
-            <span style="display: flex; align-items: center; gap: 8px; color: #374151;"><span style="width: 26px; height: 14px; border-radius: 999px; background: #D1D5DB; display: inline-block;"></span>Hide phone-only families (no email)</span>
-            <span class="btn btn-tonal ring">
-              <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/></svg>
-              Revisit families
-            </span><span class="callout inline">1</span>
-          </div>
-          <div style="display: flex; justify-content: flex-end; gap: 14px; margin-top: 10px; font-family: var(--font-mono); font-size: 14px; color: #374151;">‹ <b>1 / 48</b> ›</div>
+      <figure class="guide-shot">
+        <figcaption>Revisit families for the selected study</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-study-later" aria-label="Enlarge · Revisit families for the selected study" style="width:544px"><img src="screens/study-later.webp" width="816" height="279" alt="Revisit families for the selected study"></button>
+        <div popover id="zoom-study-later">
+          <button type="button" popovertarget="zoom-study-later" popovertargetaction="hide">Close ×</button>
+          <img src="screens/study-later.webp" width="816" height="279" alt="Revisit families for the selected study">
         </div>
-      </div>
+      </figure>
     </section>
 
     <!-- R2 -->
@@ -683,33 +489,17 @@
         <ul>
           <li><strong>Earlier outcome</strong> filters by how the last invitation ended: no response recorded, deferred — lapsed, declined, other, or unknown.</li>
           <li><strong>Outcome</strong> shows how it ended. Invitations closed before v3.3.0 show <em>Unknown (historical)</em>, because the database didn't record how they closed.</li>
-          <li><strong>Re-engagement</strong> holds one button per row (<span style="color: var(--color-ok); font-weight: 600;">2</span>). It reads <strong>Eligible · Book</strong> when the child can come back, or shows why they can't, such as having aged out of every age group (<span class="num">3</span>). Hover to see every reason.</li>
+          <li><strong>Re-engagement</strong> holds one button per row. It reads <strong>Eligible · Book</strong> when the child can come back, or shows why they can't, such as having aged out of every age group. Hover to see every reason.</li>
         </ul>
       </div>
-      <div class="shot ui" style="padding: 30px 18px 22px;">
-        <span class="shot-label">Revisit families · Revisit candidates</span>
-        <div class="dlg">
-          <div class="dlg-head">
-            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/></svg>
-            Revisit families · Word Learning in Toddlers <span class="x">✕</span>
-          </div>
-          <div class="tabs"><span class="tab on">Revisit candidates</span><span class="tab">Deferred follow-ups (0 family)</span></div>
-          <div class="dlg-body">
-            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
-              <div class="field" style="width: 170px; font-weight: 500; color: #111827;"><small>Earlier outcome</small>All <span>▾</span></div>
-              <span class="caption">Children whose schedules for this study are closed and who did not take part.</span>
-            </div>
-            <table>
-              <tr class="grid-head"><th>Child</th><th>Parent · Family ID</th><th>Schedule created</th><th>Outcome</th><th>Re-engagement</th></tr>
-              <tr class="row"><td><div class="name">Maya Lindqvist</div><div class="sub">19.4 months</div></td><td>Hannah · <span class="sub">ID 1042</span></td><td>2026-10-29</td><td><span class="chip chip-info">No response recorded</span></td><td><span class="chip chip-ok ring">Eligible · Book ▣</span><span class="callout inline" style="background: var(--color-ok);">2</span></td></tr>
-              <tr class="row"><td><div class="name">Theo Okafor</div><div class="sub">22.1 months</div></td><td>Grace · <span class="sub">ID 2187</span></td><td>2026-09-12</td><td><span class="chip chip-warn">Deferred — lapsed</span></td><td><span class="chip chip-ok">Eligible · Book ▣</span></td></tr>
-              <tr class="row"><td><div class="name">Ruby Castellanos</div><div class="sub">20.8 months</div></td><td>Sofia · <span class="sub">ID 3310</span></td><td>2026-10-26</td><td><span class="chip" style="background: #FEE2E2; color: #B91C1C;">Declined</span></td><td><span class="chip chip-warn">⚠ Family only accepts online studies</span><span class="callout inline">3</span></td></tr>
-              <tr class="row"><td><div class="name">Jonah Byrne</div><div class="sub">25.3 months</div></td><td>Aoife · <span class="sub">ID 4098</span></td><td>2026-06-01</td><td><span class="chip chip-grey">Unknown (historical)</span></td><td><span class="chip chip-warn">⚠ Age 25.3 months is outside every age group</span></td></tr>
-            </table>
-            <div style="display: flex; justify-content: flex-end; gap: 18px; align-items: center; margin-top: 10px;" class="caption">Items per page: 10 ▾ <span>1–10 of 212</span><span>|‹ ‹ › ›|</span></div>
-          </div>
+      <figure class="guide-shot">
+        <figcaption>Eligible and blocked candidates</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-revisit" aria-label="Enlarge · Eligible and blocked candidates" style="width:1100px"><img src="screens/revisit.webp" width="1650" height="681" alt="Eligible and blocked candidates"></button>
+        <div popover id="zoom-revisit">
+          <button type="button" popovertarget="zoom-revisit" popovertargetaction="hide">Close ×</button>
+          <img src="screens/revisit.webp" width="1650" height="681" alt="Eligible and blocked candidates">
         </div>
-      </div>
+      </figure>
     </section>
 
     <!-- R3 -->
@@ -719,8 +509,8 @@
         <h3>Review the child, then choose</h3>
         <p>Clicking <strong>Eligible · Book</strong> opens a review of the family's contact history and the earlier invitation. Check how often the family has been contacted before inviting them again. Then choose one of two actions:</p>
         <ul>
-          <li><strong>Add to recruitment list</strong> (<span class="num">4</span>) keeps the child available for <strong>30 days</strong>. Anyone in the lab can find them in recruitment search during that time. Nothing is sent to the family.</li>
-          <li><strong>Direct book</strong> (<span class="num">5</span>) opens the schedule dialog right away:
+          <li><strong>Add to recruitment list</strong> keeps the child available for <strong>30 days</strong>. Anyone in the lab can find them in recruitment search during that time. Nothing is sent to the family.</li>
+          <li><strong>Direct book</strong> opens the schedule dialog right away:
             <ul>
               <li><strong>Pick a date and time</strong>: the caregiver agreed to a visit. Saved as <em>Confirmed</em>.</li>
               <li><strong>Follow up</strong>: no word from the family yet. Saved as <em>TBD</em>, and sends the follow-up email (step 4).</li>
@@ -729,47 +519,14 @@
         </ul>
         <p>Either way, the family opens first in the recruitment list on the Schedule studies page, with a <span class="chip chip-info" style="font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; background: #DBEAFE; color: #1E40AF;">Re-engagement</span> badge.</p>
       </div>
-      <div class="shot ui" style="padding: 30px 22px 120px;">
-        <span class="shot-label">Review dialog</span>
-        <div class="dlg" style="max-width: 520px; margin: 0 auto; overflow: visible;">
-          <div class="dlg-head" style="border-radius: 10px 10px 0 0;">
-            <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="5.5" r="2.6"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4"/></svg>
-            Revisit Maya for Word Learning in Toddlers <span class="x">✕</span>
-          </div>
-          <div class="dlg-body">
-            <div class="name" style="font-size: 13px;">Maya Lindqvist</div>
-            <div class="sub" style="font-size: 10.5px;">Parent: Hannah · Family ID 1042</div>
-            <div class="label">Family contact history</div>
-            <table>
-              <tr><td>Last recorded contact</td><td style="text-align: right;">2026-10-29</td></tr>
-              <tr><td>Contact log entries</td><td style="text-align: right;">2</td></tr>
-              <tr><td>Invitations closed with no response recorded</td><td style="text-align: right;">1</td></tr>
-            </table>
-            <div class="label">Earlier invitation</div>
-            <table>
-              <tr><td>Outcome</td><td><span class="chip chip-info">No response recorded</span></td></tr>
-              <tr><td>Schedule created</td><td>2026-10-29</td></tr>
-              <tr><td>Closed automatically</td><td>2026-11-11, after no update</td></tr>
-            </table>
-            <p class="caption" style="margin-top: 10px;"><b>Add to recruitment list</b> keeps the child available to anyone in the lab for 30 days and sends nothing. <b>Direct book</b> opens the schedule dialog now, where you can still cancel before anything is saved or sent.</p>
-            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; position: relative;">
-              <span class="btn btn-grey">Close</span>
-              <span class="callout inline" style="margin: 0 -4px 0 0; align-self: center;">4</span><span class="btn btn-text ring">Add to recruitment list</span>
-              <span class="callout inline" style="margin: 0 -4px 0 4px; align-self: center;">5</span><span class="btn btn-flat ring">▣ Direct book ▾</span>
-              <div class="menu" style="right: 0; top: 40px;">
-                <div class="menu-item">
-                  <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="#4B5563" stroke-width="1.6"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3"/></svg>
-                  <div><b>Pick a date and time</b><span>The family agreed to come</span></div>
-                </div>
-                <div class="menu-item">
-                  <svg class="ico" viewBox="0 0 16 16" fill="none" stroke="#4B5563" stroke-width="1.6"><rect x="1.5" y="3" width="13" height="10" rx="2"/><path d="M2 4l6 5 6-5"/></svg>
-                  <div><b>Follow up</b><span>No update from the family yet: send a follow-up email with the study details</span></div>
-                </div>
-              </div>
-            </div>
-          </div>
+      <figure class="guide-shot">
+        <figcaption>Review Maya’s history before choosing how to proceed</figcaption>
+        <button class="capture" type="button" popovertarget="zoom-review" aria-label="Enlarge · Review Maya’s history before choosing how to proceed" style="width:640px"><img src="screens/review.webp" width="960" height="948" alt="Review Maya’s history before choosing how to proceed"></button>
+        <div popover id="zoom-review">
+          <button type="button" popovertarget="zoom-review" popovertargetaction="hide">Close ×</button>
+          <img src="screens/review.webp" width="960" height="948" alt="Review Maya’s history before choosing how to proceed">
         </div>
-      </div>
+      </figure>
     </section>
 
     <!-- R4 -->
@@ -782,30 +539,22 @@
         <p class="tip">If the caregiver replies "yes, but not until spring", don't let the new invitation lapse again: record a deferred follow-up on it (Part 1).</p>
       </div>
       <div style="display: grid; gap: 14px;">
-        <div class="shot ui">
-          <span class="shot-label">Schedule dialog · Follow up</span>
-          <div class="card" style="padding: 12px 14px;">
-            <div style="display: flex; gap: 18px; font-size: 10.5px; color: #6B7280; margin-bottom: 10px;"><b style="color: #111827;">● Schedule a visit</b><span>② Email</span><span>③ Next Contact</span></div>
-            <div class="label" style="margin-top: 0;">Appointment details</div>
-            <table>
-              <tr class="grid-head"><th>Child</th><th>Study</th><th>Experimenter (E1)</th><th>Asst. (E2)</th><th>Status</th></tr>
-              <tr class="row"><td>Maya</td><td>Word Learning in Toddlers</td><td style="color: #9CA3AF;">E1 ▾</td><td style="color: #9CA3AF;">E2 ▾</td><td><span class="chip chip-grey" style="color: #6B7280;">Left a message</span></td></tr>
-            </table>
-            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;"><span class="btn btn-tonal">Create schedule</span><span class="btn btn-flat" style="opacity: 0.5;">Next</span></div>
+        <figure class="guide-shot">
+          <figcaption>Schedule a follow-up for Maya</figcaption>
+          <button class="capture" type="button" popovertarget="zoom-schedule" aria-label="Enlarge · Schedule a follow-up for Maya" style="width:1200px"><img src="screens/schedule.webp" width="1800" height="924" alt="Schedule a follow-up for Maya"></button>
+          <div popover id="zoom-schedule">
+            <button type="button" popovertarget="zoom-schedule" popovertargetaction="hide">Close ×</button>
+            <img src="screens/schedule.webp" width="1800" height="924" alt="Schedule a follow-up for Maya">
           </div>
-        </div>
-        <div class="shot ui">
-          <span class="shot-label">Follow-up email</span>
-          <div class="email">
-            <div class="subj">Subject: <b>Still interested? An invitation for Maya</b></div>
-            <p>Dear Hannah,</p>
-            <p>This is [your lab name]. We reached out a while ago about Maya taking part in one of our studies, and we haven't heard back. We understand that things get busy! We would still love to have you and Maya join us if you're interested.</p>
-            <p><b>Here is the information about the study again:</b></p>
-            <div class="desc">The study's own description, as written in Study settings, e.g. "Toddlers watch short videos of new objects being named while we record where they look…"</div>
-            <p>If you would like to take part, please reply to this email with some days and times that work for you. We will do our best to find a time that suits you and Maya.</p>
-            <p style="color: #9CA3AF; margin-bottom: 0;">[location or online note · your signature]</p>
+        </figure>
+        <figure class="guide-shot">
+          <figcaption>Follow-up email to Maya’s family</figcaption>
+          <button class="capture" type="button" popovertarget="zoom-email-follow" aria-label="Enlarge · Follow-up email to Maya’s family" style="width:720px"><img src="screens/email-follow.webp" width="1080" height="1055" alt="Follow-up email to Maya’s family"></button>
+          <div popover id="zoom-email-follow">
+            <button type="button" popovertarget="zoom-email-follow" popovertargetaction="hide">Close ×</button>
+            <img src="screens/email-follow.webp" width="1080" height="1055" alt="Follow-up email to Maya’s family">
           </div>
-        </div>
+        </figure>
       </div>
     </section>
 

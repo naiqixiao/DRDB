@@ -123,7 +123,7 @@ const last = computed(() =>
 );
 const offset = e => {
   const from = zoned(e.start);
-  return (from.hour() - first) * 66 + from.minute() * 1.1;
+  return (from.hour() - first.value + from.minute() / 60) * 66;
 };
 const selected = computed(() => visible.value.find(e => e.id === selection.value));
 const canOpen = computed(() =>

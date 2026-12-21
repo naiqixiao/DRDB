@@ -55,6 +55,7 @@ const reminderValidation = () => [
   labValidation(),
   body("type").isIn(require("../services/reminderPreviewService").REMINDER_SAMPLES.map(sample => sample.id)).withMessage("Choose a reminder type."),
   body("studyId").optional({ nullable: true }).isInt({ min: 1 }).toInt(),
+  body("openingScenario").optional({ nullable: true }).isIn(["auto", "firstVisit", "birthday", "longAbsence", "studentNew"]),
 ];
 router.post("/reminder-test-options", checkAuth, [labValidation()], validate, GmailController.authorizeTest, GmailController.reminderTestOptions);
 router.post("/reminder-preview", checkAuth, reminderValidation(), validate, GmailController.authorizeTest, GmailController.previewReminderTest);

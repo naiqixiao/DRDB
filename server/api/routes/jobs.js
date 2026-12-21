@@ -5,6 +5,7 @@ const checkAuth = require("../middleware/check-auth");
 const JobsController = require("../controllers/jobs");
 
 router.put('/holiday-mode', checkAuth, JobsController.updateHolidayMode);
+router.put('/email-openings', checkAuth, JobsController.updateEmailOpenings);
 router.get('/activity-report', checkAuth, JobsController.getActivityReportSettings);
 router.put('/activity-report', checkAuth, JobsController.updateActivityReportSettings);
 
