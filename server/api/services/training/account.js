@@ -91,7 +91,21 @@ async function checkConfiguredMailboxes(email) {
   for (const token of paths.filter(name => fs.existsSync(name))) {
     const client = oauth();
     client.setCredentials(JSON.parse(fs.readFileSync(token, "utf8")));
-    requireInput((await profile(client)) !== email, "This mailbox is already used for production.", 409);
+    let existing;
+    try {
+      existing = await profile(client);
+    } catch (error) {
+      // A token its OAuth client can no longer refresh (for example after the
+      // client in credentials.json was replaced) cannot send mail either. The
+      // lab email addresses are still compared in assertSeparate.
+      const code = error.response?.data?.error;
+      if (["invalid_grant", "invalid_client", "unauthorized_client"].includes(code)) {
+        console.warn("[Training] Skipped an unusable Google token while checking mailboxes:", code, token);
+        continue;
+      }
+      throw error;
+    }
+    requireInput(existing !== email, "This mailbox is already used for production.", 409);
   }
 }
 async function connection(lab, expected) {

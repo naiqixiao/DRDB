@@ -61,16 +61,24 @@ router.post(
   "/google",
   route((user, input, req) => account.admin(user, input, req.get("origin")))
 );
+const trainers = ["Admin", "PI", "Lab manager"];
 router.use((error, req, res, next) => {
   // Trainees get a generic message; keep the real cause in the server log.
   if (!error.trainingError) console.error("Training request failed:", req.method, req.path, error);
-  const hideSetup =
-    !["Admin", "PI", "Lab manager"].includes(req.member?.Role) && /google|account|reconnect|drive|folder/i.test(error.message);
+  const trainer = trainers.includes(req.member?.Role);
+  const hideSetup = !trainer && /google|account|reconnect|drive|folder/i.test(error.message);
+  // Trainers setting up the Google account need the real reason (API not
+  // enabled, redirect URI not registered, folder not writable, ...).
+  const detail = req.path === "/google" && trainer && !error.trainingError &&
+    String(error.response?.data?.error?.message || error.response?.data?.error_description ||
+      error.response?.data?.error || error.message || "").slice(0, 240);
   res.status(error.trainingError ? error.status : 500).json({
     message: hideSetup
       ? "Practice email is unavailable. Continue in DRDB or contact your trainer."
       : error.trainingError
       ? error.message
+      : detail
+      ? "Google setup failed: " + detail
       : "Training is unavailable. Check the configuration and try again."
   });
 });
