@@ -893,8 +893,7 @@ to be a member of that lab; Admins can send for any lab.
 ### Optional AI assistants
 
 DRDB offers optional AI help with outgoing emails, family reply interpretation
-and family participation summaries. Nothing changes until a person accepts the
-suggestion. Cloud providers (Groq) are limited to training-set or de-identified
+and family participation summaries. Staff review drafting suggestions before sending. Cloud providers (Groq) are limited to training-set or de-identified
 families unless `*_ALLOW_REAL_DATA=true` is set after the lab approves the
 provider's data-processing terms. See
 [AI email personalization](docs/AI_Email_Personalization.rst) and
@@ -911,7 +910,37 @@ AI_EMAIL_ENABLED=false
 AI_EMAIL_ALLOW_REAL_DATA=false
 AI_FAMILY_SUMMARY_ENABLED=false
 AI_FAMILY_SUMMARY_ALLOW_REAL_DATA=false
+
+EMAIL_OPENINGS_ENABLED=true
+AI_OPENING_ENABLED=false
+AI_OPENING_SEASONAL_DAYS=30
+AI_OPENING_THANKS_DAYS=90
 ```
+
+**Settings → AI and reminder personalization** lets an active Admin configure
+providers, models, timeouts, feature switches and real-data permissions for all labs.
+Changes apply immediately on the running server. Overrides persist in
+`server/data/ai-settings.json` (Docker uses `/app/data`). API keys are write-only
+in the UI and stored in plaintext in this owner-only file. Protect the data volume
+and migration backups. **Restore server defaults** removes overrides and uses
+the startup environment again. Set trusted endpoint hosts and ports in the server
+environment and restart before editing their paths in Settings.
+
+**Scheduled Backend Tasks → Personal openings** controls each lab separately.
+An automated family reminder can include one short line. Birthday wishes are
+limited to one per child per birthday, first greetings to one per family, and
+return greetings to one per absence of at least 180 days. General greetings
+wait at least 30 days after any opening. Repeat thanks also require three visits
+and 90 days between thanks. The two intervals are configurable. History starts
+with newly accepted messages and is separate for each lab and family.
+
+Personal milestones use handwritten text. Optional AI wording for seasonal
+reminders uses generic prompts and may be inserted automatically. Set
+`AI_OPENING_PROVIDER` to override the email provider, then use **Test opening
+provider** for a synthetic example. **Reminder Email Tests** shows the full
+message without consuming a greeting. To render local-model samples without
+sending mail, run `node scripts/previewLocalOpenings.js samples.html` from
+`server/` with an unused output filename.
 
 `AI_EMAIL_PROVIDER` or `AI_FAMILY_SUMMARY_PROVIDER` overrides the provider for one
 feature. For Ollama or Groq, see `server/.env.example`.

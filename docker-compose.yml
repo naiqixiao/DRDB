@@ -64,6 +64,11 @@ services:
       # AI-assisted email personalization + polishing (off by default)
       AI_EMAIL_ENABLED: ${AI_EMAIL_ENABLED:-false}
       AI_EMAIL_ALLOW_REAL_DATA: ${AI_EMAIL_ALLOW_REAL_DATA:-false}
+      EMAIL_OPENINGS_ENABLED: ${EMAIL_OPENINGS_ENABLED:-true}
+      AI_OPENING_ENABLED: ${AI_OPENING_ENABLED:-false}
+      AI_OPENING_PROVIDER: ${AI_OPENING_PROVIDER:-}
+      AI_OPENING_SEASONAL_DAYS: ${AI_OPENING_SEASONAL_DAYS:-30}
+      AI_OPENING_THANKS_DAYS: ${AI_OPENING_THANKS_DAYS:-90}
       AI_EMAIL_PROVIDER: ${AI_EMAIL_PROVIDER:-}
       # AI family participation summary (off by default)
       AI_FAMILY_SUMMARY_ENABLED: ${AI_FAMILY_SUMMARY_ENABLED:-false}

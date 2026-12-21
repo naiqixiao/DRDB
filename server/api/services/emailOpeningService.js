@@ -1,39 +1,56 @@
 const model = require("../models/DRDB");
-const { activeMoments, composeOpening, todayParts } = require("../utils/emailOpenings");
+const { reserveOpening } = require("./openingFrequency");
+const { Op } = require("sequelize");
+const { getLabExistsLiteral } = require("./reminderService");
+const { activeMoments, composeOpening, todayParts, allowGeneratedWording, LOYAL_FAMILY_VISITS } = require("../utils/emailOpenings");
 const { poolsFor } = require("./openingVariantService");
 const { isOpeningsEnabled } = require("./emailOpeningSettings");
 const { MOCK } = require("../utils/reminderPreviewFixtures");
 
 // Both loaders must never block an email: on any error they return no opening.
 
-async function build({ audience, facts, timeZone, seedBase }) {
-  const now = new Date();
+async function build({ audience, facts, timeZone, seedBase, now = new Date() }) {
+  if (process.env.EMAIL_OPENINGS_ENABLED === "false") return "";
   const today = todayParts(now, timeZone);
   const moments = activeMoments({ audience, facts, now, timeZone }).map(({ moment }) => moment);
-  const pools = await poolsFor(moments);
+  const pools = await poolsFor(moments.filter(moment => allowGeneratedWording(audience, moment)));
   const seed = `${seedBase}|${today.year}-${today.month}-${today.day}`;
   return composeOpening({ audience, facts, now, timeZone, seed, pools });
 }
 
-async function openingForFamilyReminder(schedule, timeZone) {
+async function openingForFamilyReminder(schedule, timeZone, delivery) {
   try {
     const labId = schedule.Appointments?.[0]?.Study?.Lab?.id;
+    if (process.env.EMAIL_OPENINGS_ENABLED === "false" || !Number.isInteger(labId) || !schedule.FK_Family) return "";
     if (!(await isOpeningsEnabled(labId))) return "";
-    const where = { FK_Family: schedule.FK_Family, Status: "Confirmed", Completed: 1 };
-    const [completedVisits, lastVisit] = await Promise.all([
-      model.schedule.count({ where }),
-      model.schedule.findOne({ where, attributes: ["AppointmentTime"], order: [["AppointmentTime", "DESC"]] }),
-    ]);
+    // Only the latest date and whether the family reached the repeat-visit threshold matter.
+    const history = await model.schedule.findAll({
+      where: {
+        FK_Family: schedule.FK_Family, Status: "Confirmed", Completed: 1,
+        AppointmentTime: { [Op.lt]: new Date() }, [Op.and]: getLabExistsLiteral(labId),
+      },
+      attributes: ["id", "AppointmentTime"], order: [["AppointmentTime", "DESC"]], limit: LOYAL_FAMILY_VISITS,
+    });
+    const lastVisit = history[0];
     const lastTime = lastVisit && lastVisit.AppointmentTime ? new Date(lastVisit.AppointmentTime).getTime() : null;
     const facts = {
-      completedVisits,
+      completedVisits: history.length,
       daysSinceLastVisit: lastTime ? Math.floor((Date.now() - lastTime) / 86400000) : null,
       children: (schedule.Appointments || []).map((appointment) => ({
+        id: appointment.Child?.id,
         name: appointment.Child && appointment.Child.Name,
         dob: appointment.Child && appointment.Child.DoB,
       })),
     };
-    return await build({ audience: "family", facts, timeZone, seedBase: `family:${schedule.id}` });
+    const now = new Date();
+    if (delivery) {
+      const [selected] = activeMoments({ audience: "family", facts, now, timeZone });
+      if (!selected) return "";
+      const event = { id: selected.moment.id, visit: lastVisit?.id, child: selected.vars.childId };
+      delivery.reservation = await reserveOpening(labId, schedule.FK_Family, event);
+      if (!delivery.reservation) return "";
+    }
+    return await build({ audience: "family", facts, timeZone, now, seedBase: `family:${schedule.id}` });
   } catch (error) {
     console.warn("Family email opening skipped:", error.message);
     return "";
@@ -76,7 +93,7 @@ const PREVIEW_SCENARIOS = [
 
 function previewFacts(audience, scenario) {
   if (audience === "student") return { assignmentCount: scenario === "studentNew" ? 2 : 20 };
-  const children = [{ name: MOCK.childName, dob: scenario === "birthday" ? daysFromNow(3, 2) : MOCK.childDob }];
+  const children = [{ name: MOCK.childName, dob: scenario === "birthday" ? daysFromNow(3, 2) : null }];
   if (scenario === "firstVisit") return { completedVisits: 0, children };
   if (scenario === "longAbsence") return { completedVisits: 2, daysSinceLastVisit: 300, children };
   return { completedVisits: 1, daysSinceLastVisit: 30, children };

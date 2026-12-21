@@ -110,3 +110,4 @@ server/demo/runtime-real/
 server/tests/
 # Client tests stay local; never commit this folder.
 client/tests/
+server/test/

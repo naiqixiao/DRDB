@@ -4,8 +4,7 @@
  * Pure (no I/O). Rules decide WHICH moments apply (season, birthday, first visit,
  * a student's first studies ...). Wording comes from hand-written variants, which
  * can be enriched with AI-generated variants for the same moment (see
- * services/openingVariantService.js). Picking is deterministic per seed, so a
- * preview and the real send agree.
+ * services/openingVariantService.js). Picking is deterministic for a given seed and pool.
  * See docs/personalized-email-openings-plan.md.
  */
 const NEW_STUDENT_ASSIGNMENT_LIMIT = 3;
@@ -13,8 +12,6 @@ const MAX_MOMENTS = 2;
 const BIRTHDAY_WINDOW_DAYS = 7;
 const LONG_TIME_NO_SEE_DAYS = 180;
 const LOYAL_FAMILY_VISITS = 3;
-
-const AGE_WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 
 // priority: lower wins. audience: who may receive it. needs: placeholders the variants use.
 // intent: plain-language brief for the AI variant generator (never contains personal data).
@@ -24,56 +21,48 @@ const MOMENTS = [
     id: "birthdayToday", priority: 1, audience: ["family"], needs: ["childName"],
     intent: "It is the child's birthday today. Wish them a happy birthday by name.",
     variants: [
-      "Happy birthday to {{childName}}! We're so glad to be part of such a special day.",
-      "It's {{childName}}'s birthday today, so a very happy birthday from all of us.",
-      "Today is {{childName}}'s big day. Happy birthday, and thank you for sharing it with us.",
+      "Happy birthday to {{childName}}!",
+      "Wishing {{childName}} a happy birthday today.",
     ],
   },
   {
     id: "birthdayUpcoming", priority: 1, audience: ["family"], needs: ["childName"],
     intent: "The child's birthday is coming up within the week. Wish them an early happy birthday by name; you may say a birthday is on its way.",
     variants: [
-      "A birthday is just around the corner for {{childName}}, so happy early birthday!",
-      "We hear {{childName}}'s birthday is coming up soon. We hope the celebrations are fun for the whole family.",
-      "With {{childName}} about to turn {{age}}, it must be an exciting week at your house. Happy early birthday!",
-      "Happy early birthday to {{childName}}! We hope there's cake involved.",
+      "Happy early birthday to {{childName}}!",
+      "Wishing {{childName}} a happy birthday in advance.",
     ],
   },
   {
     id: "birthdayRecent", priority: 1, audience: ["family"], needs: ["childName"],
     intent: "The child had a birthday within the past week. Wish them a happy belated birthday by name.",
     variants: [
-      "Happy belated birthday to {{childName}}! We hope the celebration was wonderful.",
-      "We hope {{childName}}'s birthday this week was full of cake and good company.",
-      "Belated congratulations on turning {{age}}, {{childName}}!",
-      "A belated happy birthday to {{childName}} from everyone here.",
+      "Happy belated birthday to {{childName}}!",
+      "We hope {{childName}} had a lovely birthday.",
     ],
   },
   {
     id: "familyFirstVisit", priority: 2, audience: ["family"], needs: [],
-    intent: "This is the family's first visit with the lab. Welcome them warmly and reassure them the visit will be easy and relaxed.",
+    intent: "This is the family's first visit with the lab. Welcome them briefly.",
     variants: [
-      "Welcome, and thank you for joining us. We're glad to meet you and your family, and we'll do our best to make the visit easy and comfortable.",
-      "We're really looking forward to meeting you for the first time. There's nothing to prepare, and we'll take things at your child's pace.",
-      "Thank you for taking the step to join us. We're happy to have you, and we'll make sure your first visit feels relaxed.",
+      "Welcome to the lab, and thank you for joining us.",
+      "We're looking forward to your family's first visit.",
     ],
   },
   {
     id: "familyLongTimeNoSee", priority: 3, audience: ["family"], needs: [],
     intent: "The family has taken part before, but not for a good while. Say it's lovely to see them again.",
     variants: [
-      "It's been a little while, and we're delighted to welcome your family back.",
-      "Welcome back! It's lovely to see you again after some time away.",
-      "We're so happy you're joining us again. Thank you for coming back.",
+      "It's lovely to welcome your family back.",
+      "We're glad your family is joining us again.",
     ],
   },
   {
     id: "familyLoyal", priority: 3.5, audience: ["family"], needs: [],
     intent: "The family has taken part many times. Thank them in general terms for being a regular part of the lab. Do not state counts.",
     variants: [
-      "Thank you for being such a familiar and welcome face around the lab.",
-      "We're grateful for your family's continued support. It truly makes our research possible.",
-      "It's always a pleasure to see you again. Thank you for sticking with us.",
+      "Thank you for taking part again.",
+      "We appreciate your family's continued support.",
     ],
   },
 
@@ -127,64 +116,61 @@ const MOMENTS = [
     id: "newYear", priority: 4, audience: ["family", "student"], needs: [], window: [[1, 1, 1, 15]],
     intent: "It is early January. Wish them a happy new year and hope they had a relaxing break.",
     variants: [
-      "Happy New Year! We hope you had a relaxing break.",
-      "Welcome to the new year. We hope the holidays were restful and you're settling back into routine.",
-      "Wishing you a happy and healthy start to the year. We hope you had a lovely break.",
+      "Happy New Year!",
+      "We hope your year is off to a good start.",
     ],
   },
   {
     id: "deepWinter", priority: 4, audience: ["family", "student"], needs: [], window: [[1, 16, 2, 13]],
     intent: "It is the coldest stretch of winter. Hope they are staying warm and cozy.",
     variants: [
-      "We hope you're keeping warm through this cold stretch.",
-      "Winter is in full swing, so we hope you're staying cozy.",
-      "Thank you for braving the cold to be in touch with us. Stay warm out there.",
+      "We hope you're keeping warm this winter.",
+      "We hope winter is treating you well.",
     ],
   },
   {
     id: "lateWinter", priority: 4, audience: ["family", "student"], needs: [], window: [[2, 14, 3, 7]],
     intent: "It is late winter and spring is not far off. Keep it light and hopeful.",
     variants: [
-      "Spring is on its way, and we hope the last of winter is treating you kindly.",
-      "We hope you're hanging in there. Warmer days are just around the corner.",
+      "We hope you're enjoying the longer days.",
+      "We hope the last weeks of winter are going well.",
     ],
   },
   {
     id: "marchBreak", priority: 4, audience: ["family"], needs: [], window: [[3, 8, 3, 19]],
-    intent: "It is around March break, when many schools are closed. Hope the family enjoys the break.",
+    intent: "Mention March in every sentence and hope the month is going well.",
     variants: [
-      "We hope March break is giving your family some time to relax.",
-      "If your kids are on March break, we hope you're all enjoying the change of pace.",
+      "We hope your March is going well.",
+      "We hope you're enjoying the longer days.",
     ],
   },
   {
     id: "spring", priority: 4, audience: ["family", "student"], needs: [], window: [[3, 20, 5, 10]],
-    intent: "It is spring. Mention the longer days and the weather improving, lightly.",
+    intent: "Mention spring. Simply hope they are enjoying spring.",
     variants: [
-      "Spring has finally arrived, and we hope you're enjoying the longer days.",
-      "We hope you're getting out to enjoy the spring weather.",
-      "With the days getting warmer, we hope spring is treating you well.",
+      "We hope you're enjoying the spring weather.",
+      "We hope spring is treating you well.",
     ],
   },
   {
     id: "lateSpring", priority: 4, audience: ["family", "student"], needs: [], window: [[5, 11, 6, 5]],
     intent: "It is late spring, flowers and warm weather. Keep it light.",
     variants: [
-      "We hope you're enjoying the warm spring weather.",
-      "Everything is in bloom, and we hope you're finding time to enjoy it.",
+      "We hope you're enjoying the longer days.",
+      "We hope you're having a lovely spring.",
     ],
   },
   {
     id: "schoolYearEnd", priority: 4, audience: ["family"], needs: [], window: [[6, 6, 6, 28]],
-    intent: "The school year is winding down. Acknowledge how busy the end of term can be and hope for a good summer ahead.",
+    intent: "Mention June in every sentence and wish the family a good month.",
     variants: [
-      "The school year is winding down, and we hope the end of term isn't too hectic for you.",
-      "We know the end of the school year is a busy time. Thank you for making room for us.",
+      "We hope your June is going well.",
+      "Wishing your family a lovely start to summer.",
     ],
   },
   {
     id: "summer", priority: 4, audience: ["family", "student"], needs: [], window: [[6, 29, 8, 15]],
-    intent: "It is summer. Hope they are enjoying the summer, the sunshine or some time off.",
+    intent: "Mention summer. Simply hope they are enjoying summer.",
     variants: [
       "We hope you're enjoying the summer.",
       "Hope the summer is treating you and your family well.",
@@ -195,17 +181,16 @@ const MOMENTS = [
     id: "lateSummer", priority: 4, audience: ["family", "student"], needs: [], window: [[8, 16, 8, 31]],
     intent: "It is the last stretch of summer. Light and relaxed.",
     variants: [
-      "We hope you're making the most of the last days of summer.",
-      "The end of summer is in sight, and we hope it's been a good one.",
+      "We hope you're enjoying the last weeks of summer.",
+      "We hope you've had a lovely summer.",
     ],
   },
   {
     id: "backToSchool", priority: 4, audience: ["family", "student"], needs: [], window: [[9, 1, 9, 20]],
-    intent: "It is back-to-school time. Hope the new school year and routines are going smoothly.",
+    intent: "Mention September in every sentence. Simply wish the family a good September.",
     variants: [
-      "We hope the new school year is off to a smooth start for your family.",
-      "Back-to-school season is here, and we hope everyone is settling into their routines.",
-      "Welcome back to a new term. We hope the transition has been a gentle one.",
+      "We hope September is off to a good start.",
+      "We hope your September is going well.",
     ],
   },
   {
@@ -213,8 +198,7 @@ const MOMENTS = [
     intent: "It is autumn, with fall colours and cooler air. Keep it light.",
     variants: [
       "We hope you're enjoying the fall colours.",
-      "With the leaves changing, we hope autumn is treating you well.",
-      "Crisp air and colourful leaves: we hope you're enjoying the season.",
+      "We hope autumn is treating you well.",
     ],
   },
   {
@@ -229,17 +213,16 @@ const MOMENTS = [
     id: "earlyDecember", priority: 4, audience: ["family", "student"], needs: [], window: [[12, 1, 12, 14]],
     intent: "It is early December, a busy time of year. Thank them for making time.",
     variants: [
-      "We know this is a busy time of year, and we appreciate you making time for us.",
-      "December can get hectic, so thank you for fitting us in.",
+      "We hope December is off to a good start.",
+      "Thank you for making time for us this December.",
     ],
   },
   {
     id: "winterHoliday", priority: 4, audience: ["family", "student"], needs: [], window: [[12, 15, 12, 31]],
-    intent: "It is the winter holiday season. Wish them a restful break without referring to any specific holiday.",
+    intent: "Mention December in every sentence. Wish the family a good December.",
     variants: [
-      "We hope you're having a restful holiday season.",
-      "Wishing you a peaceful and happy holiday break.",
-      "We hope you're finding some time to rest and enjoy the people you love.",
+      "Wishing you a peaceful holiday season.",
+      "We hope you're having a lovely December.",
     ],
   },
   {
@@ -284,9 +267,11 @@ function inWindows(windows, today) {
  * in non-leap years. Returns null outside the window or for unusable dates.
  */
 function birthdayInfo(dob, today) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dob || ""));
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob || ""));
   if (!match) return null;
   const [birthYear, birthMonth, birthDay] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const birth = new Date(Date.UTC(birthYear, birthMonth - 1, birthDay));
+  if (birth.toISOString().slice(0, 10) !== match[0]) return null;
   const now = dayNumber(today.year, today.month, today.day);
   for (const year of [today.year - 1, today.year, today.year + 1]) {
     const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -305,7 +290,7 @@ function nearestBirthday(children, today) {
     const info = birthdayInfo(child.dob, today);
     const name = String(child.name || "").trim().split(/\s+/)[0];
     if (!info || !name || name.toUpperCase() === "UNKNOWN") continue;
-    if (!best || Math.abs(info.offset) < Math.abs(best.offset)) best = { ...info, name };
+    if (!best || Math.abs(info.offset) < Math.abs(best.offset)) best = { ...info, name, childId: child.id };
   }
   return best;
 }
@@ -319,7 +304,7 @@ function activeMoments({ audience, facts = {}, now = new Date(), timeZone }) {
   if (audience === "family") {
     const birthday = nearestBirthday(facts.children, today);
     if (birthday) {
-      const vars = { childName: birthday.name, age: AGE_WORDS[birthday.turning] || String(birthday.turning) };
+      const vars = { childName: birthday.name, childId: birthday.childId };
       add(birthday.offset === 0 ? "birthdayToday" : birthday.offset > 0 ? "birthdayUpcoming" : "birthdayRecent", vars);
     }
     const visits = facts.completedVisits;
@@ -337,7 +322,7 @@ function activeMoments({ audience, facts = {}, now = new Date(), timeZone }) {
   }
   return active
     .sort((a, b) => a.moment.priority - b.moment.priority)
-    .slice(0, MAX_MOMENTS);
+    .slice(0, audience === "family" ? 1 : MAX_MOMENTS);
 }
 
 function hashSeed(value) {
@@ -357,22 +342,54 @@ const placeholdersIn = (text) => [...String(text).matchAll(PLACEHOLDER)].map((ma
 const fillable = (text, vars) => placeholdersIn(text).every((name) => vars[name]);
 const fill = (text, vars) => String(text).replace(PLACEHOLDER, (_, name) => escapeHtml(vars[name]));
 
+// Require a seasonal cue for generated family wishes, even when the text
+// came from a previously populated pool.
+const SEASON_CUES = {
+  newYear: /\b(new year|January|start to the year)\b/i,
+  deepWinter: /\b(winter|warm|cozy)\b/i,
+  lateWinter: /\b(winter|longer days|spring)\b/i,
+  marchBreak: /\bMarch\b/i,
+  spring: /\b(spring|longer days)\b/i,
+  lateSpring: /\b(spring|longer days)\b/i,
+  schoolYearEnd: /\b(June|summer)\b/i,
+  summer: /\b(summer|sunshine)\b/i,
+  lateSummer: /\b(summer|August)\b/i,
+  backToSchool: /\bSeptember\b/i,
+  autumn: /\b(fall|autumn)\b/i,
+  lateFall: /\b(November|shorter days|evenings)\b/i,
+  earlyDecember: /\bDecember\b/i,
+  winterHoliday: /\b(December|holiday season)\b/i,
+  fridayWeekend: /\bweekend\b/i,
+};
+
 /**
  * Validate one AI-written variant for a moment. Returns the cleaned sentence or
  * null. Deliberately strict: anything odd falls back to the hand-written wording.
  */
 function validateVariant(text, moment) {
-  const value = String(text || "").trim();
-  if (value.length < 20 || value.length > 240) return null;
-  if (/[<>]|https?:|www\.|@/i.test(value)) return null;
-  if (/\d/.test(value)) return null; // no dates, counts, or ages as digits
-  if ((value.match(/!/g) || []).length > 1) return null;
+  if (typeof text !== "string") return null;
+  const value = text.trim();
+  if (value.length < 20 || value.length > 90 || value.split(/\s+/).length > 12) return null;
+  if (!/^[A-Z][A-Za-z ’',{}-]+[.!]$/.test(value)) return null;
+  if (/[{}]/.test(value.replace(PLACEHOLDER, ""))) return null;
+  if (/\b(prepare|bring|arrive|remember|reply|confirm\w*|cancel\w*|appointment|reschedule|payment|gift|promise|must|please|need|should)\b/i.test(value)) return null;
   if (/\b(exciting opportunity|hope this (email|message) finds you|valued|dear)\b/i.test(value)) return null;
   if (/\b(develop\w*|diagnos\w*|delay\w*|health\w*|score\w*|eligib\w*|autis\w*|milestone\w*)\b/i.test(value)) return null;
+  if (SEASON_CUES[moment.id]) {
+    if (!/^(We hope |Hope |Wishing you |We wish you )/.test(value)) return null;
+    if (/\b(solid|right|ahead|break|weather is going|sunshine is|days are off)\b/i.test(value)) return null;
+    if (moment.id === "winterHoliday" && /\b(start|beginning)\b/i.test(value)) return null;
+    if (!SEASON_CUES[moment.id].test(value)) return null;
+    if (/\b(gentle|peaceful|quiet|calm|mild|feels?|visit|study|lab|tomorrow|today|birthday|school|travel|celebrat\w*)\b/i.test(value)) return null;
+  }
   const names = placeholdersIn(value);
   if (names.some((name) => !moment.needs.includes(name))) return null;
-  if (moment.needs.includes("childName") && !names.includes("childName")) return null;
+  if (moment.needs.includes("childName") && names.length !== 1) return null;
   return value;
+}
+
+function allowGeneratedWording(audience, moment) {
+  return audience !== "family" || Object.hasOwn(SEASON_CUES, moment.id);
 }
 
 /**
@@ -384,7 +401,9 @@ function composeOpening({ audience, facts, now = new Date(), timeZone, seed = ""
   if (!enabled()) return "";
   const sentences = activeMoments({ audience, facts, now, timeZone }).map(({ moment, vars }, index) => {
     const handwritten = moment.variants.filter((variant) => fillable(variant, vars));
-    const ai = (pools[moment.id] || []).filter((variant) => fillable(variant, vars));
+    // Keep claims about a particular family entirely in reviewed copy.
+    const ai = !allowGeneratedWording(audience, moment)
+      ? [] : (pools[moment.id] || []).filter((variant) => validateVariant(variant, moment));
     const hash = hashSeed(`${seed}|${moment.id}|${index}`);
     // Prefer fresh AI wording when we have it; the hand-written set stays the fallback.
     const options = ai.length && hash % 10 < 7 ? ai : handwritten;
@@ -398,6 +417,8 @@ const studentOpening = (options = {}) => composeOpening({ ...options, audience: 
 
 module.exports = {
   NEW_STUDENT_ASSIGNMENT_LIMIT,
+  LOYAL_FAMILY_VISITS,
+  allowGeneratedWording,
   MOMENTS,
   MOMENT_BY_ID,
   todayParts,

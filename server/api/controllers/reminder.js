@@ -283,43 +283,48 @@ exports.reminderEmail = asyncHandler(async (req, res) => {
             schedule.Appointments[0].Study.Lab.id
           );
 
-          const emailContent = buildFamilyReminderBody(schedule, timeZone, {
-            opening: await openingForFamilyReminder(schedule, timeZone),
-          });
-
-          // The reminder was built from this booking. Skip it if the booking changed since.
-          const reminderLab = schedule.Appointments[0].Study.Lab;
-          const context = await scheduleEmail.automatedContext({
-            labId: reminderLab.id, scheduleId: schedule.id, expectedTime: schedule.AppointmentTime, expectedGeneration: schedule.BookingGeneration,
-            presentation: emailContent.presentation,
-            appointmentIds: schedule.Appointments.map(appointment => appointment.id),
-          });
-          if (!context) {
-            console.warn("Family reminder skipped: the booking changed for schedule", schedule.id);
-            continue;
-          }
-
+          const delivery = {};
           try {
-            await sendLabEmail(oAuth2Client, {
-              to: emailContent.to,
-              from: emailContent.from,
-              subject: emailContent.subject,
-              htmlBody: emailContent.body,
-              lab: schedule.Appointments[0].Study.Lab,
-              labelNames: labels,
-              tracking: {
-                appointmentIds: schedule.Appointments.map(appointment => appointment.id),
-                reminderTime: schedule.AppointmentTime, bookingGeneration: schedule.BookingGeneration,
-              },
-              // Joins the booking's appointment conversation, or starts it if confirmation went elsewhere.
-              conversation: scheduleEmail.conversationFor({ context, to: emailContent.to, subject: emailContent.subject, adoptSubject: true }),
+            const opening = await openingForFamilyReminder(schedule, timeZone, delivery);
+            const emailContent = buildFamilyReminderBody(schedule, timeZone, { opening });
+
+            // The reminder was built from this booking. Skip it if the booking changed since.
+            const reminderLab = schedule.Appointments[0].Study.Lab;
+            const context = await scheduleEmail.automatedContext({
+              labId: reminderLab.id, scheduleId: schedule.id, expectedTime: schedule.AppointmentTime, expectedGeneration: schedule.BookingGeneration,
+              presentation: emailContent.presentation,
+              appointmentIds: schedule.Appointments.map(appointment => appointment.id),
             });
-          } catch (error) {
-            if (["REMINDER_PENDING_VERIFICATION", "EMAIL_ACCEPTANCE_UNCERTAIN", "CONVERSATION_BUSY", "PREVIEW_STALE", "VISIT_NOT_CONFIRMED", "FAMILY_MISMATCH", "APPOINTMENT_MISMATCH"].includes(error.code)) {
-              console.warn("Family reminder awaiting verification for schedule", schedule.id);
+            if (!context) {
+              console.warn("Family reminder skipped: the booking changed for schedule", schedule.id);
               continue;
             }
-            throw error;
+
+            try {
+              await sendLabEmail(oAuth2Client, {
+                afterAccept: opening ? delivery.reservation?.afterAccept : undefined,
+                to: emailContent.to,
+                from: emailContent.from,
+                subject: emailContent.subject,
+                htmlBody: emailContent.body,
+                lab: schedule.Appointments[0].Study.Lab,
+                labelNames: labels,
+                tracking: {
+                  appointmentIds: schedule.Appointments.map(appointment => appointment.id),
+                  reminderTime: schedule.AppointmentTime, bookingGeneration: schedule.BookingGeneration,
+                },
+                // Joins the booking's appointment conversation, or starts it if confirmation went elsewhere.
+                conversation: scheduleEmail.conversationFor({ context, to: emailContent.to, subject: emailContent.subject, adoptSubject: true }),
+              });
+            } catch (error) {
+              if (["REMINDER_PENDING_VERIFICATION", "EMAIL_ACCEPTANCE_UNCERTAIN", "CONVERSATION_BUSY", "PREVIEW_STALE", "VISIT_NOT_CONFIRMED", "FAMILY_MISMATCH", "APPOINTMENT_MISMATCH"].includes(error.code)) {
+                console.warn("Family reminder awaiting verification for schedule", schedule.id);
+                continue;
+              }
+              throw error;
+            }
+          } finally {
+            await delivery.reservation?.release().catch(() => console.warn("Opening reservation will expire automatically"));
           }
 
           // Bookkeeping write: silent so sending a reminder does not bump

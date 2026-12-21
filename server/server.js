@@ -1,4 +1,5 @@
 require("dotenv").config({ path: require("path").join(__dirname, ".env") });
+require("./api/services/aiSettings").initialize();
 const http = require("http");
 const app = require("./app");
 

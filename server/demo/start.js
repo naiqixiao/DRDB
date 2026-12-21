@@ -13,6 +13,7 @@ if (!ready) {
   process.exit(1);
 }
 install();
+require("../api/services/aiSettings").initialize(RUNTIME);
 if (REAL && ready.dbName !== process.env.DB_NAME) {
   console.error(`[demo] ${process.env.DB_NAME} was not prepared by demo:google:reset (it prepared ${ready.dbName}).`);
   process.exit(1);

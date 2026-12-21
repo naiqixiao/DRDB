@@ -265,7 +265,7 @@ async function canWriteBranding(req, scope, labId) {
 // Get all system settings (or specific one)
 exports.getSettings = asyncHandler(async (req, res) => {
   const { key } = req.query;
-  const where = key ? { SettingKey: key } : {};
+  const where = { SettingKey: { [Op.notLike]: "OpeningHistory_%", ...(key ? { [Op.eq]: key } : {}) } };
   
   const settings = await model.systemSetting.findAll({ where });
   
@@ -402,6 +402,7 @@ exports.updateSetting = asyncHandler(async (req, res) => {
 
   const approvalPrefix = "LabReengagementApproval_";
   const normalizedKey = SettingKey.normalize("NFKD").replace(/\p{Mark}/gu, "").trim().toLowerCase();
+  if (normalizedKey.startsWith("openinghistory_") || normalizedKey.startsWith("labemailopenings_")) return res.sendStatus(403);
   if (normalizedKey.startsWith("labholidaymode_")) {
     return res.status(403).json({ message: "Use the lab's scheduled task settings to change holiday mode." });
   }
@@ -480,6 +481,7 @@ exports.updateSetting = asyncHandler(async (req, res) => {
       return res.status(403).json({ message: "Use the lab’s re-engagement setting to change its policy." });
     }
     const storedKey = setting.SettingKey.normalize("NFKD").replace(/\p{Mark}/gu, "").trim().toLowerCase();
+    if (storedKey.startsWith("openinghistory_") || storedKey.startsWith("labemailopenings_")) return res.sendStatus(403);
     if (storedKey.startsWith("labholidaymode_")) {
       return res.status(403).json({ message: "Use the lab's scheduled task settings to change holiday mode." });
     }

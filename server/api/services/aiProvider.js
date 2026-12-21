@@ -83,7 +83,7 @@ async function fetchWithTimeout(url, options, timeoutMs) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetchImpl(url, { ...options, signal: controller.signal });
+    return await fetchImpl(url, { ...options, redirect: "error", signal: controller.signal });
   } catch (error) {
     if (error.name === "AbortError") {
       throw new AiServiceError("The AI provider timed out.", 504, "AI_TIMEOUT");

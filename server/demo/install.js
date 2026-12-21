@@ -56,6 +56,7 @@ function configureEnv() {
   }
   // Keep the demo away from any configured AI endpoint unless asked.
   if (!process.env.DEMO_KEEP_AI) {
+    process.env.AI_OPENING_ENABLED = "false";
     process.env.AI_EMAIL_ENABLED = "false";
     process.env.AI_FAMILY_SUMMARY_ENABLED = "false";
   }

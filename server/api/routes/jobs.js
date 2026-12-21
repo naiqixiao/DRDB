@@ -2,6 +2,11 @@ const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
 
+const ai = require("../controllers/aiSettings");
+router.get("/ai-settings", checkAuth, ai.admin, ai.read);
+router.put("/ai-settings", checkAuth, ai.admin, ai.save);
+router.post("/ai-settings/test", checkAuth, ai.admin, ai.test);
+
 const JobsController = require("../controllers/jobs");
 
 router.put('/holiday-mode', checkAuth, JobsController.updateHolidayMode);

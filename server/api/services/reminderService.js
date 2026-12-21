@@ -354,7 +354,7 @@ async function getFamilyReminderSchedules(labId) {
         include: [
           {
             model: model.child,
-            attributes: ["Name", "DoB", "Sex", "IdWithinFamily", "FK_Family"],
+            attributes: ["id", "Name", "DoB", "Sex", "IdWithinFamily", "FK_Family"],
           },
           {
             model: model.study,
@@ -640,6 +640,7 @@ async function getAvailabilityResumeData(labId, today, dayStart) {
 }
 
 module.exports = {
+  getLabExistsLiteral,
   getCompletionReminderData,
   getRejectionReminderData,
   getAvailabilityResumeData,

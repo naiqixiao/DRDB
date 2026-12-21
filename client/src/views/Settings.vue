@@ -399,6 +399,8 @@
           </v-card-text>
         </v-card>
 
+        <AiSettings v-if="store.role === 'Admin'" />
+
         <v-card v-if="store.role === 'Admin'" class="ds-card mb-6" variant="flat">
           <v-toolbar color="transparent" density="compact" class="px-2">
             <v-icon class="mr-2" color="error">mdi-database-sync-outline</v-icon>
@@ -1367,6 +1369,7 @@
 </template>
 
 <script>
+import AiSettings from "@/components/AiSettings.vue";
 import TrainingProgress from "@/components/TrainingProgress.vue";
 import TrainingAccount from "@/components/TrainingAccount.vue";
 import login from "@/services/login";
@@ -1386,6 +1389,7 @@ import { useMainStore } from "@/stores/mainStore";
 
 export default {
   components: {
+    AiSettings,
     TrainingProgress, TrainingAccount, LabEmailAppearance, LabReminderTests, TestingRooms, ConfirmDlg },
   setup() {
     const store = useMainStore();
