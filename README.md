@@ -1,30 +1,45 @@
 # DRDB: Developmental Research Database
 
-**Research happens in a changing world. Its infrastructure should keep the science constant.**
+> “My shift changed. Could we come on Friday instead?”
 
-Behind every behavioral experiment sits an operations layer: a participant pool,
-records of who is eligible and who has been contacted, schedules, rooms, and the
-people who run sessions. DRDB is a self-hosted, open-source (MIT) system that turns
-that coordination from lab etiquette into rules the software enforces.
+The parent’s message arrives after the assistant who booked the visit has gone
+home, and you are covering the inbox. Which child is coming in? Has anyone
+replied? Is the room free? What will the next assistant see when they start
+tomorrow?
 
-[Project website](https://naiqixiao.github.io/DRDB/) ·
-[Lab handbook](https://mcmaster-baby-lab.github.io/handbook/DRDB) ·
+DRDB is a self-hosted, open-source (MIT) system that manages a research team’s
+participant pool, recruitment, visits and communication in one shared record.
+If you take over a shift, you can see what the family asked for, what your
+colleague agreed to and what still needs attention.
+
+[Website walkthrough](https://naiqixiao.github.io/DRDB/#communication) ·
 [Install with Docker](#docker-deployment) ·
+[Lab handbook](https://mcmaster-baby-lab.github.io/handbook/DRDB) ·
 [Report an issue](https://github.com/naiqixiao/DRDB/issues) ·
 [Cite DRDB](#cite-drdb)
+
+The [researcher changelog](CHANGELOG.md) distinguishes released features from work in development.
 
 ## Where to start
 
 | You are… | Read |
 |---|---|
-| A research assistant or student in a lab that already runs DRDB | Nothing to install. Ask your lab manager for the address and an account, then follow the [lab handbook](https://mcmaster-baby-lab.github.io/handbook/DRDB). |
-| A PI or lab manager deciding whether DRDB fits your lab | [Why DRDB exists](#why-drdb-exists), [How it works](#how-it-works) and [Key technical points](#key-technical-points). |
+| A new assistant in a lab that already runs DRDB | Nothing to install. Ask your lab manager for the address and an account, work through [Training mode](#training-mode) before contacting a family, then follow the [lab handbook](https://mcmaster-baby-lab.github.io/handbook/DRDB). |
+| Covering a shift or a colleague’s inbox | [A visit changes during a shift](#a-visit-changes-during-a-shift), then [Family reply tracking (pilot)](#family-reply-tracking-pilot). |
+| A PI or lab manager deciding whether DRDB fits your lab | [Why DRDB exists](#why-drdb-exists), [What do I need to do?](#what-do-i-need-to-do) and [Key technical points](#key-technical-points). |
 | Setting up DRDB on your own computer or for a lab | [Docker deployment](#docker-deployment), then [Connect Google](#google-workspace-setup). |
 | An admin, PI or lab manager running an installation | [Running a lab installation](#running-a-lab-installation). |
 | A developer or IT staff member | [For developers and maintainers](#for-developers-and-maintainers) and [`CLAUDE.md`](CLAUDE.md). |
 
 ## Contents
 
+- [A visit changes during a shift](#a-visit-changes-during-a-shift)
+- [What do I need to do?](#what-do-i-need-to-do)
+- [When plans change](#when-plans-change)
+- [One system, different responsibilities](#one-system-different-responsibilities)
+- [What remains under your lab’s control?](#lab-control)
+- [Following one family](#following-one-family)
+- [Training mode](#training-mode)
 - [Why DRDB exists](#why-drdb-exists)
 - [How it works](#how-it-works)
 - [History](#history)
@@ -36,6 +51,161 @@ that coordination from lab etiquette into rules the software enforces.
 - [For developers and maintainers](#for-developers-and-maintainers)
 - [Cite DRDB](#cite-drdb)
 - [References](#references)
+
+---
+
+## A visit changes during a shift
+
+Start with the message at the top of this README: a parent asking to move a
+visit. Everything the team needs to answer it — and to answer the next one —
+belongs in the record.
+
+[<img src="client/public/guides/screens/replies-table.webp" width="900" alt="Family Communication on Study appointments: three families, their appointments, the latest parent reply time, and statuses New, In progress and Waiting for parent with owner names">](client/public/guides/screens/replies-table.webp)
+
+*Which families are waiting for an answer, and who has picked up each reply?
+Fictional data. Family reply tracking is a pilot: it is enabled per lab and
+covers that lab’s confirmations, schedule updates and reminders sent after it
+starts. See [Family reply tracking (pilot)](#family-reply-tracking-pilot).*
+
+1. **Find the message.** Open **Study appointments → Family Communication**.
+   DRDB matches replies in tracked threads when it can. Check the lab mailbox
+   for new threads and messages outside the pilot.
+2. **Check who is handling it.** Claim an unassigned reply or coordinate with
+   its owner. For **Needs appointment match**, claim the item in **Family
+   replies** and verify the family, child and visit before linking it.
+3. **Check the existing booking.** Use **Preview** and **Open appointment**.
+   “Friday” leaves the hour open. Ask which times work before promising one.
+4. **Choose the right scheduling path.**
+   - **Friday at 11 is agreed.** Check the room and experimenter, edit the
+     existing appointment, save the new time and add a short note.
+   - **The family needs options.** If the confirmed visit can no longer go
+     ahead, choose **Reschedule (need to follow-up)** and save. This changes
+     the current booking. Skip the separate email if replying in the thread.
+     Use **Offer times** to suggest up to three options. DRDB releases tentative
+     calendar entries when it processes the response. Recheck availability
+     and confirm the chosen time on the original booking.
+5. **Leave a clear handoff.** Check whether the family has already received
+   the update. If necessary, confirm the details in the same thread. Use
+   **Waiting for parent** if you need an answer. Otherwise record the outcome
+   and **Resolve**.
+
+[<img src="client/public/guides/screens/reply.webp" width="490" alt="Practice reply confirming Friday at 11 with the after-sending status set to Keep in progress">](client/public/guides/screens/reply.webp)
+
+*Practice example. Check the recipient, saved date and time, and the next action before sending.*
+
+## What do I need to do?
+
+| Researcher’s task | What DRDB brings | Why it matters |
+|---|---|---|
+| Find a family to invite | Sibling links, age windows, prior participation and randomized eligible lists | Check which child qualifies, and why, before making contact ([Following one family](#following-one-family)) |
+| Coordinate across studies | Contact history, participation preferences, study exclusions and access roles | See earlier decisions and check whether another invitation is appropriate ([How it works](#how-it-works)) |
+| Arrange a visit | Time offers, room conflicts, experimenter assignments and scheduling | Distinguish a preference from a confirmed booking ([A visit changes during a shift](#a-visit-changes-during-a-shift)) |
+| Cover a colleague’s inbox | Family replies, ownership, matching and outcomes | See what is pending and avoid answering twice ([Family reply tracking (pilot)](#family-reply-tracking-pilot)) |
+| Return to a conversation | Deferred follow-ups, due reminders and revisit review | Respect a requested pause and reassess eligibility before renewed contact ([Recruitment and scheduling rules](#recruitment-and-scheduling-rules)) |
+| Prepare the next shift | Practice scenarios, progress review and study-level reporting | Coach a new assistant and review the lab’s work ([Training mode](#training-mode), [In use](#in-use)) |
+
+## When plans change
+
+| What you hear or see | What to do next |
+| --- | --- |
+| “I’m the other parent.” | [Check the match](client/public/guides/screens/replies-family.webp). If two visits fit, clarify before linking or sharing details. |
+| “None of those times work.” | Review the preferred window, check conflicts and agree on another time. |
+| “My child is ill.” | Check whether the family wants to reschedule or cancel. Update the current visit and record the next action. |
+| “Call after the holidays.” | Defer the open invitation. On the [due list](client/public/guides/screens/deferred.webp), recheck eligibility and contact preferences before calling. |
+| “Please take us off the list.” | Follow the lab’s withdrawal procedure and record **No More Contact** for a request to stop all contact. |
+| A former recruiter still owns a conversation | Ask an admin, PI or lab manager to reassign it. Review the thread and note the next step. |
+| Another lab is already working with the family | Check the lock and coordinate before making another invitation. |
+| A message bounces or sending is uncertain | Check the address for a bounce. For an uncertain send, check Sent mail before retrying. |
+
+A new reply after resolution creates a **Follow-up after resolved** item.
+[See the communication examples](https://naiqixiao.github.io/DRDB/#c-harder).
+
+## One system, different responsibilities
+
+- **Research assistants** check eligibility, contact preferences and outstanding replies.
+- **Experimenters** review the visit time, child, room and study assignment before a session.
+- **Study coordinators** review invitations, cancellations and overdue follow-ups.
+- **Lab managers** coordinate staffing, rooms, inbox coverage and [training progress](#review-training-progress).
+- **PIs** review recruitment patterns, participation and team practices when planning a study.
+- **Multi-lab coordinators** check study exclusions and family locks across a shared pool.
+
+<a id="lab-control"></a>
+
+## What remains under your lab’s control?
+
+| Decision | What to review before using real records |
+| --- | --- |
+| Hosting and access | Choose where the database runs with your institution. Assign roles and study access, and review them when staff change. |
+| External services | [Connect each lab’s Google account](#google-workspace-setup) for Gmail, Calendar and Forms. [Reply tracking](#family-reply-tracking-pilot) keeps identifiers, links and queue history. Preview retrieves the body from Gmail on demand. |
+| AI processing | Review the [optional AI settings](#optional-ai-assistants), the provider and what data may leave the installation. Obtain the required approvals before allowing real data. |
+| Training | Use fictional families and simulated visits. Supervisors can see progress. The optional live exercise uses a verified inbox. |
+| Local responsibilities | Agree on ethics review, access, retention and deletion procedures. Assign someone to [back up the installation](#upgrades-and-database-safety) and test restoration. |
+
+## Following one family
+
+A family registers at a community event with a four-month-old and a three-year-old.
+Both children are entered under one family and linked as siblings.
+
+At six months the infant appears in Lab A’s eligible list. The shuffled order
+reduces position bias. The assistant checks whether another researcher is
+working with the family and whether a sibling could join another study.
+Lab A books Thursday’s visit and the family is locked to that lab.
+
+Two nights before the appointment, the parent asks to change days. The
+[covering assistant](#a-visit-changes-during-a-shift) confirms Friday at
+11, updates the original booking and leaves a note for the experimenter.
+
+After the visit the session is marked complete and the family is released. At
+twelve months the infant is eligible for Lab B’s study but excluded from Lab C’s,
+because she has already completed a related paradigm.
+
+[<img src="site/assets/screenshots/eligible-1280.webp" width="760" alt="Eligible participants list for a study, in shuffled order">](site/assets/screenshots/eligible.webp)
+
+*Choosing a study applies its age window and rules; eligible infants are shown
+in shuffled order. Fictional demo data.*
+
+[Follow the visit on the website](https://naiqixiao.github.io/DRDB/#practice).
+
+## Training mode
+
+You can practise moving a visit before working with real families. Select **Enter
+training** in the top bar, then **Start training**: each trainee gets a private
+workspace — fictional families, a snapshot of the lab’s active study rules and
+experimenter names, one practice room — kept out of statistics, production
+appointments and automated reminders, and never reading a production calendar.
+
+Choose **Reschedule a visit**. Open **Study appointments → Family
+Communication** and [preview the simulated request](client/public/guides/screens/preview.webp).
+Check the booking number. If you acknowledge the request first, choose
+**Claim & reply** and send with **Keep in progress**. Open the existing
+appointment and use **Practice calendar** to check for a free hour.
+Save the new time, experimenter and note. Verify the original hour is free,
+confirm the new time in a practice reply and **Resolve**. Use **Show hint**
+if you lose your place. Try **Practice again** to repeat the scenario.
+
+Ten scenarios — families, scheduling, contact decisions and visit outcomes —
+run inside DRDB with no Google account; only the actions they need are
+simulated. The optional offer exercise sends a real time-offer form to an
+inbox the trainee verifies first. **Pause** saves an attempt mid-scenario,
+**Resume training** continues it, **End training** removes the workspace.
+Training is for authorized lab members and grants no production permissions.
+Open **Training guide** in a separate tab as you work. The
+[website](https://naiqixiao.github.io/DRDB/#training) shows the same
+rescheduling challenge. Practice-inbox setup, recovery and legacy practice data
+live under [Running a lab installation](#running-a-lab-installation).
+
+### Review training progress
+
+Admins, PIs and lab managers open **Settings → Training progress → View
+progress** for their own lab: filter by completion status, search by name, and
+select **View** for exercises, timestamps and earlier attempts. The report
+shows names, attempts, dates and completed exercises — never the trainee’s
+drafts or notes — so it records activity, not readiness. Use the unfinished
+scenario to ask “Which step would be useful to walk through together?”
+Check the last completion date too. A member can finish all ten scenarios
+and later start another attempt. When training ends, resets or
+expires, DRDB keeps a separate **TrainingResult** summary (lab, personnel,
+session and timestamps; no practice content or inbox address).
 
 ---
 
@@ -93,29 +263,6 @@ Qualtrics manage data capture. DRDB manages the pool and the operations around i
 - **Privacy by default.** DRDB is self-hosted, and the optional AI drafting can
   run on a local model so participant data never leaves the institution.
 
-### Following one family
-
-A family registers at a community event with a four-month-old and a three-year-old.
-Both children are entered under one family and linked as siblings.
-
-When the infant enters the age window for Lab A's study, she appears in a
-randomly ordered eligible list, so the chance of being invited does not depend on
-when a family registered. If another researcher already has the family open in an
-eligible list, DRDB warns the assistant and disables booking. When Lab A books the
-visit, the family is locked to Lab A, a calendar invitation goes to the family and
-both experimenters, the testing room is reserved, and a reminder with parking
-instructions goes out the day before. While booking, DRDB also points out another
-study the infant could do in the same visit and one her brother qualifies for.
-
-After the visit the session is marked complete and the family is released. At
-twelve months the infant is eligible for Lab B's study but excluded from Lab C's,
-because she has already completed a related paradigm.
-
-<p align="center">
-  <img src="site/assets/screenshots/eligible-1280.webp" alt="Eligible participants list for a study, in shuffled order" width="720"><br>
-  <em>Choosing a study applies its age window and rules; eligible infants are shown in shuffled order. Fictional demo data.</em>
-</p>
-
 ### Lab courtesy, written into software
 
 | How a lab teaches it | What DRDB does |
@@ -138,6 +285,17 @@ because she has already completed a related paradigm.
   for two weeks (it is then auto-rejected).
 - **Completion:** schedules move to **Completed** automatically based on
   appointment time and confirmation status.
+- **Deferred follow-ups:** a family that asks to be contacted later gets a
+  follow-up date and a note on their still-open invitation. Deferring sends
+  nothing; when the date arrives, the researcher who last updated the
+  invitation (or the lab account, if they have left) receives a daily staff
+  reminder, and booking or closing the invitation clears the deferral. Once an
+  invitation has closed without a visit, **Revisit families** re-checks each
+  child's current eligibility before anyone is invited back — an older list is
+  not a current answer.
+- **Pausing is not stopping:** a requested pause keeps the family in the pool.
+  A **No More Contact** request is different — it holds across every lab
+  drawing on the shared pool.
 - **Online studies only:** families flagged this way are excluded from recruitment
   for every study type except **Online**. See
   [participation availability](#family-participation-availability).
@@ -147,7 +305,7 @@ because she has already completed a related paradigm.
 1. An admin or lab manager adds them to the lab and gives them a role.
 2. They are assigned to a study as an experimenter.
 3. Their welcome email explains how to sign in and select **Enter training** to practise at their own pace.
-4. They switch to **working mode** and start calling families.
+4. They review difficult cases with a supervisor before returning to working mode and contacting families.
 
 The full walkthrough is in the founding lab's
 [training materials](https://mcmaster-baby-lab.github.io/handbook/DRDB):
@@ -158,163 +316,6 @@ The full walkthrough is in the founding lab's
 [lab setup](https://mcmaster-baby-lab.github.io/handbook/DRDB/DRDBLab) ·
 [FAQs](https://mcmaster-baby-lab.github.io/handbook/DRDB/FAQs). Other labs are
 expected to adapt them.
-
-### Training mode
-
-The [illustrated training guide](client/public/guides/training-mode-guide.html) walks through a family’s request to move a visit. Open **Training guide** while practising, or **How to review progress** in Settings for the [lab lead section](client/public/guides/training-mode-guide.html#progress).
-
-After signing in, select **Enter training** in the top bar, then **Start training**. Use fictional names,
-birth dates and notes. Each trainee gets a private practice workspace with a
-snapshot of the lab's active study rules and experimenter names. Practice
-assignments never invite real staff. The exercises use one practice room
-and one-hour appointments in the lab's time zone.
-
-Simulated email and calendar exercises work without a Google account.
-With an eligible study, new attempts open at **Study appointments → Family Communication**.
-Five fictional families request a time offer, a booking change, a cancellation,
-a later follow-up or help after a missed visit. Select **Preview** to read the
-message. Use **Claim & reply** to practice answering, and open the linked
-appointment or follow-up dialog to make the requested change. An in-app
-time offer generates a new parent reply with the chosen hour. Confirm that
-hour with an experimenter. Once the schedule is updated, choose **Resolve**.
-Find the conversation again under **Family replies → Resolved**.
-
-Open **Practice calendar** from Study appointments, Offer times or the schedule
-editor. The seven-day view uses the lab time zone. Blue events are visits,
-amber events are tentative holds and gray blocks are room conflicts. The
-simulated parent replies immediately, leaving only the selected hour on hold.
-Confirmation replaces the hold with a booking. Moving a visit frees its old
-hour and cancelling removes the event. Select an event for details or open
-the linked booking for the scheduling, rescheduling and cancellation cases.
-This view uses the trainee's private records and never reads a production calendar.
-
-Practice replies never leave the trainee's workspace. The new-reply count,
-assignments and messages belong to that attempt. Trainers see scenario
-completion times only. The optional verified-inbox offer below is separate.
-
-Select a scenario in the guide to open the normal **Family information**,
-**Schedule studies** or **Study appointments** screen with private records.
-Use the usual search forms, schedule dialogs and follow-up controls. The guide
-stays above the screens so you can switch between them while working on a case.
-All ten scenarios can be completed in DRDB without email. Only the actions used
-by these scenarios are simulated. For example, family merges are unavailable.
-
-- **Families** — check for duplicates, register two siblings and recruit an eligible child.
-- **Scheduling** — offer three available times, confirm the family's choice,
-  reschedule a booking and coordinate two sibling visits. Cancellation is extra practice.
-- **Contact decisions** — distinguish a declined invitation, a temporary pause and withdrawal from all recruitment.
-- **Visit outcomes** — close a completed visit with a thank-you draft or record a missed visit and arrange follow-up.
-
-Select **Show hint** for guidance or **Practice again** to repeat one completed
-scenario while retaining trainer credit. A lab with one eligible study gets a
-fictional second study for sibling scheduling. With no eligible studies,
-only registration is available in new sessions.
-
-If **Practice by email instead** appears during the offer exercise, you may
-verify an inbox you control before opening **Offer times**. Choose **Email practice offer** and respond there. Other email drafts stay in the workspace. Use
-**Check for response** or wait for the scheduled check. You can choose the
-in-app workflow regardless of whether email is available.
-
-**Pause** returns to working mode and saves progress. **Resume training**
-continues the same exercises. **Reset** replaces all practice data, and
-**End training** removes the workspace. Both save progress and release the old session immediately.
-The maintenance job removes its calendar and trashes registered forms and
-the Drive folder in the background. A Google outage does not block the return
-to working mode. Already delivered messages
-remain in the sender's and recipient's mailboxes. Paused sessions may still
-receive form responses. Training is a learning tool for authorized lab
-members. It does not grant or revoke production permissions.
-
-If setup fails, DRDB releases the attempt immediately and queues any partial
-Google resources for cleanup. If the workspace cannot load, DRDB checks
-session ownership separately. You can continue working when the server
-confirms there is no blocking attempt. Otherwise choose **End training** or
-retry the connection. An operation in progress must finish or its lease expire.
-
-#### Review training progress
-
-Admins, PIs and lab managers can open **Settings → Training progress → View progress**.
-The roster includes all active members of their own lab. Filter by completion
-or search by name, then select **View** for individual exercises, timestamps
-and earlier attempts. Refresh to see the latest activity.
-
-Both delivery options count toward the same ten scenarios. Earlier five- and
-six-exercise checklists retain their original completion rules. A limited
-session without an eligible study cannot earn completion. The last completion
-remains visible when a trainee starts another attempt.
-
-When training ends, resets or expires, DRDB keeps a separate TrainingResult
-summary with the lab and personnel IDs, session ID, training level, study
-availability and timestamps. It contains no practice content or inbox address.
-Deleting the personnel record deletes its summaries. Sessions already closed
-before this feature was installed cannot be reconstructed.
-
-#### Training Google account setup and recovery
-
-**Admins, PIs and lab managers** can manage their own lab’s dedicated account
-under **Settings → Training Google account**. They can connect, test, reconnect
-or disconnect the account and review pending cleanup jobs. Trainees can complete
-all ten exercises without access to the account.
-
-1. In-app practice works after the backend schema upgrade. DRDB synchronizes
-   the session model and patches existing Family tables at startup. For an
-   existing database, [the optional SQL patch](MySQL/trainingSession_patch.sql)
-   can also be applied before restart. Back up the database before upgrading.
-2. For optional practice email, create a separate Google account for each lab. Keep it
-   separate from personal and production accounts and do not share
-   production calendars or folders with it. Enable Gmail, Calendar, Drive and
-   Google Forms using the [Google setup instructions](#google-workspace-setup).
-   Register the application's HTTPS origin followed by `/oauth/callback`
-   for a web OAuth client. Local development can use localhost.
-3. In **Settings → Training Google account**, connect the dedicated account,
-   grant the requested permissions and test the connection. DRDB checks
-   the mailbox identity against configured Google accounts. An expired production token may need reconnection first.
-   Keep `server/api/google/labs/training/` private and persistent. For
-   multiple workers, share this directory and database. Ten-minute OAuth
-   and inbox verification records live in TrainingVerification. They expire
-   on access and the maintenance job purges expired rows.
-4. Trainees who choose the optional email exercise verify an inbox they control with the code sent
-   there. Gmail addresses without an existing tag get per-family plus tags.
-   Other mail goes to the verified address. Every live practice subject
-   includes a session and family reference such as `[S12 F3]`. Forms need to accept signed-out
-   responses. Use a controlled inbox for the initial test.
-5. Keep the **Training maintenance** scheduled job enabled. It checks offers,
-   releases expired holds, expires inactive sessions and retries incomplete
-   cleanup every ten minutes. Offers last 48 hours. Inactivity defaults to
-   seven days. Set `TRAINING_INACTIVITY_DAYS` to a whole number from 1 to 365
-   to change it. In **Settings → Training Google account**, check pending
-   cleanup jobs and refresh their status. Reconnect the original account
-   if access expired. Move unrelated files out of the practice folder or
-   resolve duplicate names before the next retry. Disconnect only after
-   all linked sessions and jobs are finished.
-
-Session workspaces live in the TrainingSession table, outside the operational
-family and scheduling tables. Closed rows retain lifecycle metadata with
-the owner, trainee email and workspace cleared. While cleanup is pending,
-the row also keeps the original training account identity, registered resource
-IDs or pending names, and retry details.
-
-#### Upgrading legacy practice data
-
-After backing up and applying the schema upgrade, run the
-[read-only inventory](MySQL/training_legacy_audit.sql) before and after one
-maintenance cycle. The job closes version 1 attempts and releases their
-owners. People can also end an obsolete attempt directly, including after
-a lab change. A running operation may take up to ten minutes to release its
-lease. Check any remaining bound version 1 sessions in the job logs.
-
-Retain marked families and their linked records in place for historical
-references. The working family filters exclude both markers. Never clear the
-flags to reuse practice families, or bulk-delete by name. Reconcile unexpected
-counts against the backup before any separate archival or deletion. New demo
-seeds and training attempts create no shared practice families.
-
-Run the regression suites with `cd server && npm test -- --runInBand training`
-and `cd client && node --test tests/practice*.test.js` from the repository root.
-
-The calendar, reminder and RTU HTTP routes
-require a signed-in user. Update any external callers that previously relied
-on unauthenticated requests. The internal scheduler calls the services directly.
 
 ## History
 
@@ -335,11 +336,27 @@ Each later feature answered a change outside the lab:
 | Campus logistics (2026) | Shared seven-day parking board across labs. |
 | AI and privacy expectations (2025–26) | Optional AI drafting that can run on a local model, restricted to training data by default. |
 
+### How the work has shaped DRDB
+
+A promise to call later needs to survive a change of staff. **Deferred
+follow-ups** arrived in v3.3.0 to give that promise a date and a place in
+the next shift’s work.
+
+More recent development has focused on checking room availability while
+a family considers alternatives, sharing responsibility for replies and
+practising those decisions with fictional families. See the
+[researcher changelog](CHANGELOG.md) for availability and the
+[workflow examples](https://naiqixiao.github.io/DRDB/#shaped) for context.
+
+[Report a workflow gap](https://github.com/naiqixiao/DRDB/issues) using a
+fictional example without participant information.
+
 ## In use
 
 At the founding lab (as of 2026): **13,310** families and **15,295** children in
 the database, **2,600+** families who have visited for a study, and about **39**
 visits a month on average since 2021. DRDB runs at **10+** universities.
+These figures describe use. They do not measure changes in recruitment or staff workload.
 
 ---
 
@@ -730,7 +747,9 @@ families, or (left blank) all families. Existing families start unflagged.
 
 ### Family reply tracking (pilot)
 
-Set `FAMILY_EMAIL_TRACKING_LABS` to a lab's numeric ID (or a comma-separated
+Researchers can use the queue once their lab is enabled. A lab administrator
+coordinates mailbox access. The system administrator should set
+`FAMILY_EMAIL_TRACKING_LABS` to a lab’s numeric ID (or a comma-separated
 list) and restart the backend. Tracking starts on that date and covers
 confirmations, schedule updates, and reminders sent afterwards. Every five
 minutes DRDB checks each enabled lab's Gmail mailbox.
@@ -785,6 +804,83 @@ explicit click per message. The provider receives reply text and booking
 status, time and time zone. Common quoted history and contact details are
 filtered, but the text may still identify a family. Use an approved provider.
 DRDB does not save the summary or apply schedule changes automatically.
+
+### Training Google account setup and recovery
+
+**Admins, PIs and lab managers** can manage their own lab’s dedicated account
+under **Settings → Training Google account**. They can connect, test, reconnect
+or disconnect the account and review pending cleanup jobs. Trainees can complete
+all ten exercises without access to the account.
+
+1. In-app practice works after the backend schema upgrade. DRDB synchronizes
+   the session model and patches existing Family tables at startup. For an
+   existing database, [the optional SQL patch](MySQL/trainingSession_patch.sql)
+   can also be applied before restart. Back up the database before upgrading.
+2. For optional practice email, create a separate Google account for each lab. Keep it
+   separate from personal and production accounts and do not share
+   production calendars or folders with it. Enable Gmail, Calendar, Drive and
+   Google Forms using the [Google setup instructions](#google-workspace-setup).
+   Register the application's HTTPS origin followed by `/oauth/callback`
+   for a web OAuth client. Local development can use localhost.
+3. In **Settings → Training Google account**, connect the dedicated account,
+   grant the requested permissions and test the connection. DRDB checks
+   the mailbox identity against configured Google accounts. An expired production token may need reconnection first.
+   Keep `server/api/google/labs/training/` private and persistent. For
+   multiple workers, share this directory and database. Ten-minute OAuth
+   and inbox verification records live in TrainingVerification. They expire
+   on access and the maintenance job purges expired rows.
+4. Trainees who choose the optional email exercise verify an inbox they control with the code sent
+   there. Gmail addresses without an existing tag get per-family plus tags.
+   Other mail goes to the verified address. Every live practice subject
+   includes a session and family reference such as `[S12 F3]`. Forms need to accept signed-out
+   responses. Use a controlled inbox for the initial test.
+5. Keep the **Training maintenance** scheduled job enabled. It checks offers,
+   releases expired holds, expires inactive sessions and retries incomplete
+   cleanup every ten minutes. Offers last 48 hours. Inactivity defaults to
+   seven days. Set `TRAINING_INACTIVITY_DAYS` to a whole number from 1 to 365
+   to change it. In **Settings → Training Google account**, check pending
+   cleanup jobs and refresh their status. Reconnect the original account
+   if access expired. Move unrelated files out of the practice folder or
+   resolve duplicate names before the next retry. Disconnect only after
+   all linked sessions and jobs are finished.
+
+Session workspaces live in the TrainingSession table, outside the operational
+family and scheduling tables. Closed rows retain lifecycle metadata with
+the owner, trainee email and workspace cleared. While cleanup is pending,
+the row also keeps the original training account identity, registered resource
+IDs or pending names, and retry details.
+
+Recovery details for trainees: if setup fails, DRDB releases the attempt
+immediately and queues any partial Google resources for cleanup; an operation in
+progress must finish or its lease expire. Already delivered messages remain in
+the sender's and recipient's mailboxes, and paused sessions may still receive
+form responses.
+
+### Upgrading legacy practice data
+
+After backing up and applying the schema upgrade, run the
+[read-only inventory](MySQL/training_legacy_audit.sql) before and after one
+maintenance cycle. The job closes version 1 attempts and releases their
+owners. People can also end an obsolete attempt directly, including after
+a lab change. A running operation may take up to ten minutes to release its
+lease. Check any remaining bound version 1 sessions in the job logs.
+
+Retain marked families and their linked records in place for historical
+references. The working family filters exclude both markers. Never clear the
+flags to reuse practice families, or bulk-delete by name. Reconcile unexpected
+counts against the backup before any separate archival or deletion. New demo
+seeds and training attempts create no shared practice families. Earlier five-
+and six-exercise checklists retain their original completion rules, and both
+delivery routes count toward the same ten scenarios; a limited session without
+an eligible study cannot earn completion. A lab with exactly one eligible study
+receives a fictional second study so sibling scheduling stays practisable.
+
+Run the regression suites with `cd server && npm test -- --runInBand training`
+and `cd client && node --test tests/practice*.test.js` from the repository root.
+
+The calendar, reminder and RTU HTTP routes
+require a signed-in user. Update any external callers that previously relied
+on unauthenticated requests. The internal scheduler calls the services directly.
 
 ### Upgrades and database safety
 
@@ -872,6 +968,8 @@ needs; rebuild the backend after upgrading to a release that contains it.
 ---
 
 ## For developers and maintainers
+
+For documentation changes, use the [researcher walkthrough check](site-src/USABILITY.md) to test the instructions with lab members.
 
 [`CLAUDE.md`](CLAUDE.md) has the full architecture notes (route → controller →
 model layout, auth, data model, API route list).

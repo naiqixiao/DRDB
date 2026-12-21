@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DRDB — the operations layer of a developmental lab</title>
-  <meta name="description" content="DRDB is an open-source, self-hosted system for the participant pool, eligibility, scheduling, and coordination that behavioural research depends on.">
+  <title>DRDB — recruitment, scheduling and family communication</title>
+  <meta name="description" content="DRDB is an open-source, self-hosted system for the participant pool, eligibility, scheduling, and coordination that behavioural research depends on. Follow one family from invitation to a changed visit.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="https://naiqixiao.github.io/DRDB/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="DRDB — the operations layer of a developmental lab">
-  <meta property="og:description" content="Research happens in a changing world. Its infrastructure should keep the science constant.">
+  <meta property="og:title" content="DRDB — recruitment, scheduling and family communication">
+  <meta property="og:description" content="“My shift changed. Could we come on Friday instead?” See how a research team manages family replies, study visits and shift changes.">
   <meta property="og:url" content="https://naiqixiao.github.io/DRDB/">
   <meta property="og:image" content="https://naiqixiao.github.io/DRDB/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="DRDB: Research happens in a changing world. Its infrastructure should keep the science constant.">
+  <meta property="og:image:alt" content="DRDB: See how a research team manages family replies, study visits and shift changes.">
   <meta name="twitter:card" content="summary_large_image">
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
@@ -25,13 +25,13 @@
     <div class="topbar-inner">
       <a class="wordmark" href="#top">DRDB</a>
       <nav>
-        <a href="#problem">Background</a>
-        <a href="#history">History</a>
-        <a href="#principles">Principles</a>
-        <a href="#practice">In practice</a>
+        <a href="#communication">Follow a visit</a>
+        <a href="#roles">Your team</a>
+        <a href="#shaped">What’s new</a>
         <a href="#training">Training</a>
         <a href="#in-use">In use</a>
-        <a href="#get-started">Get started</a>
+        <a href="#problem">Research</a>
+        <a href="#get-started">Run DRDB</a>
         <a class="gh" href="https://github.com/naiqixiao/DRDB">GitHub</a>
       </nav>
       <a class="lab" href="https://babylab.mcmaster.ca" aria-label="McMaster Baby Lab website"><img src="assets/lab-logo.png" width="56" height="56" alt="McMaster Baby Lab logo: a hatching eaglet"></a>
@@ -44,28 +44,392 @@
     <section class="hero">
       <div class="wrap">
         <p class="kicker">Developmental Research Database · open source · MIT</p>
-        <h1>Research happens in a changing world. Its infrastructure should keep the science constant.</h1>
-        <p class="lead">Behind every behavioral experiment sits an operations layer: a participant pool, records of who is eligible and who has been contacted, schedules, rooms, and the people who run sessions. DRDB is a self-hosted system that turns that coordination from etiquette into enforced rules.</p>
+        <p class="ask">A parent writes, mid-shift, to the lab inbox</p>
+        <h1>“My shift changed. Could we come on Friday instead?”</h1>
+        <p class="lead">The message arrives after the assistant who booked the visit has gone home. You are covering the inbox. Which child is coming in? Has anyone replied? Is the room free? What will the next assistant see when they start tomorrow?</p>
+        <p class="mission">DRDB helps research teams recruit families, coordinate studies and keep track of conversations across shifts. It is open source and runs on infrastructure your lab chooses.</p>
         <p class="actions">
-          <a class="btn primary" href="https://github.com/naiqixiao/DRDB">View on GitHub</a>
-          <a class="btn" href="https://github.com/naiqixiao/DRDB#docker-deployment">Deploy with Docker</a>
+          <a class="btn primary" href="#communication">Follow a visit</a>
+          <a class="btn" href="#get-started">Run DRDB in your lab</a>
+          <a class="btn" href="https://github.com/naiqixiao/DRDB">View on GitHub</a>
         </p>
       </div>
       <div class="wrap">
-        <!--FIG:fig1-nested-->
-        <!--FIG:fig1-nested-phone-->
+        <figure class="shot-frame">
+          <figcaption class="shot-cap"><span class="cap-key">Screen 1</span><strong>Which families are waiting for an answer, and who has picked up each reply?</strong> Study appointments, with each open parent reply, its latest time and its owner. <span class="cap-note">Fictional data. Reply tracking is an opt-in pilot: enable it per lab and it covers that lab’s confirmations, schedule updates and reminders sent afterwards. This is the first screen of <a href="#communication">the walkthrough below</a>.</span></figcaption>
+          <button class="capture" type="button" popovertarget="z-hero" aria-label="Enlarge · Families waiting for an answer, each with its latest parent reply and owner"><img src="assets/screenshots/replies-table.webp" width="1770" height="855" alt="Family Communication on Study appointments: three families with appointments, latest parent reply times, statuses New, In progress and Waiting for parent, and owner names"></button>
+          <div popover id="z-hero">
+            <button type="button" popovertarget="z-hero" popovertargetaction="hide">Close ×</button>
+            <img src="assets/screenshots/replies-table.webp" width="1770" height="855" alt="Family Communication on Study appointments: three families with appointments, latest parent reply times, statuses New, In progress and Waiting for parent, and owner names" loading="lazy">
+          </div>
+        </figure>
       </div>
     </section>
 
     <div class="wrap"><hr class="rule"></div>
 
-    <!-- ============ 1 · THE PROBLEM ============ -->
+    <section id="overview">
+      <div class="wrap">
+        <p class="eyebrow">01 · Daily work</p>
+        <h2>What do you need to do today?</h2>
+        <nav class="path" aria-label="Research tasks">
+          <a href="#practice"><strong>Recruit</strong><small>Which child qualifies?</small></a>
+          <a href="#communication"><strong>Coordinate</strong><small>Who is handling this reply?</small></a>
+          <a href="#c-harder"><strong>Follow up</strong><small>What if plans change?</small></a>
+          <a href="#training"><strong>Practise</strong><small>Can I try this safely?</small></a>
+        </nav>
+        <p>Evaluating DRDB? Check <a href="#shaped">recent changes</a> and <a href="#lab-control">what your lab manages</a>.</p>
+      </div>
+    </section>
+
+    <div class="wrap"><hr class="rule"></div>
+
+    <section id="practice">
+      <div class="wrap prose">
+        <p class="eyebrow">02 · In practice</p>
+        <h2>Following one family</h2>
+        <p>A family registers at a community event with a four-month-old and a three-year-old. Both children are entered under one family and linked as siblings.</p>
+        <p>At six months the infant appears in Lab A’s shuffled list of eligible children. The assistant checks for recent contact and looks for studies the siblings could do together. The family agrees to Thursday at 10. Lab A books the visit, assigns the experimenters and reserves the room.</p>
+      </div>
+      <div class="wrap">
+        <details class="more">
+          <summary>See eligibility and booking screens</summary>
+      <div class="wrap shot-pair">
+        <figure class="shot-frame">
+          <figcaption class="shot-cap"><span class="cap-key">Screen 2</span><strong>Find eligible participants.</strong> Choosing a study applies its age window and rules; here seven infants qualify, shown in shuffled order. Phone-only families can be hidden. <span class="cap-note">Fictional demo data.</span></figcaption>
+          <button class="capture" type="button" popovertarget="z-eligible" aria-label="Enlarge · Eligible participants list in shuffled order"><img src="assets/screenshots/eligible-1280.webp" width="1280" height="720" alt="Scheduling screen for Lab A's eye-tracking study, with its 6-to-12-month window, a shuffled list of seven eligible children and Sofia Rivera's family record" loading="lazy" decoding="async"></button>
+          <div popover id="z-eligible">
+            <button type="button" popovertarget="z-eligible" popovertargetaction="hide">Close ×</button>
+            <img src="assets/screenshots/eligible.webp" width="2560" height="1440" alt="Scheduling screen for Lab A's eye-tracking study, with its 6-to-12-month window, a shuffled list of seven eligible children and Sofia Rivera's family record" loading="lazy">
+          </div>
+        </figure>
+        <figure class="shot-frame">
+          <figcaption class="shot-cap"><span class="cap-key">Screen 3</span><strong>Plan a visit.</strong> While booking Sofia, DRDB shows one more study she could do in the same visit and one that her brother Leo is eligible for. The next steps send the confirmation email and set the next contact date. <span class="cap-note">Fictional demo data.</span></figcaption>
+          <button class="capture" type="button" popovertarget="z-booking" aria-label="Enlarge · Booking dialog with sibling and additional-study suggestions"><img src="assets/screenshots/booking-1280.webp" width="1280" height="720" alt="Booking dialog for Sofia with the date, study and two experimenters, and chips showing one more eligible study for Sofia and one for her brother Leo" loading="lazy" decoding="async"></button>
+          <div popover id="z-booking">
+            <button type="button" popovertarget="z-booking" popovertargetaction="hide">Close ×</button>
+            <img src="assets/screenshots/booking.webp" width="2560" height="1440" alt="Booking dialog for Sofia with the date, study and two experimenters, and chips showing one more eligible study for Sofia and one for her brother Leo" loading="lazy">
+          </div>
+        </figure>
+      </div>
+        </details>
+      </div>
+      <div class="wrap prose">
+        <p>Two nights before the visit, the parent’s shift changes. The booking assistant has gone home. You open the lab inbox to cover the evening shift.</p>
+      </div>
+    </section>
+
+    <div class="wrap"><hr class="rule"></div>
+
+    <section id="communication">
+      <div class="wrap prose">
+        <p class="eyebrow">03 · Family replies</p>
+        <h2>A visit changes during a shift</h2>
+        <p>“Could we come on Friday instead?” You know the day the family prefers. You still need to check which visit they mean, agree on an hour and make sure the next researcher sees the change.</p>
+        <p>In the <a href="https://github.com/naiqixiao/DRDB#family-reply-tracking-pilot">reply tracking pilot</a>, a system administrator enables individual labs. DRDB checks Gmail every five minutes and matches replies when it has enough information. Check the lab mailbox for new threads. The screens below use separate fictional examples.</p>
+        <nav class="path" aria-label="The walkthrough in four steps">
+          <a href="#c-pickup"><strong>01 · Pick up</strong><small>Who owns this reply?</small></a><span aria-hidden="true">→</span>
+          <a href="#c-offer"><strong>02 · Check</strong><small>What did the family agree to?</small></a><span aria-hidden="true">→</span>
+          <a href="#c-change"><strong>03 · Change</strong><small>What moved on the calendar?</small></a><span aria-hidden="true">→</span>
+          <a href="#c-close"><strong>04 · Close</strong><small>Can the next person tell?</small></a>
+        </nav>
+      </div>
+
+      <div class="wrap">
+        <section class="step" id="c-pickup">
+          <div>
+            <p class="step-num">Step 1 · Study appointments</p>
+            <h3>Pick up the thread</h3>
+            <p>Open <strong>Study appointments → Family Communication</strong>. Check the owner before claiming an unassigned reply. If someone is already handling it, coordinate with them. Admins, PIs and lab managers can reassign a conversation when a colleague leaves.</p>
+            <p>In <strong>Preview</strong>, check the family, booking number and message. If you see <strong>Needs appointment match</strong>, claim the item in Family replies, find the right appointment and verify the child and date before linking. If two visits fit, clarify with the family first.</p>
+            <p class="tip">Siblings can have separate visits. Check the appointment number before sharing details.</p>
+          </div>
+          <figure class="shot-frame">
+            <figcaption class="shot-cap"><span class="cap-key">Screen 4</span><strong>Check the appointment match.</strong> Fictional example.</figcaption>
+            <button class="capture" type="button" popovertarget="z-replies-family" aria-label="Enlarge · Check the appointment match"><img src="assets/screenshots/replies-family.webp" width="1275" height="972" alt="Family replies with an unmatched message and a search field for the correct booking" loading="lazy" decoding="async"></button>
+            <div popover id="z-replies-family">
+              <button type="button" popovertarget="z-replies-family" popovertargetaction="hide">Close ×</button>
+              <img src="assets/screenshots/replies-family.webp" width="1275" height="972" alt="Family replies with an unmatched message and a search field for the correct booking" loading="lazy" decoding="async">
+            </div>
+          </figure>
+        </section>
+
+        <section class="step" id="c-offer">
+          <div>
+            <p class="step-num">Step 2 · Timing</p>
+            <h3>Do you have a time or just a day?</h3>
+            <p><strong>Friday at 11 works for everyone.</strong> Check the room and experimenter, then <a href="#c-change">update the original visit</a>. You can skip the form.</p>
+            <p><strong>The family needs options.</strong> If Thursday is no longer possible, open the confirmed appointment, select <strong>Reschedule (need to follow-up)</strong> and save. Saving this change affects the current booking. Skip the separate email if you plan to reply in the thread. Use <strong>Offer times</strong> to check up to three alternatives against the room calendar.</p>
+            <p class="tip">Tentative entries show the options while the offer is open. They do not reserve the room. DRDB releases them when it processes the response. Check availability again before confirming the family’s choice.</p>
+          </div>
+          <figure class="shot-frame">
+            <figcaption class="shot-cap"><span class="cap-key">Screens 5–6</span><strong>Pair the availability check with the family's choice.</strong> A separate fictional example (the Behaviour Room): three slots checked against the room calendar, then the family's response. The final action is <strong>Book this time</strong> — review, check conflicts, then confirm. <span class="cap-note">Fictional demo data.</span></figcaption>
+            <strong class="shot-label">Check the room before offering</strong>
+            <button class="capture" type="button" popovertarget="z-offer-picker" aria-label="Enlarge · Offer times dialog checking three slots against the room calendar"><img src="assets/screenshots/offer-picker.webp" width="1230" height="747" alt="Offer times dialog: three candidate slots marked Fully available, Partially available with a booked study appointment named, and Unavailable with another room-calendar event named" loading="lazy" decoding="async"></button>
+            <div popover id="z-offer-picker">
+              <button type="button" popovertarget="z-offer-picker" popovertargetaction="hide">Close ×</button>
+              <img src="assets/screenshots/offer-picker.webp" width="1230" height="747" alt="Offer times dialog: three candidate slots marked Fully available, Partially available with a booked study appointment named, and Unavailable with another room-calendar event named" loading="lazy">
+            </div>
+            <strong class="shot-label">The family's choice, before anyone confirms it</strong>
+            <button class="capture" type="button" popovertarget="z-offer-responded" aria-label="Enlarge · Family response choosing a time, with a note, before staff confirm"><img src="assets/screenshots/offer-responded.webp" width="1230" height="816" alt="Offer times dialog showing the family chose Wednesday January 20 at 10:00 AM with a note asking about bringing a sibling, and the line: A response does not book anything until you confirm it. Buttons: Withdraw, Check room, Book this time, Replace offer" loading="lazy" decoding="async"></button>
+            <div popover id="z-offer-responded">
+              <button type="button" popovertarget="z-offer-responded" popovertargetaction="hide">Close ×</button>
+              <img src="assets/screenshots/offer-responded.webp" width="1230" height="816" alt="Offer times dialog showing the family chose Wednesday January 20 at 10:00 AM with a note asking about bringing a sibling, and the line: A response does not book anything until you confirm it. Buttons: Withdraw, Check room, Book this time, Replace offer" loading="lazy">
+            </div>
+          </figure>
+        </section>
+
+        <section class="step" id="c-change">
+          <div>
+            <p class="step-num">Step 3 · The booking</p>
+            <h3>Change the existing booking</h3>
+            <p>The family agrees to Friday at 11. Open the original appointment, verify the booking number, set the new time and assign the experimenter. Save the change and check that Thursday’s slot is free.</p>
+            <p>Compare the two views of the seven-day <strong>Practice calendar</strong>: blue is a visit, amber a tentative hold, grey a room conflict. Booking&nbsp;#2 moves from Thursday at 10&nbsp;am to Friday at 11&nbsp;am; the other booking is untouched.</p>
+            <p class="tip">A useful note gives the next person enough context to continue: “Parent requested a change. Moved Thursday's visit to Friday at 11 am.”</p>
+          </div>
+          <figure class="shot-frame">
+            <figcaption class="shot-cap"><span class="cap-key">Screens 7–8</span><strong>Booking 2 moves from Thursday at 10 am to Friday at 11 am.</strong> The outlined event follows the change; Practice Sage 3 stays at 2 pm. <span class="cap-note">Simulation — practice records in a training workspace; no real calendar is read or written.</span></figcaption>
+            <strong class="shot-label">Before · Thursday at 10 am</strong>
+            <button class="capture" type="button" popovertarget="z-cal0" aria-label="Enlarge · Practice calendar with booking 2 on Thursday at 10 am"><img src="assets/screenshots/calendar-0.webp" width="1710" height="1311" alt="Practice calendar, December 21 to 27 2026: booking 2, Word Learning for Practice Indigo 2, confirmed Thursday December 24 at 10 am, outlined; room maintenance blocks Tuesday at 10 am; Practice Sage 3 at Friday 2 pm" loading="lazy" decoding="async"></button>
+            <div popover id="z-cal0">
+              <button type="button" popovertarget="z-cal0" popovertargetaction="hide">Close ×</button>
+              <img src="assets/screenshots/calendar-0.webp" width="1710" height="1311" alt="Practice calendar, December 21 to 27 2026: booking 2, Word Learning for Practice Indigo 2, confirmed Thursday December 24 at 10 am, outlined; room maintenance blocks Tuesday at 10 am; Practice Sage 3 at Friday 2 pm" loading="lazy">
+            </div>
+            <strong class="shot-label">After · Friday at 11 am</strong>
+            <button class="capture" type="button" popovertarget="z-cal1" aria-label="Enlarge · Practice calendar with booking 2 on Friday at 11 am"><img src="assets/screenshots/calendar-1.webp" width="1710" height="1311" alt="The same practice calendar a moment later: booking 2, Word Learning for Practice Indigo 2, now confirmed Friday December 25 at 11 am, outlined; Thursday's 10 am hour is free; Practice Sage 3 still at Friday 2 pm" loading="lazy" decoding="async"></button>
+            <div popover id="z-cal1">
+              <button type="button" popovertarget="z-cal1" popovertargetaction="hide">Close ×</button>
+              <img src="assets/screenshots/calendar-1.webp" width="1710" height="1311" alt="The same practice calendar a moment later: booking 2, Word Learning for Practice Indigo 2, now confirmed Friday December 25 at 11 am, outlined; Thursday's 10 am hour is free; Practice Sage 3 still at Friday 2 pm" loading="lazy">
+            </div>
+          </figure>
+        </section>
+
+        <section class="step" id="c-close">
+          <div>
+            <p class="step-num">Step 4 · Back to the thread</p>
+            <h3>Close the loop</h3>
+            <p>Check the saved time and whether the editor already sent an update. If a reply is needed, verify the recipient and confirm the details in the original thread. Record the outcome and <strong>Resolve</strong> once the work is complete.</p>
+            <p>Still waiting for a decision? Choose <strong>Waiting for parent</strong>. A new reply returns it to <strong>New</strong> with its owner retained. Leave work your team still needs to do <strong>In progress</strong>.</p>
+          </div>
+          <figure class="shot-frame">
+            <figcaption class="shot-cap"><span class="cap-key">Screen 9</span><strong>Confirm Friday at 11 in a practice reply.</strong> Fictional example.</figcaption>
+            <button class="capture" type="button" popovertarget="z-reply" aria-label="Enlarge · Confirm Friday at 11 in a practice reply"><img src="assets/screenshots/reply.webp" width="1080" height="1341" alt="Practice reply to the parent with Keep in progress selected while the assistant checks the update" loading="lazy" decoding="async"></button>
+            <div popover id="z-reply">
+              <button type="button" popovertarget="z-reply" popovertargetaction="hide">Close ×</button>
+              <img src="assets/screenshots/reply.webp" width="1080" height="1341" alt="Practice reply to the parent with Keep in progress selected while the assistant checks the update" loading="lazy" decoding="async">
+            </div>
+          </figure>
+        </section>
+
+        <details class="more">
+          <summary>See how to record an outcome</summary>
+          <figure class="shot-frame">
+            <figcaption class="shot-cap"><span class="cap-key">Screen 10</span><strong>Outcome and Resolve on a claimed reply.</strong> Resolve even when the reply asks for nothing — a “thanks!” left open looks like unfinished work next month. <span class="cap-note">Fictional demo data.</span></figcaption>
+            <button class="capture" type="button" popovertarget="z-claimed" aria-label="Enlarge · Outcome dropdown and Resolve button on a claimed reply"><img src="assets/screenshots/replies-claimed.webp" width="1275" height="564" alt="A claimed family reply with an outcome selector offering Appointment updated, Answered or No action needed, and a Resolve button" loading="lazy" decoding="async"></button>
+            <div popover id="z-claimed">
+              <button type="button" popovertarget="z-claimed" popovertargetaction="hide">Close ×</button>
+              <img src="assets/screenshots/replies-claimed.webp" width="1275" height="564" alt="A claimed family reply with an outcome selector offering Appointment updated, Answered or No action needed, and a Resolve button" loading="lazy">
+            </div>
+          </figure>
+        </details>
+        <p>On Friday, the next assistant checks the saved time, the note and the reply outcome. After the visit, the team marks the session complete and the family is released. At twelve months the infant is eligible for Lab B's study but excluded from Lab C's, because she has already completed a related paradigm.</p>
+
+        <h2 id="c-harder">When research does not go according to plan</h2>
+        <p>These examples are separate from the visit above. Choose the situation closest to yours. Check your lab’s procedures before acting on a request to stop contact.</p>
+        <details class="more">
+          <summary>“I’m the other parent. Can you change our time?”</summary>
+          <p><a href="#c-pickup">Verify the match</a> before discussing the visit. A different sender or several appointments in one thread may require a manual match.</p>
+        </details>
+        <details class="more">
+          <summary>“None of those times work.”</summary>
+          <p>Check the date and time range the family supplied. Look for another option and keep the booking unconfirmed until you agree.</p>
+        </details>
+        <details class="more">
+          <summary>“My child is ill.”</summary>
+          <p>Ask whether the family wants another date or would prefer to cancel. Update the original visit, notify the experimenter and record any agreed follow-up.</p>
+        </details>
+        <details class="more">
+          <summary>“Please call after the holidays.”</summary>
+          <p id="c-holiday">Use <strong>Defer follow-up</strong> on the open invitation. Save the date and note. The reminder goes to staff. When it is due, open <strong>Revisit families → Deferred follow-ups</strong> and recheck eligibility and contact preferences before calling.</p>
+          <div class="shot-pair">
+            <figure class="shot-frame" style="margin-top: 12px;">
+              <figcaption class="shot-cap"><span class="cap-key">Screen 11</span><strong>Record when the family wants to hear from us again.</strong> <span class="cap-note">Fictional demo data.</span></figcaption>
+              <button class="capture narrow" type="button" popovertarget="z-defer" aria-label="Enlarge · Defer follow-up dialog with follow-up date and note"><img src="assets/screenshots/defer-form.webp" width="780" height="465" alt="Defer follow-up dialog: an invitation stays open; follow-up date 2027-01-04 and a note — Nora turns 3 months on Jan 4, mum prefers texts in the afternoon" loading="lazy" decoding="async"></button>
+              <div popover id="z-defer">
+                <button type="button" popovertarget="z-defer" popovertargetaction="hide">Close ×</button>
+                <img src="assets/screenshots/defer-form.webp" width="780" height="465" alt="Defer follow-up dialog: an invitation stays open; follow-up date 2027-01-04 and a note — Nora turns 3 months on Jan 4, mum prefers texts in the afternoon" loading="lazy">
+              </div>
+            </figure>
+          <figure class="shot-frame">
+            <figcaption class="shot-cap"><span class="cap-key">Screen 12</span><strong>Review the invitations that have come due.</strong> Fictional example.</figcaption>
+            <button class="capture" type="button" popovertarget="z-deferred" aria-label="Enlarge · Review the invitations that have come due"><img src="assets/screenshots/deferred.webp" width="1650" height="849" alt="Deferred follow-ups ordered by date with due visits and future reminders" loading="lazy" decoding="async"></button>
+            <div popover id="z-deferred">
+              <button type="button" popovertarget="z-deferred" popovertargetaction="hide">Close ×</button>
+              <img src="assets/screenshots/deferred.webp" width="1650" height="849" alt="Deferred follow-ups ordered by date with due visits and future reminders" loading="lazy" decoding="async">
+            </div>
+          </figure>
+          </div>
+        </details>
+        <details class="more">
+          <summary>“Please take us off the list.”</summary>
+          <p>Confirm the scope of the request. For a request to stop all contact, record <strong>No More Contact</strong> across the shared pool and follow the lab’s withdrawal procedure.</p>
+        </details>
+        <details class="more">
+          <summary>“One more question…”</summary>
+          <p>A new reply after resolution creates a <strong>Follow-up after resolved</strong> item. Review the earlier outcome and claim the new question.</p>
+        </details>
+        <details class="more">
+          <summary>The recruiter has left or another lab is working with the family</summary>
+          <p>Ask a lab manager to reassign a former colleague’s open replies. Check the contact history and family lock before another invitation. Coordinate with the other lab when needed.</p>
+        </details>
+        <details class="more">
+          <summary>An email bounced or the send is uncertain</summary>
+          <p>Review <strong>Delivery and automatic</strong> for a bounce and verify the address. If Gmail did not confirm a send, check Sent mail before choosing <strong>Found in Sent mail</strong> or <strong>Not sent</strong>.</p>
+        </details>
+      </div>
+    </section>
+
+    <div class="wrap"><hr class="rule"></div>
+
+    <section id="roles">
+      <div class="wrap">
+        <p class="eyebrow">04 · Teamwork</p>
+        <h2>One system, different responsibilities</h2>
+        <div class="cards">
+          <article class="dcard hold"><h3>Research assistants</h3><p>Check who has been contacted, claim a reply and leave a clear next step for the following shift.</p></article>
+          <article class="dcard hold"><h3>Experimenters</h3><p>Check the updated time, room, child and study before preparing the session.</p></article>
+          <article class="dcard hold"><h3>Study coordinators</h3><p>Review outstanding invitations and cancellations. Use <a href="#in-use">study analytics</a> to compare recruitment with completed visits.</p></article>
+          <article class="dcard hold"><h3>Lab managers</h3><p>Coordinate rooms and staff. Use <a href="#training">training progress</a> to choose a task to practise with a new colleague.</p></article>
+          <article class="dcard hold"><h3>Principal investigators</h3><p>Review who participates and where recruitment slows. Discuss how the team handles exclusions, withdrawals and follow-up.</p></article>
+          <article class="dcard hold"><h3>Multi-lab coordinators</h3><p>Review <a href="#etiquette">study rules and family locks</a> before inviting a family another lab has contacted.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <div class="wrap"><hr class="rule"></div>
+
+    <section id="training">
+      <div class="wrap prose">
+        <p class="eyebrow">05 · Learning DRDB</p>
+        <h2>Practise the move before you make it</h2>
+        <p>Changing a visit involves several decisions. Practise them at your own pace with fictional families, a practice room and a snapshot of study rules and experimenter names. Practice bookings stay separate from live calendars, statistics and automated reminders.</p>
+      </div>
+      <div class="wrap">
+        <section class="step">
+          <div>
+            <p class="step-num">The challenge</p>
+            <h3>Try moving a visit</h3>
+            <ol class="steps">
+              <li><strong>Find the booking.</strong> Select <strong>Enter training → Start training</strong> and choose <strong>Reschedule a visit</strong>. Under Study appointments → Family Communication, preview “Can we change our appointment?” Check the booking number.</li>
+              <li><strong>Move it.</strong> If you acknowledge the request first, send the practice reply with <strong>Keep in progress</strong>. Open the appointment. Check the practice calendar, update the existing visit, assign an experimenter and save a note.</li>
+              <li><strong>Explain what changed.</strong> Reopen the calendar: is the old hour free and the new one taken? Could the next assistant tell what happened from the record alone? Confirm the saved time in a practice reply, then <strong>Resolve</strong>.</li>
+            </ol>
+            <p class="tip">Try <strong>Show hint</strong> if you get stuck, or open <strong>Training guide</strong> in a separate tab. Repeat the scenario with <strong>Practice again</strong>. The ten core scenarios work without Google. Only the optional live exercise sends to an inbox you verify first.</p>
+          </div>
+          <figure class="shot-frame">
+            <figcaption class="shot-cap"><span class="cap-key">Screen 13</span><strong>A parent asks to move a visit.</strong> Check the appointment number before editing. <span class="cap-note">Practice data — the message lives only in the trainee's workspace; no reply leaves it.</span></figcaption>
+            <button class="capture" type="button" popovertarget="z-preview" aria-label="Enlarge · Simulated parent request to change an appointment"><img src="assets/screenshots/preview.webp" width="1080" height="804" alt="Email preview in a training workspace: Practice Indigo 2, Appointment number 2, subject Can we change our appointment?, a parent asking to move to another available hour, and Claim and reply / Open appointment buttons" loading="lazy" decoding="async"></button>
+            <div popover id="z-preview">
+              <button type="button" popovertarget="z-preview" popovertargetaction="hide">Close ×</button>
+              <img src="assets/screenshots/preview.webp" width="1080" height="804" alt="Email preview in a training workspace: Practice Indigo 2, Appointment number 2, subject Can we change our appointment?, a parent asking to move to another available hour, and Claim and reply / Open appointment buttons" loading="lazy">
+            </div>
+          </figure>
+        </section>
+
+        <section class="step">
+          <div>
+            <p class="step-num">For supervisors</p>
+            <h3>Which step would help to practise together?</h3>
+            <p>Admins, PIs and lab managers can open <strong>Settings → Training progress → View progress</strong> for their lab. Select a member to see completed exercises and earlier attempts. Ask them to walk through one unfinished decision, such as choosing when to resolve a reply.</p>
+            <p>Check the last completion date alongside the latest attempt. Alex completed all ten exercises before starting the new attempt shown here. The report omits drafts and notes. Use a conversation and supervised practice to assess readiness.</p>
+          </div>
+          <figure class="shot-frame">
+            <figcaption class="shot-cap"><span class="cap-key">Screen 14</span><strong>Which step would be useful to practise together?</strong> Alex Chen finished all ten in May, then started a fresh attempt now at 3 of 10 — the filter recognises the earlier completion, and the checklist shows where this attempt stopped. <span class="cap-note">Fictional demo data. Completion requires human follow-up for readiness.</span></figcaption>
+            <button class="capture" type="button" popovertarget="z-progress" aria-label="Enlarge · Training progress roster with one member's checklist expanded"><img src="assets/screenshots/progress.webp" width="1680" height="1389" alt="Training progress for Infant Learning Lab: Alex Chen, RA, latest attempt In progress with 3 of 10 exercises, last completion May 4, expanded checklist showing Register a family, Recruit an eligible child and Arrange an appointment complete, Reschedule a visit and the rest incomplete" loading="lazy" decoding="async"></button>
+            <div popover id="z-progress">
+              <button type="button" popovertarget="z-progress" popovertargetaction="hide">Close ×</button>
+              <img src="assets/screenshots/progress.webp" width="1680" height="1389" alt="Training progress for Infant Learning Lab: Alex Chen, RA, latest attempt In progress with 3 of 10 exercises, last completion May 4, expanded checklist showing Register a family, Recruit an eligible child and Arrange an appointment complete, Reschedule a visit and the rest incomplete" loading="lazy">
+            </div>
+          </figure>
+        </section>
+
+        <p style="max-width:720px">Onboarding still starts with people, not software: an admin or lab manager adds the new member, assigns them to a study, and their welcome email covers signing in. The full walkthrough lives in the founding lab's <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB">training materials</a>: <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/recruitment">recruitment</a> · <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/DRDBFamily">family information</a> · <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/personnel">researchers</a> · <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/studies">studies</a> · <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/DRDBLab">lab setup</a> · <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/FAQs">FAQs</a>. It is the founding lab's own, and other labs are expected to adapt it.</p>
+      </div>
+    </section>
+
+    <div class="wrap"><hr class="rule"></div>
+
+    <section id="shaped">
+      <div class="wrap">
+        <p class="eyebrow">06 · Recent changes</p>
+        <h2>Built alongside the research</h2>
+        <p>Families’ schedules change. Students graduate. The next assistant still needs to know what the lab promised. These everyday decisions shape how DRDB evolves.</p>
+        <p>Deferred follow-ups shipped in v3.3.0. The other examples below describe subsequent development. Check your installed version with your administrator and compare it with the <a href="https://github.com/naiqixiao/DRDB/blob/master/CHANGELOG.md">researcher changelog</a>.</p>
+        <div class="cards">
+          <article class="dcard hold"><h3>A promise to call later</h3><p>Give an open invitation a date and a note. The <a href="#c-holiday">due list</a> brings it back to staff even after a change of shift.</p></article>
+          <article class="dcard hold"><h3>A room in demand</h3><p><a href="#c-offer">Check alternatives</a> against the room calendar before sending a form. Review the response before booking.</p></article>
+          <article class="dcard hold"><h3>A shared inbox</h3><p>In the <a href="#c-pickup">reply tracking pilot</a>, the next person can check the owner and outcome before replying. Staff can preview reminder openings with fictional examples.</p></article>
+          <article class="dcard hold"><h3>A first shift</h3><p><a href="#training">Practise with simulated messages</a> and a calendar before working with real families. Supervisors can review unfinished exercises together with trainees.</p></article>
+        </div>
+        <p><a href="https://github.com/naiqixiao/DRDB/issues">Share a workflow gap</a> using a fictional example. Leave out participant information and private messages.</p>
+      </div>
+    </section>
+
+    <div class="wrap"><hr class="rule"></div>
+
+    <section id="in-use">
+      <div class="wrap">
+        <p class="eyebrow">07 · In use</p>
+        <h2>What the founding lab's numbers look like</h2>
+        <div class="stats">
+          <div class="stat">
+            <div class="num">13,310</div>
+            <div class="lbl">families in the database</div>
+          </div>
+          <div class="stat">
+            <div class="num">15,295</div>
+            <div class="lbl">children, across those families</div>
+          </div>
+          <div class="stat">
+            <div class="num">2,600+</div>
+            <div class="lbl">families who have visited for a study</div>
+          </div>
+          <div class="stat">
+            <div class="num">10+</div>
+            <div class="lbl">universities running DRDB</div>
+          </div>
+          <div class="stat">
+            <div class="num">~39</div>
+            <div class="lbl">visits a month on average, since 2021</div>
+          </div>
+        </div>
+        <p class="caption">The founding lab reported these database counts in 2026. The university count includes all known deployments. These figures describe use. They do not measure time saved or the effect on recruitment.</p>
+      </div>
+      <div class="wrap">
+        <figure class="shot-frame">
+          <figcaption class="shot-cap"><span class="cap-key">Screen 15</span><strong>Review study progress.</strong> Recruitment, completed sessions, drop-off and weekly recruitment history for each study. <span class="cap-note">Fictional demo data.</span></figcaption>
+          <button class="capture" type="button" popovertarget="z-analytics" aria-label="Enlarge · Study analytics with recruitment, completion and drop-off"><img src="assets/screenshots/analytics-1280.webp" width="1280" height="720" alt="Analytics for Lab B's motor-play study: 18 recruited, 13 completed, a 22 percent drop-off rate, an outcome chart and weekly recruitment history" loading="lazy" decoding="async"></button>
+          <div popover id="z-analytics">
+            <button type="button" popovertarget="z-analytics" popovertargetaction="hide">Close ×</button>
+            <img src="assets/screenshots/analytics.webp" width="2560" height="1440" alt="Analytics for Lab B's motor-play study: 18 recruited, 13 completed, a 22 percent drop-off rate, an outcome chart and weekly recruitment history" loading="lazy">
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <div class="wrap"><hr class="rule"></div>
+
+    <details class="background-reading">
+      <summary>Research background, study rules and project history</summary>
     <section id="problem">
       <div class="wrap prose">
-        <p class="eyebrow">01 · The problem</p>
+        <p class="eyebrow">08 · The problem</p>
         <h2>The invisible operations layer</h2>
-        <p>Before a single trial is run, someone must find families who meet the inclusion criteria, confirm they have not already completed a related study, contact them without overwhelming them, book a room and an experimenter, remind them to come, and record what happened.</p>
-        <p>In most laboratories this work is carried by spreadsheets, shared drives, inboxes, and the memory of a lab coordinator. Its failures are rarely reported, but they shape the data. Each of the six questions below is a place where the layer quietly does the work — and where doing it badly changes the result.</p>
+        <p>Before a single trial is run, someone must find families who meet the inclusion criteria, confirm they have not already done a related study, contact them without overwhelming them, book a room and an experimenter, remind them to come, and record what happened. In most laboratories this is carried by spreadsheets, shared drives, inboxes, and the memory of a lab coordinator. Its failures are rarely reported, but they shape the data. Each question below is a place where doing the work badly quietly changes the result.</p>
+      </div>
+      <div class="wrap">
+        <!--FIG:fig1-nested-->
+        <!--FIG:fig1-nested-phone-->
       </div>
       <div class="wrap">
         <div class="qgrid">
@@ -105,10 +469,9 @@
 
     <div class="wrap"><hr class="rule"></div>
 
-    <!-- ============ 2 · THE STRESS TEST ============ -->
     <section id="stress-test">
       <div class="wrap prose">
-        <p class="eyebrow">02 · The stress test</p>
+        <p class="eyebrow">09 · The stress test</p>
         <h2>Why developmental research is the hardest case</h2>
         <p>Developmental research takes the hardest version of every one of these problems. Eligibility is defined by age windows that are often only weeks wide, so the list of who can be invited changes daily. A single family can hold several participants, each with their own history and their own rules. And families are recruited from the community rather than from a course-credit pool, so their goodwill has to survive years of repeated invitations.</p>
         <p>Whatever manages this has to be right every day, not most days.</p>
@@ -118,27 +481,40 @@
         <!--FIG:fig2-age-windows-phone-->
       </div>
       <div class="wrap shot-pair">
-        <figure class="figure shot" id="shot-rules-age">
-          <img src="assets/screenshots/rules-age-1280.webp" srcset="assets/screenshots/rules-age-1280.webp 1280w, assets/screenshots/rules-age.webp 2560w" sizes="(max-width: 1120px) calc(100vw - 32px), 1040px" width="1280" height="720" alt="Study editor for Lab C's school-readiness study, with an age group of 44 to 58 months and a rule requiring a completed parent-report study" loading="lazy" decoding="async">
-          <figcaption><span class="cap-key">Screen 1</span><strong>Set the age window and participation rules.</strong> Lab C's school-readiness study takes children aged 44–58 months who have already completed its parent-report study. Health criteria are set on the same screen. <span class="cap-note">Fictional demo data.</span></figcaption>
+        <figure class="shot-frame">
+          <figcaption class="shot-cap"><span class="cap-key">Screen 16</span><strong>Set the age window and participation rules.</strong> Lab C's school-readiness study takes children aged 44–58 months who have already completed its parent-report study. Health criteria are set on the same screen. <span class="cap-note">Fictional demo data.</span></figcaption>
+          <button class="capture" type="button" popovertarget="z-age" aria-label="Enlarge · Study editor with an age group and a participation rule"><img src="assets/screenshots/rules-age-1280.webp" width="1280" height="720" alt="Study editor for Lab C's school-readiness study, with an age group of 44 to 58 months and a rule requiring a completed parent-report study" loading="lazy" decoding="async"></button>
+          <div popover id="z-age">
+            <button type="button" popovertarget="z-age" popovertargetaction="hide">Close ×</button>
+            <img src="assets/screenshots/rules-age.webp" width="2560" height="1440" alt="Study editor for Lab C's school-readiness study, with an age group of 44 to 58 months and a rule requiring a completed parent-report study" loading="lazy">
+          </div>
         </figure>
-        <figure class="figure shot" id="shot-rules-exclusion">
-          <img src="assets/screenshots/rules-exclusion-1280.webp" srcset="assets/screenshots/rules-exclusion-1280.webp 1280w, assets/screenshots/rules-exclusion.webp 2560w" sizes="(max-width: 1120px) calc(100vw - 32px), 1040px" width="1280" height="720" alt="Family record for a one-year-old who completed Lab A's eye-tracking study, with a note listing why each Lab C study is not offered, including face perception: participation rules not met" loading="lazy" decoding="async">
-          <figcaption><span class="cap-key">Screen 2</span><strong>See why a study is not offered.</strong> Mia completed Lab A's eye-tracking study, so Lab C's face-perception study, which excludes it, is not offered to her. The other two Lab C studies fail on age. <span class="cap-note">Fictional demo data.</span></figcaption>
+        <figure class="shot-frame">
+          <figcaption class="shot-cap"><span class="cap-key">Screen 17</span><strong>See why a study is not offered.</strong> Mia completed Lab A's eye-tracking study, so Lab C's face-perception study, which excludes it, is not offered to her. The other two Lab C studies fail on age. <span class="cap-note">Fictional demo data.</span></figcaption>
+          <button class="capture" type="button" popovertarget="z-exclusion" aria-label="Enlarge · Family record listing why each study is not offered"><img src="assets/screenshots/rules-exclusion-1280.webp" width="1280" height="720" alt="Family record for a one-year-old who completed Lab A's eye-tracking study, with a note listing why each Lab C study is not offered, including face perception: participation rules not met" loading="lazy" decoding="async"></button>
+          <div popover id="z-exclusion">
+            <button type="button" popovertarget="z-exclusion" popovertargetaction="hide">Close ×</button>
+            <img src="assets/screenshots/rules-exclusion.webp" width="2560" height="1440" alt="Family record for a one-year-old who completed Lab A's eye-tracking study, with a note listing why each Lab C study is not offered, including face perception: participation rules not met" loading="lazy">
+          </div>
         </figure>
+      </div>
+      <div class="wrap prose">
+        <p>Before returning to <a href="#c-holiday">a deferred invitation</a>, recheck the child’s current age window and participation history. See how <a href="#etiquette">shared rules</a> guide that decision.</p>
       </div>
     </section>
 
     <div class="wrap"><hr class="rule"></div>
 
-    <!-- ============ 3 · HISTORY ============ -->
     <section id="history">
       <div class="wrap prose">
-        <p class="eyebrow">03 · History</p>
+        <p class="eyebrow">10 · History</p>
         <h2>Born in March 2020</h2>
         <p>The DRDB repository was created on 29 March 2020, about two weeks after the province declared an emergency. The problem that week was narrow and practical: the participant records lived on laboratory computers that nobody could reach, and the people who knew them were scattered. The first version was a web database so that a dispersed team could work from one copy of the truth.</p>
         <p>That emergency set the shape of everything after it. In 2020 the question was <em>can we reach families at all?</em> By 2023 it was <em>who gets which room, and when?</em> By 2026 it was <em>can a new assistant run this lab correctly on day one, and can a new lab adopt this without us?</em> Each phase came from a real change in the world outside the lab.</p>
       </div>
+      <div class="wrap">
+        <details class="more">
+          <summary>Explore the timeline and research decisions since 2020</summary>
       <div class="wrap">
         <!--FIG:fig3-timeline-->
       </div>
@@ -199,67 +575,15 @@
         </table>
         </div>
       </div>
-    </section>
-
-    <div class="wrap"><hr class="rule"></div>
-
-    <!-- ============ 4 · PRINCIPLES ============ -->
-    <section id="principles">
-      <div class="wrap prose">
-        <p class="eyebrow">04 · Principles</p>
-        <h2>Design principles that emerged over six years</h2>
-        <p class="callout">Adapt the infrastructure so the science can stay constant.</p>
-        <p>The other principles are how that one is achieved. None of them was decided in a meeting; each was forced by a season where the alternative was worse.</p>
-        <ul class="plain">
-          <li class="accent"><strong>One source of truth.</strong> Every family, child, contact, and appointment lives in one place that every authorized person sees in real time.</li>
-          <li class="accent"><strong>Encode etiquette as rules.</strong> Lab locking, auto-release after fourteen days, next-contact dates and follow-up prompts, prerequisite and exclusion rules — coordination that used to depend on people remembering is enforced by the system.</li>
-          <li><strong>Automate the routine; keep humans for judgment.</strong> Reminders, calendar invitations, and closing out past sessions are automatic. Deciding whom to invite stays with researchers.</li>
-          <li class="accent"><strong>Safe to learn.</strong> A training mode with practice families, kept out of statistics and out of automated reminders, so a new assistant can click anything.</li>
-          <li><strong>Privacy by default.</strong> Self-hosted; the optional language model can run on a local deployment so drafting never leaves the institution's hardware.</li>
-        </ul>
-      </div>
-      <div class="wrap">
-        <figure class="figure shot" id="shot-family">
-          <img src="assets/screenshots/family-1280.webp" srcset="assets/screenshots/family-1280.webp 1280w, assets/screenshots/family.webp 2560w" sizes="(max-width: 1120px) calc(100vw - 32px), 1040px" width="1280" height="720" alt="Family record for Daniela Rivera with two children, Leo and Sofia, contact details, a completed study on the timeline and a conversation log" loading="lazy" decoding="async">
-          <figcaption><span class="cap-key">Screen 3</span><strong>One family record.</strong> Both siblings, their contact details, participation history and every conversation are in one record that every researcher sees. <span class="cap-note">Fictional demo data.</span></figcaption>
-        </figure>
+        </details>
       </div>
     </section>
 
     <div class="wrap"><hr class="rule"></div>
 
-    <!-- ============ 5 · IN PRACTICE ============ -->
-    <section id="practice">
-      <div class="wrap prose">
-        <p class="eyebrow">05 · In practice</p>
-        <h2>Following one family</h2>
-        <p>A family registers at a community event with a four-month-old and a three-year-old. Both children are entered under one family and linked as siblings.</p>
-        <p>When the infant enters the window for Lab A's study at six months, she appears in a randomly ordered eligible list — randomized so that the chance of being invited doesn't depend on when a family registered. When another researcher has opened the same family in the eligible list, a warning asks the assistant to pause before booking. A week later Lab A books the visit: the family is now locked to Lab A, a calendar invitation goes to the family and both experimenters, the testing room is reserved, and a reminder with parking instructions goes out the day before.</p>
-        <p>After the visit the session is marked complete and the family is released. At twelve months the infant is eligible for Lab B's study but excluded from Lab C's, because she has already completed a related paradigm.</p>
-        <p>The same path fits an adult cohort: an older adult re-invited each year who must be excluded from paradigms they have already seen.</p>
-      </div>
-      <div class="wrap">
-        <figure class="figure shot" id="shot-eligible">
-          <img src="assets/screenshots/eligible-1280.webp" srcset="assets/screenshots/eligible-1280.webp 1280w, assets/screenshots/eligible.webp 2560w" sizes="(max-width: 1120px) calc(100vw - 32px), 1040px" width="1280" height="720" alt="Scheduling screen for Lab A's eye-tracking study, with its 6-to-12-month window, a shuffled list of seven eligible children and Sofia Rivera's family record" loading="lazy" decoding="async">
-          <figcaption><span class="cap-key">Screen 4</span><strong>Find eligible participants.</strong> Choosing a study applies its age window and rules; here seven infants qualify, shown in shuffled order. Phone-only families can be hidden. <span class="cap-note">Fictional demo data.</span></figcaption>
-        </figure>
-        <figure class="figure shot" id="shot-booking">
-          <img src="assets/screenshots/booking-1280.webp" srcset="assets/screenshots/booking-1280.webp 1280w, assets/screenshots/booking.webp 2560w" sizes="(max-width: 1120px) calc(100vw - 32px), 1040px" width="1280" height="720" alt="Booking dialog for Sofia with the date, study and two experimenters, and chips showing one more eligible study for Sofia and one for her brother Leo" loading="lazy" decoding="async">
-          <figcaption><span class="cap-key">Screen 5</span><strong>Plan a visit.</strong> While booking Sofia, DRDB shows one more study she could do in the same visit and one that her brother Leo is eligible for. The next steps send the confirmation email and set the next contact date. <span class="cap-note">Fictional demo data.</span></figcaption>
-        </figure>
-      </div>
-      <div class="wrap">
-        <!--FIG:fig4-lifecycle-->
-        <!--FIG:fig4-lifecycle-phone-->
-      </div>
-    </section>
-
-    <div class="wrap"><hr class="rule"></div>
-
-    <!-- ============ 6 · ETIQUETTE AS RULES ============ -->
     <section id="etiquette">
       <div class="wrap prose">
-        <p class="eyebrow">06 · Etiquette as rules</p>
+        <p class="eyebrow">11 · Etiquette as rules</p>
         <h2>Lab courtesy, written into software</h2>
         <p>Much of what DRDB enforces was already lab etiquette — the things a good recruiter does without being told. The difference is that DRDB does not rely on anyone remembering. The left column below is how the founding lab's <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB">training materials</a> teach it; the right column is what the software does.</p>
         <div class="table-scroll">
@@ -312,85 +636,81 @@
           </tbody>
         </table>
         </div>
+        <p>Review <a href="#c-holiday">a deferred invitation</a> when the agreed date arrives. Age windows and prior participation can change. Respect a request to stop contact across the shared pool.</p>
+      </div>
+      <div class="wrap">
+        <!--FIG:fig4-lifecycle-->
+        <!--FIG:fig4-lifecycle-phone-->
       </div>
     </section>
 
     <div class="wrap"><hr class="rule"></div>
 
-    <!-- ============ 7 · LEARNING ============ -->
-    <section id="training">
+    <section id="principles">
       <div class="wrap prose">
-        <p class="eyebrow">07 · Learning DRDB</p>
-        <h2>How a new assistant starts</h2>
+        <p class="eyebrow">12 · Principles</p>
+        <h2>Design principles that emerged over six years</h2>
+        <p class="callout">Adapt the infrastructure so the science can stay constant.</p>
+        <p>The other principles are how that one is achieved. None of them was decided in a meeting; each was forced by a season where the alternative was worse.</p>
         <ul class="plain">
-          <li>An admin or lab manager adds them to the lab and gives them a role.</li>
-          <li>They are assigned to a study as an experimenter.</li>
-          <li>They practise in <strong>training mode</strong>, on practice families that are kept separate from the real data and statistics.</li>
-          <li>They switch to working mode and start calling families.</li>
+          <li class="accent"><strong>One source of truth.</strong> Every family, child, contact, and appointment lives in one place that every authorized person sees in real time.</li>
+          <li class="accent"><strong>Encode etiquette as rules.</strong> Lab locking, auto-release after fourteen days, next-contact dates and follow-up prompts, prerequisite and exclusion rules — coordination that used to depend on people remembering is enforced by the system.</li>
+          <li><strong>Automate the routine; keep humans for judgment.</strong> Reminders, calendar invitations, and closing out past sessions are automatic. Deciding whom to invite stays with researchers.</li>
+          <li class="accent"><strong>Safe to learn.</strong> A training mode with practice families, kept out of statistics and out of automated reminders, so a new assistant can click anything.</li>
+          <li><strong>Privacy by default.</strong> Self-hosted; the optional language model can run on a local deployment so drafting never leaves the institution's hardware.</li>
         </ul>
-        <p>The full walkthrough lives in the founding lab's <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB">training materials</a>: <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/recruitment">recruitment</a> · <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/DRDBFamily">family information</a> · <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/personnel">researchers</a> · <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/studies">studies</a> · <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/DRDBLab">lab setup</a> · <a href="https://mcmaster-baby-lab.github.io/handbook/DRDB/FAQs">FAQs</a>. It is the founding lab's own, and other labs are expected to adapt it.</p>
-      </div>
-    </section>
-
-    <div class="wrap"><hr class="rule"></div>
-
-    <!-- ============ 8 · IN USE ============ -->
-    <section id="in-use">
-      <div class="wrap">
-        <p class="eyebrow">08 · In use</p>
-        <h2>What the founding lab's numbers look like</h2>
-        <div class="stats">
-          <div class="stat">
-            <div class="num">13,310</div>
-            <div class="lbl">families in the database</div>
-          </div>
-          <div class="stat">
-            <div class="num">15,295</div>
-            <div class="lbl">children, across those families</div>
-          </div>
-          <div class="stat">
-            <div class="num">2,600+</div>
-            <div class="lbl">families who have visited for a study</div>
-          </div>
-          <div class="stat">
-            <div class="num">10+</div>
-            <div class="lbl">universities running DRDB</div>
-          </div>
-          <div class="stat">
-            <div class="num">~39</div>
-            <div class="lbl">visits a month on average, since 2021</div>
-          </div>
-        </div>
-        <p class="caption">Database figures are the founding lab's, as of 2026. The university count covers all known deployments.</p>
       </div>
       <div class="wrap">
-        <figure class="figure shot" id="shot-analytics">
-          <img src="assets/screenshots/analytics-1280.webp" srcset="assets/screenshots/analytics-1280.webp 1280w, assets/screenshots/analytics.webp 2560w" sizes="(max-width: 1120px) calc(100vw - 32px), 1040px" width="1280" height="720" alt="Analytics for Lab B's motor-play study: 18 recruited, 13 completed, a 22 percent drop-off rate, an outcome chart and weekly recruitment history" loading="lazy" decoding="async">
-          <figcaption><span class="cap-key">Screen 6</span><strong>Review study progress.</strong> Recruitment, completed sessions, drop-off and weekly recruitment history for each study. <span class="cap-note">Fictional demo data.</span></figcaption>
+        <figure class="shot-frame">
+          <figcaption class="shot-cap"><span class="cap-key">Screen 18</span><strong>One family record.</strong> Both siblings, their contact details, participation history and every conversation are in one record that every researcher sees. <span class="cap-note">Fictional demo data.</span></figcaption>
+          <button class="capture" type="button" popovertarget="z-family" aria-label="Enlarge · One family record with two children, history and conversations"><img src="assets/screenshots/family-1280.webp" width="1280" height="720" alt="Family record for Daniela Rivera with two children, Leo and Sofia, contact details, a completed study on the timeline and a conversation log" loading="lazy" decoding="async"></button>
+          <div popover id="z-family">
+            <button type="button" popovertarget="z-family" popovertargetaction="hide">Close ×</button>
+            <img src="assets/screenshots/family.webp" width="2560" height="1440" alt="Family record for Daniela Rivera with two children, Leo and Sofia, contact details, a completed study on the timeline and a conversation log" loading="lazy">
+          </div>
         </figure>
       </div>
     </section>
 
     <div class="wrap"><hr class="rule"></div>
 
-    <!-- ============ 9 · BEYOND ============ -->
     <section id="beyond">
       <div class="wrap prose">
-        <p class="eyebrow">09 · Beyond developmental research</p>
+        <p class="eyebrow">13 · Beyond developmental research</p>
         <h2>Any lab with a standing pool has these problems</h2>
         <p>A cognitive-aging lab re-inviting the same older adults each year has time-varying eligibility. Several EEG and imaging groups sharing one registry have contact coordination and non-naïve exclusions. They just don't have the word <em>developmental</em> in the title.</p>
         <p>Subject-pool systems manage course-credit participants. REDCap and Qualtrics manage data capture. DRDB manages the pool and the operations around it — eligibility, contact history, scheduling, and the people — which is the part that used to live in a spreadsheet.</p>
       </div>
     </section>
+    </details>
 
     <div class="wrap"><hr class="rule"></div>
 
-    <!-- ============ 10 · UNDER THE HOOD ============ -->
+    <section id="lab-control">
+      <div class="wrap prose">
+        <p class="eyebrow">14 · Data stewardship</p>
+        <h2>What remains under your lab’s control?</h2>
+        <p>Before entering live records, agree with your institution on hosting, access, ethics review, retention and deletion. Decide who will back up the database and test recovery.</p>
+        <ul class="plain">
+          <li><strong>Access.</strong> Your team runs the database, assigns roles and studies, and reviews access when personnel change.</li>
+          <li><strong>Google services.</strong> A lab administrator coordinates access to the lab’s Gmail, Calendar and Forms account. The system administrator enables the optional tracking pilot per lab. DRDB retains message identifiers, booking links and queue history. Preview retrieves reply text from Gmail on demand without saving the body.</li>
+          <li><strong>Optional AI.</strong> Review provider settings and data flows with your institution before permitting real records. Researchers review suggestions before use.</li>
+          <li><strong>Training.</strong> Practice families are fictional. Supervisors can review progress. The optional live email exercise uses a verified inbox.</li>
+        </ul>
+        <p><a href="https://github.com/naiqixiao/DRDB#running-a-lab-installation">Review configuration, access and backup procedures</a></p>
+      </div>
+    </section>
+
+    <div class="wrap"><hr class="rule"></div>
+
     <section id="under-the-hood">
       <div class="wrap prose">
-        <p class="eyebrow">10 · Under the hood</p>
+        <p class="eyebrow">15 · Under the hood</p>
         <h2>For the technical reader</h2>
       </div>
+      <div class="wrap">
+        <details class="more">
+          <summary>Explore the database and application architecture</summary>
       <div class="wrap">
         <!--FIG:fig5-er-->
       </div>
@@ -399,31 +719,32 @@
       </div>
       <div class="wrap prose">
         <p>The parts that get used daily: duplicate detection and merge, Excel and CSV import, per-lab email branding, Zoom links, per-lab time zones, the shared parking board, encrypted migration between deployments, Swagger API docs, and a first-run setup wizard so a new lab can start without a developer.</p>
-        <p>It deploys with Docker Compose; the next section has the steps.</p>
+        <p>It deploys with Docker Compose; the installation steps follow. The README describes optional family reply tracking and AI suggestions.</p>
+      </div>
+        </details>
       </div>
     </section>
 
     <div class="wrap"><hr class="rule"></div>
 
-    <!-- ============ 11 · GET STARTED ============ -->
     <section id="get-started">
       <div class="wrap prose">
-        <p class="eyebrow">11 · Get started</p>
+        <p class="eyebrow">16 · Get started</p>
         <h2>Running DRDB in your lab</h2>
         <p>If your lab already runs DRDB, ask your lab manager for its address and an account; there is nothing to install. To try it yourself, you need:</p>
         <ul class="plain">
           <li>A Mac or Windows computer with <a href="https://docs.docker.com/get-started/get-docker/">Docker Desktop</a>, or a Linux server with Docker Engine and Compose. Docker runs the web app and its database together.</li>
           <li>For a lab deployment, a server your institution approves for participant data, and someone from IT for an hour or two.</li>
-          <li>A Google Cloud project with the Gmail and Calendar APIs enabled, if DRDB should send emails and calendar invitations. You can try everything else without it.</li>
+          <li>A Google Cloud project with the Gmail, Calendar and Forms APIs enabled, if DRDB should send emails, calendar invitations and time offers. You can try everything else without it.</li>
         </ul>
         <h3>First run</h3>
         <ol class="steps">
           <li>Download the repository from <a href="https://github.com/naiqixiao/DRDB">GitHub</a> and open a terminal in its folder.</li>
           <li>Copy <code>.env.example</code> to <code>.env</code> and set three long random values for <code>DB_PASS</code>, <code>DB_ROOT_PASS</code> and <code>JWT_KEY</code>.</li>
           <li>Run <code>docker compose up --build -d</code>, then open <code>http://localhost:8080</code>.</li>
-          <li>Sign in with the default administrator account given in the README. The setup wizard then asks you to set a new password, name your lab and connect Google.</li>
+          <li>Sign in with the administrator account the README gives for new Docker installations, and change its password immediately. Update the lab's details before entering participant records.</li>
         </ol>
-        <p>Start with fictional families while you learn the system. The <a href="https://github.com/naiqixiao/DRDB#docker-deployment">deployment section of the README</a> has the full walkthrough, Google setup, backups and upgrades. For questions or bugs, <a href="https://github.com/naiqixiao/DRDB/issues">open an issue on GitHub</a>.</p>
+        <p>Start with fictional families while you learn the system. The <a href="https://github.com/naiqixiao/DRDB#docker-deployment">deployment section of the README</a> has the full walkthrough, Google setup, backups and upgrades — including the opt-in setup for <a href="https://github.com/naiqixiao/DRDB#family-reply-tracking-pilot">family reply tracking</a>, the pilot behind the <a href="#communication">family reply queue</a>. For questions or bugs, <a href="https://github.com/naiqixiao/DRDB/issues">open an issue on GitHub</a>.</p>
 
         <h3 id="cite">Cite DRDB</h3>
         <p>If DRDB supports research you publish, please cite the software. A methods paper is in preparation; this entry will point to it once it is out.</p>
@@ -440,10 +761,9 @@
 
     <div class="wrap"><hr class="rule"></div>
 
-    <!-- ============ 12 · REFERENCES ============ -->
     <section id="references">
       <div class="wrap prose">
-        <p class="eyebrow">12 · References</p>
+        <p class="eyebrow">17 · References</p>
         <h2>References</h2>
         <ol class="refs">
           <li id="ref-byers">Byers-Heinlein, K., Bergmann, C., Davies, C., Frank, M. C., Hamlin, J. K., Kline, M., Kominsky, J. F., Kosie, J. E., Lew-Williams, C., Liu, L., Mastroberardino, M., Singh, L., Waddell, C. P. G., Zettersten, M., &amp; Soderstrom, M. (2020). Building a collaborative psychological science: Lessons learned from ManyBabies 1. <em>Canadian Psychology, 61</em>(4), 349–363. <a href="https://doi.org/10.1037/cap0000216">https://doi.org/10.1037/cap0000216</a></li>

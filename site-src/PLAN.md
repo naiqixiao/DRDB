@@ -1,5 +1,16 @@
 # DRDB project page (GitHub Pages): design plan
 
+> **Revision log (December 2026, researcher-facing revision).** The page now follows
+> the visual language of the in-app guides (`client/public/guides/`): Fira Sans prose,
+> Fira Code headings/labels/captions, light `#F8FAFC` with white cards, navy headings,
+> slate body, amber tips, green outcomes, red problems (dark mode adapts the same
+> roles). Where this original plan differs, the guides win. The visit and communication examples now come first.
+> The site covers team roles, practice, recent changes, observed use, research
+> background and data stewardship. Keep the changelog in sync with the README
+> and move development entries under a version only when its tag exists.
+> The assembly script copies selected WebP captures from the guides. Check all
+> 18 screens, including the ones in expandable examples, when changing the page.
+
 ## Context
 DRDB has no public landing page. You want a GitHub Pages site that explains **why** DRDB exists and the developmental-research background behind it, not a feature manual. The source is the unpublished manuscript work in `manuscript/` (gitignored): `narrative_outline.md` (story, "research happens in a changing world" frame, history table, vignette), `draft.md` (literature), and `review_and_completion_plan.md` §3 (what the code actually does). The visual language is the **diagram-design** skill with its **default editorial skin**.
 
