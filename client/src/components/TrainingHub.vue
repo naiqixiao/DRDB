@@ -1,7 +1,7 @@
 <template>
   <v-container v-if="!ready || active" fluid class="py-2">
     <div class="d-flex align-center flex-wrap ga-2 mb-4">
-      <v-chip color="deep-orange-darken-2" variant="flat">Training mode</v-chip>
+      <v-chip color="deep-orange-darken-2" variant="flat" prepend-icon="mdi-school-outline">In training</v-chip>
       <span v-if="session?.level">{{
         session.level === "basic" ? "Families and appointments" : session.simulatedEmail
       }}</span>

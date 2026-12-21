@@ -21,16 +21,8 @@
         <span class="title-text text-subtitle-1 font-weight-medium mr-4">
           {{ store.labName + ": " + store.name + " (" + store.role + ")" }}
         </span>
-        <v-tooltip location="bottom">
-          <template v-slot:activator="{ props }">
-            <v-btn icon v-bind="props" @click.stop="feedbackDialog = true">
-              <v-icon>mdi-message-alert</v-icon>
-            </v-btn>
-          </template>
-          <span>Send us your questions, issues, requests, and suggestions!</span>
-        </v-tooltip>
-        <v-btn v-if="!isSetupRoute" variant="outlined" class="ml-3" prepend-icon="mdi-school-outline"
-          @click="$refs.training.open()">{{ trainingPaused ? 'Resume training' : 'Training mode' }}</v-btn>
+        <v-btn v-if="!isSetupRoute" variant="outlined" rounded="pill" size="default" class="training-enter ml-2 mr-5" prepend-icon="mdi-school-outline"
+          @click="$refs.training.open()">{{ trainingPaused ? 'Resume training' : 'Enter training' }}</v-btn>
       </template>
 
       <v-progress-linear
@@ -42,56 +34,6 @@
         color="secondary"
       ></v-progress-linear>
     </v-app-bar>
-
-    <!-- Feedback Dialog -->
-    <v-dialog v-model="feedbackDialog" max-width="800px" :retain-focus="false" persistent>
-      <v-card class="ds-card" variant="flat">
-        <v-card-title>
-          <span class="text-h5">Send us your questions and suggestions!</span>
-        </v-card-title>
-
-        <v-container>
-          <v-row>
-            <v-col cols="12" sm="10" md="10">
-              <v-text-field
-                v-model="currentFeedback.Title"
-                label="Title"
-                variant="outlined"
-              ></v-text-field>
-            </v-col>
-            <v-col cols="12" sm="10" md="10">
-              <v-textarea
-                v-model="currentFeedback.Content"
-                label="Content"
-                variant="outlined"
-                rows="6"
-              ></v-textarea>
-            </v-col>
-          </v-row>
-        </v-container>
-
-        <v-card-actions>
-          <v-row justify="space-between" style="height: 50px">
-            <v-col md="4"></v-col>
-            <v-col md="2">
-              <v-btn color="primary" variant="elevated" @click="closeFeedback"
-                >Cancel</v-btn
-              >
-            </v-col>
-            <v-col md="2">
-              <v-btn
-                color="primary"
-                variant="elevated"
-                @click="createFeedback"
-                :disabled="currentFeedback.Title === '' || currentFeedback.Content === ''"
-                >Send</v-btn
-              >
-            </v-col>
-            <v-col md="4"></v-col>
-          </v-row>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
 
     <!-- Navigation Drawer -->
     <v-navigation-drawer
@@ -235,7 +177,6 @@
 
 <script>
 import TrainingHub from "@/components/TrainingHub.vue";
-import feedback from "@/services/feedback";
 import login from "@/services/login";
 import { useMainStore } from "@/stores/mainStore";
 import brandingService from "@/services/branding";
@@ -255,14 +196,7 @@ export default {
       trainingActive: false,
       trainingPaused: false,
       drawer: false,
-      feedbackDialog: false,
       parkingDialog: false,
-      currentFeedback: {
-        Title: "",
-        Content: "",
-        CurrentPage: "",
-        CreatedBy: "",
-      },
       navs: [
         { address: "/home", label: "Home", icon: "mdi-home" },
         { address: "/family", label: "Family information", icon: "mdi-face-man" },
@@ -290,30 +224,6 @@ export default {
       }
     },
 
-    async createFeedback() {
-      this.currentFeedback.CreatedBy = this.store.userID;
-      this.currentFeedback.CurrentPage = this.$route.name;
-      this.currentFeedback.Email = this.store.user;
-
-      try {
-        await feedback.create(this.currentFeedback);
-        this.closeFeedback();
-      } catch (error) {
-        console.log(error.response);
-      }
-    },
-
-    closeFeedback() {
-      this.feedbackDialog = false;
-      setTimeout(() => {
-        this.currentFeedback.Title = "";
-        this.currentFeedback.Content = "";
-        this.currentFeedback.CreatedBy = "";
-        this.currentFeedback.CurrentPage = "";
-        this.currentFeedback.Email = "";
-      }, 300);
-    },
-
     trainingState(status) {
       this.store.trainingStatus = status || null;
       const showWorking = !this.trainingReady || this.trainingActive;
@@ -322,7 +232,7 @@ export default {
       this.trainingActive = !!status && !this.trainingPaused;
       if (showWorking && !this.trainingActive) refreshOfferBadges(Boolean(this.store.token));
       if (this.trainingActive) {
-        this.drawer = this.parkingDialog = this.feedbackDialog = false;
+        this.drawer = this.parkingDialog = false;
         this.store.setLoadingStatus(false);
       }
     },
@@ -427,9 +337,6 @@ export default {
   watch: {
     "store.token"() { this.trainingReady = false; this.store.trainingStatus = null; },
     isLoginRoute(value) { if (value) this.trainingReady = false; },
-    feedbackDialog(val) {
-      val || this.closeFeedback();
-    },
     // Responses to offered times: refresh on navigation and every 5 minutes.
     "$route.path"() {
       refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute && !this.trainingBlocked);
@@ -472,6 +379,21 @@ export default {
 
 .title-text h2 {
   font-family: var(--ds-font-family-heading) !important;
+}
+
+/* Header call to action: a soft glass pill, inset from the banner edge. */
+.training-enter {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.12);
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  padding-inline: 18px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.training-enter:hover,
+.training-enter:focus-visible {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.9);
 }
 
 .nav-list .v-list-item-title {

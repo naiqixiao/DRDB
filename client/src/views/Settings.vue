@@ -43,7 +43,7 @@
         density="compact"
         style="font-weight: 600"
       >
-        You are running in a training mode.
+        You are in training. Everything here is practice data.
       </v-alert>
     </div>
 

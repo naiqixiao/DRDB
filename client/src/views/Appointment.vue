@@ -175,7 +175,7 @@
           </div>
         </div>
 
-        <!-- Actions follow the fields (not pinned to the bottom, where the feedback button sits). -->
+        <!-- Actions follow the fields (not pinned to the bottom, where the parking button sits). -->
         <div class="d-flex align-center px-4 pb-4" style="gap: 8px;">
           <v-btn variant="text" :disabled="isSearchDisabled" @click="resetScheduleSearchForm">Clear all</v-btn>
           <v-spacer></v-spacer>

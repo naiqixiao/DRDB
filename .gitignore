@@ -96,9 +96,8 @@ server/env
 manuscript/*
 .diagram-design
 
-# Keep unrelated local suites private. Training regression fixtures are synthetic.
-server/__tests__/*
-!server/__tests__/training*.test.js
+# Server tests stay local; never commit this folder.
+server/__tests__/
 AGENTS.md
 # Never commit database dumps (personal data) — keep them outside the repo
 database_dumps/
@@ -109,5 +108,5 @@ database_dumps/
 server/demo/runtime/
 server/demo/runtime-real/
 server/tests/
-client/tests/*
-!client/tests/practice*.test.js
+# Client tests stay local; never commit this folder.
+client/tests/

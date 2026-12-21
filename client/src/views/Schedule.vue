@@ -12,7 +12,7 @@
     </div>
     <div v-if="store.trainingMode" class="mb-4">
       <v-alert border="start" type="warning" color="#c7792c" density="compact" style="font-weight: 600">
-        You are running in a training mode.
+        You are in training. Everything here is practice data.
       </v-alert>
     </div>
     <div v-if="!studies || studies.length === 0" class="mb-4">

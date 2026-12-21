@@ -12,7 +12,7 @@
 
         <v-alert v-if="store.trainingMode" border="start" type="warning" color="#c7792c" density="compact"
             class="font-weight-bold mb-2">
-            You are running in a training mode.
+            You are in training. Everything here is practice data.
         </v-alert>
     </div>
 </template>
