@@ -16,6 +16,7 @@ const model = require("../models/DRDB");
 const log = require("../controllers/log");
 const { sendLabEmail, sendAdminEmail, getLabOAuth2Client } = require("../utils/emailUtil");
 const scheduleEmail = require("../services/scheduleEmailService");
+const { openingForFamilyReminder, openingForExperimenter } = require("../services/emailOpeningService");
 const {
   buildFamilyReminderBody,
   buildManualReminderBody,
@@ -282,7 +283,9 @@ exports.reminderEmail = asyncHandler(async (req, res) => {
             schedule.Appointments[0].Study.Lab.id
           );
 
-          const emailContent = buildFamilyReminderBody(schedule, timeZone);
+          const emailContent = buildFamilyReminderBody(schedule, timeZone, {
+            opening: await openingForFamilyReminder(schedule, timeZone),
+          });
 
           // The reminder was built from this booking. Skip it if the booking changed since.
           const reminderLab = schedule.Appointments[0].Study.Lab;
@@ -380,7 +383,9 @@ exports.reminderEmailforExperimenters = asyncHandler(async (req, res) => {
 
     for (const experimenter of experimenters) {
       const timeZone = await getEffectiveTimezone(experimenter.Lab.id);
-      const htmlBody = buildExperimenterReminderBody(experimenter, timeZone);
+      const htmlBody = buildExperimenterReminderBody(experimenter, timeZone, {
+        opening: await openingForExperimenter(experimenter, timeZone),
+      });
 
       const oAuth2Client = getLabOAuth2Client(experimenter.Lab.id);
 

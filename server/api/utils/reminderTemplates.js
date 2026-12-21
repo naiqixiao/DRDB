@@ -68,7 +68,7 @@ function PhoneFormated(Phone) {
  * Build the family reminder email content (sent to parents).
  * Returns { from, to, subject, body }.
  */
-function buildFamilyReminderBody(schedule, timeZone) {
+function buildFamilyReminderBody(schedule, timeZone, { opening: personalOpening = "" } = {}) {
   const emailSubject =
     "Reminder for your study appointment with " +
     childNames(schedule.Appointments);
@@ -90,7 +90,7 @@ function buildFamilyReminderBody(schedule, timeZone) {
     emailType: "Reminder", schedule: { Status: schedule.Status ?? "Confirmed", Completed: schedule.Completed,
       AppointmentTime: schedule.AppointmentTime }, appointments, lab, timeZone,
   });
-  const opening = `<p>Dear ${escapeHtml(parentName)},</p><p>This is a reminder about your visit with ${escapeHtml(childNames(schedule.Appointments))}.</p>`
+  const opening = `<p>Dear ${escapeHtml(parentName)},</p>${personalOpening}<p>This is a reminder about your visit with ${escapeHtml(childNames(schedule.Appointments))}.</p>`
     + (onsite.length ? lab.TransportationInstructions || "" : "");
 
   // Group siblings sharing a study and joining link, but retain each distinct set of instructions.
@@ -309,7 +309,7 @@ function buildRejectionReminderBody(researcherName, scheduleList, timeZone) {
  * Build the experimenter reminder email body (shared primary and secondary tables).
  * Sent to experimenters about their studies tomorrow.
  */
-function buildExperimenterReminderBody(experimenter, timeZone) {
+function buildExperimenterReminderBody(experimenter, timeZone, { opening: personalOpening = "" } = {}) {
   const TH = "style='background:#245c54;color:white;border:1px solid #d5e2dc;padding:6px;text-align:left;vertical-align:top;font-size:12px;line-height:16px;word-break:normal;'";
   const tableHeader = (partnerLabel) =>
     '<table cellpadding="0" cellspacing="0" style="width:100%;table-layout:fixed;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:17px;">' +
@@ -334,11 +334,11 @@ function buildExperimenterReminderBody(experimenter, timeZone) {
   ) {
     body +=
       experimenter.Name.split(" ")[0] +
-      ",<br><br>The following are your studies tomorrow! Good luck! :)<br><br>";
+      ",<br><br>" + personalOpening + "The following are your studies tomorrow! Good luck! :)<br><br>";
   } else {
     body +=
       experimenter.Name.split(" ")[0] +
-      ",<br><br>The following is your study tomorrow! Good luck! :)<br><br>";
+      ",<br><br>" + personalOpening + "The following is your study tomorrow! Good luck! :)<br><br>";
   }
 
   body += `<p style="margin:0 0 12px;font-size:12px;line-height:17px;">All study times: ${escapeHtml(timeZone || "local timezone")}</p>`;
