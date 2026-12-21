@@ -9,8 +9,14 @@ tomorrow?
 
 DRDB is a self-hosted, open-source (MIT) system that manages a research team’s
 participant pool, recruitment, visits and communication in one shared record.
-If you take over a shift, you can see what the family asked for, what your
-colleague agreed to and what still needs attention.
+**Research takes place in a world of change. Its infrastructure should keep the
+science constant.** A study can run for years. During that time a lab may move
+online, a family may welcome another child, a visit may fall through and a
+student researcher may graduate. DRDB helps a research team keep its practices
+consistent as circumstances change, so the answer to that message lives in the
+record, not in one person’s memory. If you take over a shift, you can see what
+the family asked for, what your colleague agreed to and what still needs
+attention.
 
 [Website walkthrough](https://naiqixiao.github.io/DRDB/#communication) ·
 [Install with Docker](#docker-deployment) ·
@@ -26,7 +32,7 @@ The [researcher changelog](CHANGELOG.md) distinguishes released features from wo
 |---|---|
 | A new assistant in a lab that already runs DRDB | Nothing to install. Ask your lab manager for the address and an account, work through [Training mode](#training-mode) before contacting a family, then follow the [lab handbook](https://mcmaster-baby-lab.github.io/handbook/DRDB). |
 | Covering a shift or a colleague’s inbox | [A visit changes during a shift](#a-visit-changes-during-a-shift), then [Family reply tracking (pilot)](#family-reply-tracking-pilot). |
-| A PI or lab manager deciding whether DRDB fits your lab | [Why DRDB exists](#why-drdb-exists), [What do I need to do?](#what-do-i-need-to-do) and [Key technical points](#key-technical-points). |
+| A PI or lab manager deciding whether DRDB fits your lab | [Why DRDB exists](#why-drdb-exists), [Four design decisions](#four-design-decisions) and [Key technical points](#key-technical-points). |
 | Setting up DRDB on your own computer or for a lab | [Docker deployment](#docker-deployment), then [Connect Google](#google-workspace-setup). |
 | An admin, PI or lab manager running an installation | [Running a lab installation](#running-a-lab-installation). |
 | A developer or IT staff member | [For developers and maintainers](#for-developers-and-maintainers) and [`CLAUDE.md`](CLAUDE.md). |
@@ -41,6 +47,7 @@ The [researcher changelog](CHANGELOG.md) distinguishes released features from wo
 - [Following one family](#following-one-family)
 - [Training mode](#training-mode)
 - [Why DRDB exists](#why-drdb-exists)
+- [Four design decisions](#four-design-decisions)
 - [How it works](#how-it-works)
 - [History](#history)
 - [In use](#in-use)
@@ -159,6 +166,13 @@ After the visit the session is marked complete and the family is released. At
 twelve months the infant is eligible for Lab B’s study but excluded from Lab C’s,
 because she has already completed a related paradigm.
 
+Circumstances change between studies too. If the family moves, welcomes a new
+baby or asks for online-only invitations, the team updates the same record:
+contact details are confirmed with the parent, **Online studies only** pauses
+in-person invitations for every child, and **Add Child** brings the new sibling
+under the same family while each child keeps their own age and participation
+history. The next invitation starts from that record, not from memory.
+
 [<img src="site/assets/screenshots/eligible-1280.webp" width="760" alt="Eligible participants list for a study, in shuffled order">](site/assets/screenshots/eligible.webp)
 
 *Choosing a study applies its age window and rules; eligible infants are shown
@@ -246,22 +260,114 @@ re-inviting older adults each year, or EEG and imaging groups sharing one
 registry. Subject-pool systems manage course-credit participants, and REDCap or
 Qualtrics manage data capture. DRDB manages the pool and the operations around it.
 
+Developmental research also depends on families in the community choosing to
+give their time, sometimes over many years. A family may be eager to participate
+and still be unable to travel to campus; if the lab keeps offering in-person
+appointments, the researchers may never hear from them again. Everyday
+decisions inside the lab shape who gets invited, who is included in the sample
+and what a child experiences. Four sources of variation affect that
+relationship, and each can influence who ultimately takes part.
+
+## Four design decisions
+
+*What needs to stay consistent when the circumstances change?* Some changes call
+for a new way to run a study. Others call for a correction to one record or a
+conversation with one family. Each source of variation led to a different
+decision about how DRDB should work:
+
+| Source of variation | The decision | What DRDB does | Where to see it |
+|---|---|---|---|
+| **1 · Research conditions** — the lab changes where studies happen | Keep the same eligibility checks | One participation history feeds eligibility for online and in-lab studies; time zones and Zoom links for video; room calendars for visits. | [Principle 1](#principle-1-research-conditions) |
+| **2 · Family records** — a family grows or its preferences change | Base each invitation on current information | Contact details and preferences stay with the family; age and prior participation are checked for each child. | [Principle 2](#principle-2-family-records), [Following one family](#following-one-family) |
+| **3 · Appointment changes** — a child gets sick or a parent becomes unavailable | Keep the family and the team working from the same plan | Update the existing appointment, record what the family requested, and set a follow-up date when appropriate. | [Principle 3](#principle-3-appointment-changes), [A visit changes during a shift](#a-visit-changes-during-a-shift) |
+| **4 · Researcher turnover and shared resources** — students graduate; labs share families and rooms | Keep teams coordinated as people change | Contact history, family locks and room availability before acting; a practice space and progress review for new researchers. | [Principle 4](#principle-4-researcher-turnover-and-shared-resources), [Training mode](#training-mode) |
+
+The decisions also set boundaries. The lab controls access to its records. DRDB
+applies study rules and schedules reminders, while researchers decide whether an
+invitation is appropriate and how to respond to a family. Before entering live
+records, agree hosting, access, ethics review, retention and deletion with your
+institution — see [What remains under your lab’s control?](#lab-control),
+[Running a lab installation](#running-a-lab-installation) and
+[Google Workspace setup](#google-workspace-setup).
+
 ## How it works
 
-### Design principles
+The four design decisions appear in daily work as four practices. Each pairs a
+change outside the lab with the mechanism that keeps the research practice
+constant.
 
-- **One source of truth.** Every family, child, contact, and appointment lives in
-  one place that every authorized person sees in real time.
-- **Encode etiquette as rules.** Lab locking, auto-release, next-contact dates,
-  and prerequisite and exclusion rules are enforced by the system rather than by
-  people remembering them.
-- **Automate the routine; keep humans for judgment.** Reminders, calendar
-  invitations, and closing out past sessions are automatic. Deciding whom to
-  invite stays with researchers.
-- **Safe to learn.** Training mode uses practice families that are kept out of
-  statistics, production appointments and automated reminders.
-- **Privacy by default.** DRDB is self-hosted, and the optional AI drafting can
-  run on a local model so participant data never leaves the institution.
+### Principle 1: Research conditions
+
+When the lab changes where studies happen, the format changes and the
+eligibility checks should not.
+
+- **Study editor → Core Identity:** set **Study Type** (for example **Online**, or
+  an in-lab type such as **Behavioural** or **EyeTracking**) and choose a
+  **Testing Room**. Online studies need a room record too.
+- **Video links:** enter the experimenter’s **Personal Zoom Link** in their
+  profile, or a **Default Zoom Link** in Settings. Check the appointment details and
+  preview the family’s email before sending — especially for appointments booked
+  before a format change.
+- **Study editor → Participation Requirements:** add groups and choose **ANY (OR)**
+  (at least one), **ALL (AND)** (all) or **NONE (NOT)** (none); a child must satisfy
+  every group. Use **NONE (NOT)** when the protocol excludes any child with an
+  appointment for the earlier task, even an incomplete one — and include the online
+  and in-lab records separately if the lab keeps separate records for the formats.
+- The same participation history feeds eligibility for both formats, so a child
+  who saw the stimuli online is still not naïve in the lab.
+
+### Principle 2: Family records
+
+When a family grows or its preferences change, the record is updated and the
+next invitation is checked again.
+
+- Confirm caregiver names, email, phone and postal code with the parent in
+  **Edit family information**.
+- Select **Online studies only** when the family cannot travel; it applies to
+  every child until the team clears it. Use **Add Child** for a new sibling —
+  each child keeps their own age and participation history.
+- Before inviting, re-check: when the new baby turns six and the family can
+  travel again, the assistant clears the online-only flag, reviews recent
+  contact, checks the study window, and sees whether a sibling could take part
+  on the same trip.
+
+### Principle 3: Appointment changes
+
+When plans change, the current appointment is updated rather than duplicated.
+The full walkthrough is [above](#a-visit-changes-during-a-shift):
+
+- A request to move a visit arrives in the reply queue with an owner, not in a
+  personal inbox.
+- If the family needs options, **Offer times** checks up to three alternatives
+  against the room calendar. Tentative entries show the options while the offer
+  is open, and the family’s response books nothing until staff confirm the
+  chosen time on the original booking.
+- The original appointment is edited — booking number checked, new time and
+  experimenter set, a note left for whoever comes next — and the answer goes
+  back in the same thread with an outcome recorded.
+- “Call us after the holidays” becomes a dated **Defer follow-up**. When it is
+  due, **Revisit families → Deferred follow-ups** brings the invitation back
+  with eligibility and preferences re-checked. See
+  [Recruitment and scheduling rules](#recruitment-and-scheduling-rules).
+
+### Principle 4: Researcher turnover and shared resources
+
+When the lab’s people and rooms are shared, coordination stays in the system.
+
+- New assistants rehearse the same decisions — reading simulated replies,
+  updating practice bookings, checking rooms — in a private
+  [training](#training-mode) workspace before contacting families, and a
+  supervisor reviews progress.
+- Studies with overlapping age windows can reach the same child. DRDB shows
+  contact history and family locks before an invitation, and checks the room
+  calendar before offered times.
+- When a colleague leaves, an admin, PI or lab manager reassigns their open
+  replies; retired personnel stay in the record so earlier decisions remain
+  legible.
+
+The routine is automated and judgment stays human. Reminders, calendar
+invitations and closing out past sessions run on schedule; deciding whom to
+invite and how to answer a family stays with the researcher.
 
 ### Lab courtesy, written into software
 
@@ -338,15 +444,28 @@ Each later feature answered a change outside the lab:
 
 ### How the work has shaped DRDB
 
-A promise to call later needs to survive a change of staff. **Deferred
-follow-ups** arrived in v3.3.0 to give that promise a date and a place in
-the next shift’s work.
+A promise to call later has to survive a change of staff. Four recent
+examples, each checked against the repository; the situations are illustrative,
+not measured outcomes.
 
-More recent development has focused on checking room availability while
-a family considers alternatives, sharing responsibility for replies and
-practising those decisions with fictional families. See the
-[researcher changelog](CHANGELOG.md) for availability and the
-[workflow examples](https://naiqixiao.github.io/DRDB/#shaped) for context.
+- **A promise to call later.** “Could you call us after the holidays?”
+  **Deferred follow-ups** arrived in v3.3.0: the promise gets a date and a
+  place in the next shift’s work, and the due list returns with eligibility
+  and preferences rechecked before anyone calls.
+- **A room in demand.** A sibling’s swim lesson already fills the hour the
+  family wants. DRDB checks alternatives against the room calendar and reviews
+  the response before it becomes a booking.
+- **A shared inbox.** “Is 10:00 still okay?” The person covering needs the
+  agreed time without reading the whole thread. Reply tracking (pilot) gives
+  each conversation an owner and outcome, and staff can preview reminders with
+  fictional examples.
+- **A first research appointment.** A message arrives from a family who has
+  never visited. The new assistant practises with simulated messages and shows
+  the supervisor the unfinished exercise.
+
+See the [researcher changelog](CHANGELOG.md) for availability and
+[workflow examples](https://naiqixiao.github.io/DRDB/#shaped) for context; ask
+your administrator which version your lab runs.
 
 [Report a workflow gap](https://github.com/naiqixiao/DRDB/issues) using a
 fictional example without participant information.

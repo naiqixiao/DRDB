@@ -186,15 +186,6 @@ h1 {
   margin-bottom: 20px;
 }
 
-.ask {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--soft);
-  margin-bottom: 10px;
-}
-
 .lead {
   font-size: 19px;
   line-height: 1.62;
@@ -396,6 +387,7 @@ figcaption .cap-key {
   margin: 0;
   max-width: none;
 }
+.qcard p + p { margin-top: 10px; }
 .qcard p a { color: var(--muted); text-decoration: underline; text-decoration-color: var(--rule-solid); }
 .qcard p a:hover { color: var(--link); }
 
@@ -529,6 +521,13 @@ p.caption {
 
 /* step overview pills */
 .path { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 20px 0 8px; color: var(--accent); }
+#overview .path {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+#overview .path strong { color: var(--accent); }
+#overview .path small { font-size: 15px; color: var(--ink); }
 .path a {
   flex: 1;
   min-width: 180px;
@@ -612,8 +611,8 @@ figure.shot .cap-note, .cap-note {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
   align-items: start;
+  margin-block: 24px;
 }
-.shot-pair figure.shot { margin: 24px 0; }
 
 /* framed captures inside workflow steps */
 .shot-frame {
@@ -822,7 +821,7 @@ pre.cite code {
   td.mono { white-space: normal; }
   .lead { font-size: 16.5px; }
   .mission { font-size: 16px; }
-  .qgrid { grid-template-columns: 1fr; }
+  .qgrid, #overview .path { grid-template-columns: 1fr; }
   .shot-pair { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: repeat(2, 1fr); gap: 24px; }
   .lab img { width: 40px; height: 40px; }
@@ -862,41 +861,8 @@ pre.cite code {
   .shot-frame [popover] { display: none; }
 }
 
-/* Readers can expand the cases and reference material that apply to their lab. */
-.more {
-  margin: 12px 0;
-  padding: 0 18px;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-}
-.more > summary {
-  padding: 15px 0;
-  font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-}
-.more > summary::marker { color: var(--accent); }
-.more > summary:focus-visible { outline: 2px solid var(--link); }
-.more[open] { padding-bottom: 18px; }
-.more > .wrap { width: 100%; padding-inline: 0; }
-.more > .shot-frame { max-width: 760px; margin: 0 auto; }
-.more > .shot-pair { margin: 16px 0 0; }
-.more > p { max-width: 78ch; }
+.follow-up { grid-column: 1 / -1; }
+.follow-up .shot-pair { margin: 16px 0 0; }
+.shot-frame.outcome { max-width: 760px; margin: 0 auto 24px; }
 #c-close .shot-frame { max-width: 490px; justify-self: center; }
 #shaped .cards + p { margin-top: 18px; }
-@media print {
-  .more::details-content { content-visibility: visible; }
-}
-.background-reading > summary {
-  max-width: 1100px;
-  margin: 24px auto;
-  padding: 18px;
-  font: 500 1rem/1.6 var(--font-mono);
-  color: var(--ink);
-  cursor: pointer;
-}
-.background-reading > summary::marker { color: var(--accent); }
-@media print {
-  .background-reading::details-content { content-visibility: visible; }
-}

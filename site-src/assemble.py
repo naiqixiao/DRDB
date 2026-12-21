@@ -25,7 +25,7 @@ SITE_SHOTS = REPO / "site" / "assets" / "screenshots"
 
 # Guide screenshots used by the published walkthrough, in figure order.
 GUIDE_ASSETS = [
-    "replies-table.webp",   # hero: the open-replies table
+    "replies-table.webp",   # Study Appointments: open replies
     "replies-family.webp",
     "offer-picker.webp",    # step 2: availability check
     "offer-responded.webp", # step 2: family's choice, unconfirmed

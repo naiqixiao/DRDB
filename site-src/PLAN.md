@@ -4,12 +4,21 @@
 > the visual language of the in-app guides (`client/public/guides/`): Fira Sans prose,
 > Fira Code headings/labels/captions, light `#F8FAFC` with white cards, navy headings,
 > slate body, amber tips, green outcomes, red problems (dark mode adapts the same
-> roles). Where this original plan differs, the guides win. The visit and communication examples now come first.
+> roles). Where this original plan differs, the guides win. Start with why DRDB exists, the
+> challenges of developmental research and the history of the lab. Introduce
+> the design principles before following one family through a study appointment.
+> Connect research conditions, evolving family records, appointment changes and
+> researcher turnover to the practice that should stay consistent in each case.
+> Keep the four links in section 05 in the same order as section 04. Each
+> links directly to its matching practice section, from study setup and family
+> updates through rescheduling and training. Keep these four sections consecutive.
+> Use “study appointment” for a visit and “schedule” for its timing or record.
 > The site covers team roles, practice, recent changes, observed use, research
 > background and data stewardship. Keep the changelog in sync with the README
 > and move development entries under a version only when its tag exists.
 > The assembly script copies selected WebP captures from the guides. Check all
-> 18 screens, including the ones in expandable examples, when changing the page.
+> 21 screens when changing the page. Show screenshots inline with their captions,
+> without folding sections. Keep click-to-enlarge available.
 
 ## Context
 DRDB has no public landing page. You want a GitHub Pages site that explains **why** DRDB exists and the developmental-research background behind it, not a feature manual. The source is the unpublished manuscript work in `manuscript/` (gitignored): `narrative_outline.md` (story, "research happens in a changing world" frame, history table, vignette), `draft.md` (literature), and `review_and_completion_plan.md` §3 (what the code actually does). The visual language is the **diagram-design** skill with its **default editorial skin**.
@@ -69,7 +78,7 @@ Three short points: eligibility windows only weeks wide, so it changes daily; on
 **3. Born in March 2020** (history as adaptation)
 Narrative: repository created 29 Mar 2020, about two weeks after the provincial emergency; records on lab computers had become unreachable. Then the three-question spine: 2020 *"Can we reach families at all?"* → 2023 *"Who gets which room, and when?"* → 2026 *"Can a new RA run this lab correctly on day one?"*
 - **Figure C, Timeline** (honest time scale, 2020–2026): three phase bands (Remote recruitment · Return to the lab · Lab operations platform) with milestones: training mode (Nov 2020), v1.0.0 (Jan 2021), real-time updates (Feb 2021), testing rooms and multi-lab (Jun 2023), setup wizard v3 (Apr 2026), Docker plus optional local AI (Sep 2026), participation rules (Nov 2026). Accent on Mar 2020 and v3. The quiet 2025 stretch stays visible as an annotated gap ("stable routine use").
-- **Table: External shift → disruption → DRDB adaptation.** About 8 rows from narrative_outline §2. Rows marked "[verify]" there are dropped unless confirmed in code.
+- **Table: Change in research conditions → disruption → DRDB adaptation.** About 8 rows from narrative_outline §2. Rows marked "[verify]" there are dropped unless confirmed in code.
 
 **4. Design principles**
 Numbered list 0–5. Principle 0 is set larger as the overarching one.
