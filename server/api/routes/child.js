@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const working = require("../middleware/workingFamily");
 const checkAuth = require("../middleware/check-auth");
 
 const ChildController = require("../controllers/child");
@@ -41,7 +42,7 @@ const ChildController = require("../controllers/child");
  *       401:
  *         description: Authentication failed
  */
-router.post("/add", checkAuth, ChildController.create);
+router.post("/add", checkAuth, working.parents, ChildController.create);
 
 /**
  * @swagger
@@ -66,7 +67,7 @@ router.post("/add", checkAuth, ChildController.create);
  *       200:
  *         description: Batch creation results
  */
-router.post("/addBatch", checkAuth, ChildController.batchCreate);
+router.post("/addBatch", checkAuth, working.parents, ChildController.batchCreate);
 
 /**
  * @swagger
@@ -142,7 +143,7 @@ router.get("/siblings/", checkAuth, ChildController.siblings);
  *       200:
  *         description: Child updated
  */
-router.post("/", checkAuth, ChildController.update);
+router.post("/", checkAuth, working.record("child"), ChildController.update);
 
 /**
  * @swagger
@@ -178,6 +179,6 @@ router.post("/merge", checkAuth, ChildController.mergeChildren);
  *       200:
  *         description: Child deleted
  */
-router.delete("/", checkAuth, ChildController.delete);
+router.delete("/", checkAuth, working.record("child"), ChildController.delete);
 
 module.exports = router;

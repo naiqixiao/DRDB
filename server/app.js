@@ -19,7 +19,7 @@ const config = require("./config/general");
 app.use(cors({
   origin: config.frontendURL,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-  allowedHeaders: ["Origin", "X-Requested-With", "Content-Type", "Accept", "Authorization", "X-Migration-Passphrase", "X-Migration-Confirmation"],
+  allowedHeaders: ["Origin", "X-Requested-With", "Content-Type", "Accept", "Authorization", "X-Training-Session", "X-Migration-Passphrase", "X-Migration-Confirmation"],
 }));
 
 // Routers
@@ -82,6 +82,7 @@ app.use("/api/experimentAssignment", experimenterAssignmentRoutes);
 app.use("/api/experimentAssignment", experimenterAssignment2ndRoutes);
 app.use("/api/schedule", scheduleRoutes);
 app.use("/api/reengagement", reengagementRoutes);
+app.use("/api/training", require("./api/routes/training"));
 
 app.use("/api/cal", calRoutes);
 app.use("/api/gmail", gmailRoutes);

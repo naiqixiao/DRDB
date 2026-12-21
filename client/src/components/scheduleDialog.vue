@@ -16,6 +16,8 @@
             <v-card elevation="0" class="dialog-step-card">
               <v-card-title class="d-flex justify-space-between align-center">
                 Create / Update Study Schedule
+                <v-spacer/>
+                <PracticeCalendar :anchor="currentSchedule?.offerBooking?.start || currentSchedule?.AppointmentTime" />
                 <v-btn icon="mdi-close" variant="text" @click="close"></v-btn>
               </v-card-title>
 
@@ -396,6 +398,7 @@ import moment from "moment";
 import family from "@/services/family";
 import schedule from "@/services/schedule";
 import scheduleOffers from "@/services/scheduleOffers";
+import PracticeCalendar from "@/training/PracticeCalendar.vue";
 import calendar from "@/services/calendar";
 import appointment from "@/services/appointment";
 import studyService from "@/services/study";
@@ -412,6 +415,7 @@ export default {
   },
   name: "scheduleDialog",
   components: {
+    PracticeCalendar,
     ScheduleActionLog,
     ScheduleTimeOfferDialog,
     dateTimePicker,
@@ -701,7 +705,8 @@ export default {
           if (!data) continue;
           app.calendarEventId = data.eventId;
           app.eventURL = data.eventURL;
-          this.addLog("Sync Google Calendar", true, "Calendar event synced.");
+          if (data.practice) this.addLog("Practice calendar", true, data.message);
+          else this.addLog("Sync Google Calendar", true, "Calendar event synced.");
         } catch (error) {
           this.calendarSyncFailed = true;
           this.addLog("Sync Google Calendar", false, this.saveErrorMessage(error));

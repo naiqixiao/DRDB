@@ -1,7 +1,7 @@
 <template>
   <v-app :style="{ '--dynamic-bg': pageBackgroundColor }">
     <v-app-bar
-      v-if="!isLoginRoute"
+      v-if="!isLoginRoute && !trainingBlocked"
       class="ds-header-gradient elevation-3"
       density="default"
       style="border-radius: 12px; margin: 8px 16px 0 16px; max-width: calc(100% - 32px)"
@@ -29,16 +29,8 @@
           </template>
           <span>Send us your questions, issues, requests, and suggestions!</span>
         </v-tooltip>
-        <v-switch
-          :model-value="!!store.trainingMode"
-          color="white"
-          inset
-          :label="store.trainingMode ? 'Training Mode' : 'Working Mode'"
-          hide-details
-          @update:model-value="changeTrainingMode"
-          class="training-switch ml-4 mr-2"
-          density="compact"
-        ></v-switch>
+        <v-btn v-if="!isSetupRoute" variant="outlined" class="ml-3" prepend-icon="mdi-school-outline"
+          @click="$refs.training.open()">{{ trainingPaused ? 'Resume training' : 'Training mode' }}</v-btn>
       </template>
 
       <v-progress-linear
@@ -103,7 +95,7 @@
 
     <!-- Navigation Drawer -->
     <v-navigation-drawer
-      v-if="!isLoginRoute"
+      v-if="!isLoginRoute && !trainingBlocked"
       v-model="drawer"
       temporary
       width="300"
@@ -199,13 +191,15 @@
 
     <v-main
       :class="{ 'login-main': isLoginRoute }"
-      :style="isLoginRoute ? undefined : { paddingTop: '72px' }"
+      :style="isLoginRoute || trainingBlocked ? undefined : { paddingTop: '72px' }"
     >
-      <router-view :training="store.trainingMode" />
+      <TrainingHub v-if="!isLoginRoute && store.token && !isSetupRoute"
+        :key="store.userID" ref="training" @state="trainingState" @logout="logout" />
+      <router-view v-if="isLoginRoute || !trainingBlocked" :training="false" />
     </v-main>
 
     <!-- Parking board shortcut, available on every page except login -->
-    <template v-if="!isLoginRoute">
+    <template v-if="!isLoginRoute && !trainingBlocked">
       <v-btn
         class="parking-fab"
         icon
@@ -240,6 +234,7 @@
 </template>
 
 <script>
+import TrainingHub from "@/components/TrainingHub.vue";
 import feedback from "@/services/feedback";
 import login from "@/services/login";
 import { useMainStore } from "@/stores/mainStore";
@@ -249,13 +244,16 @@ import { offerBadges, refreshOfferBadges } from "@/utils/offerBadges";
 
 export default {
   name: "App",
-  components: { ParkingBoard: defineAsyncComponent(() => import("@/components/ParkingBoard.vue")) },
+  components: { TrainingHub, ParkingBoard: defineAsyncComponent(() => import("@/components/ParkingBoard.vue")) },
   setup() {
     const store = useMainStore();
     return { store, offerBadges };
   },
   data() {
     return {
+      trainingReady: false,
+      trainingActive: false,
+      trainingPaused: false,
       drawer: false,
       feedbackDialog: false,
       parkingDialog: false,
@@ -316,8 +314,17 @@ export default {
       }, 300);
     },
 
-    changeTrainingMode() {
-      this.store.setTrainingMode(!this.store.trainingMode);
+    trainingState(status) {
+      this.store.trainingStatus = status || null;
+      const showWorking = !this.trainingReady || this.trainingActive;
+      this.trainingReady = true;
+      this.trainingPaused = status === "paused";
+      this.trainingActive = !!status && !this.trainingPaused;
+      if (showWorking && !this.trainingActive) refreshOfferBadges(Boolean(this.store.token));
+      if (this.trainingActive) {
+        this.drawer = this.parkingDialog = this.feedbackDialog = false;
+        this.store.setLoadingStatus(false);
+      }
     },
 
     getNavBackgroundColor(navAddress) {
@@ -386,6 +393,10 @@ export default {
   },
 
   computed: {
+    isSetupRoute() { return this.$route.name === "Setup Wizard"; },
+    trainingBlocked() {
+      return this.store.token && !this.isSetupRoute && (!this.trainingReady || this.trainingActive);
+    },
     isLoginRoute() {
       // The root path is the login view. Checking both route name and path
       // keeps the shell hidden if a deployment loses the route-name metadata.
@@ -414,18 +425,20 @@ export default {
   },
 
   watch: {
+    "store.token"() { this.trainingReady = false; this.store.trainingStatus = null; },
+    isLoginRoute(value) { if (value) this.trainingReady = false; },
     feedbackDialog(val) {
       val || this.closeFeedback();
     },
     // Responses to offered times: refresh on navigation and every 5 minutes.
     "$route.path"() {
-      refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute);
+      refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute && !this.trainingBlocked);
     },
   },
 
   mounted() {
     this.offerBadgeTimer = setInterval(() => {
-      refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute);
+      refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute && !this.trainingBlocked);
     }, 5 * 60 * 1000);
   },
 
@@ -445,7 +458,7 @@ export default {
         if (error.response?.status !== 401) console.warn("Could not verify the current session.");
       }
     }
-    refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute);
+    refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute && !this.trainingBlocked);
   },
 };
 </script>
@@ -459,12 +472,6 @@ export default {
 
 .title-text h2 {
   font-family: var(--ds-font-family-heading) !important;
-}
-
-.training-switch .v-label {
-  color: var(--v-theme-secondary) !important;
-  font-family: var(--ds-font-family-body) !important;
-  font-size: 1rem;
 }
 
 .nav-list .v-list-item-title {

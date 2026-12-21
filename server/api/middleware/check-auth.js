@@ -1,15 +1,7 @@
-const jwt = require("jsonwebtoken");
+const verifyToken = require("./verify-token");
+const { resolveAccess } = require("../services/trainingService");
 
-module.exports = (req, res, next) => {
-  try {
-    const token = req.headers.authorization.split(" ")[1];
-
-    const decoded = jwt.verify(token, process.env.JWT_KEY);
-    req.userData = decoded;
-    next();
-  } catch (error) {
-    return res.status(401).send({
-      message: "Authentication Failed.",
-    });
-  }
-};
+module.exports = (req, res, next) => verifyToken(req, res, () => {
+  resolveAccess(req.userData.id, req.get("X-Training-Session"), req.query.trainingMode)
+    .then(() => next()).catch(next);
+});

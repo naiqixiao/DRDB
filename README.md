@@ -89,7 +89,7 @@ Qualtrics manage data capture. DRDB manages the pool and the operations around i
   invitations, and closing out past sessions are automatic. Deciding whom to
   invite stays with researchers.
 - **Safe to learn.** Training mode uses practice families that are kept out of
-  statistics and automated reminders, so a new assistant can click anything.
+  statistics, production appointments and automated reminders.
 - **Privacy by default.** DRDB is self-hosted, and the optional AI drafting can
   run on a local model so participant data never leaves the institution.
 
@@ -158,6 +158,161 @@ The full walkthrough is in the founding lab's
 [lab setup](https://mcmaster-baby-lab.github.io/handbook/DRDB/DRDBLab) ·
 [FAQs](https://mcmaster-baby-lab.github.io/handbook/DRDB/FAQs). Other labs are
 expected to adapt them.
+
+### Training mode
+
+After signing in, select **Training mode** in the top bar. Use fictional names,
+birth dates and notes. Each trainee gets a private practice workspace with a
+snapshot of the lab's active study rules and experimenter names. Practice
+assignments never invite real staff. The exercises use one practice room
+and one-hour appointments in the lab's time zone.
+
+Simulated email and calendar exercises work without a Google account.
+With an eligible study, new attempts open at **Study appointments → Family Communication**.
+Five fictional families request a time offer, a booking change, a cancellation,
+a later follow-up or help after a missed visit. Select **Preview** to read the
+message. Use **Claim & reply** to practice answering, and open the linked
+appointment or follow-up dialog to make the requested change. An in-app
+time offer generates a new parent reply with the chosen hour. Confirm that
+hour with an experimenter. Once the schedule is updated, choose **Resolve**.
+Find the conversation again under **Family replies → Resolved**.
+
+Open **Practice calendar** from Study appointments, Offer times or the schedule
+editor. The seven-day view uses the lab time zone. Blue events are visits,
+amber events are tentative holds and gray blocks are room conflicts. The
+simulated parent replies immediately, leaving only the selected hour on hold.
+Confirmation replaces the hold with a booking. Moving a visit frees its old
+hour and cancelling removes the event. Select an event for details or open
+the linked booking for the scheduling, rescheduling and cancellation cases.
+This view uses the trainee's private records and never reads a production calendar.
+
+Practice replies never leave the trainee's workspace. The new-reply count,
+assignments and messages belong to that attempt. Trainers see scenario
+completion times only. The optional verified-inbox offer below is separate.
+
+Select a scenario in the guide to open the normal **Family information**,
+**Schedule studies** or **Study appointments** screen with private records.
+Use the usual search forms, schedule dialogs and follow-up controls. The guide
+stays above the screens so you can switch between them while working on a case.
+All ten scenarios can be completed in DRDB without email. Only the actions used
+by these scenarios are simulated. For example, family merges are unavailable.
+
+- **Families** — check for duplicates, register two siblings and recruit an eligible child.
+- **Scheduling** — offer three available times, confirm the family's choice,
+  reschedule a booking and coordinate two sibling visits. Cancellation is extra practice.
+- **Contact decisions** — distinguish a declined invitation, a temporary pause and withdrawal from all recruitment.
+- **Visit outcomes** — close a completed visit with a thank-you draft or record a missed visit and arrange follow-up.
+
+Select **Show hint** for guidance or **Practice again** to repeat one completed
+scenario while retaining trainer credit. A lab with one eligible study gets a
+fictional second study for sibling scheduling. With no eligible studies,
+only registration is available in new sessions.
+
+If **Practice by email instead** appears during the offer exercise, you may
+verify an inbox you control before opening **Offer times**. Choose **Email practice offer** and respond there. Other email drafts stay in the workspace. Use
+**Check for response** or wait for the scheduled check. You can choose the
+in-app workflow regardless of whether email is available.
+
+**Pause** returns to working mode and saves progress. **Resume training**
+continues the same exercises. **Reset** replaces all practice data, and
+**End training** removes the workspace. Both save progress and release the old session immediately.
+The maintenance job removes its calendar and trashes registered forms and
+the Drive folder in the background. A Google outage does not block the return
+to working mode. Already delivered messages
+remain in the sender's and recipient's mailboxes. Paused sessions may still
+receive form responses. Training is a learning tool for authorized lab
+members. It does not grant or revoke production permissions.
+
+If setup fails, DRDB releases the attempt immediately and queues any partial
+Google resources for cleanup. If the workspace cannot load, DRDB checks
+session ownership separately. You can continue working when the server
+confirms there is no blocking attempt. Otherwise choose **End training** or
+retry the connection. An operation in progress must finish or its lease expire.
+
+#### Review training progress
+
+Admins, PIs and lab managers can open **Settings → Training progress → View progress**.
+The roster includes all active members of their own lab. Filter by completion
+or search by name, then select **View** for individual exercises, timestamps
+and earlier attempts. Refresh to see the latest activity.
+
+Both delivery options count toward the same ten scenarios. Earlier five- and
+six-exercise checklists retain their original completion rules. A limited
+session without an eligible study cannot earn completion. The last completion
+remains visible when a trainee starts another attempt.
+
+When training ends, resets or expires, DRDB keeps a separate TrainingResult
+summary with the lab and personnel IDs, session ID, training level, study
+availability and timestamps. It contains no practice content or inbox address.
+Deleting the personnel record deletes its summaries. Sessions already closed
+before this feature was installed cannot be reconstructed.
+
+#### Training Google account setup and recovery
+
+**Admins, PIs and lab managers** can manage their own lab’s dedicated account
+under **Settings → Training Google account**. They can connect, test, reconnect
+or disconnect the account and review pending cleanup jobs. Trainees can complete
+all ten exercises without access to the account.
+
+1. In-app practice works after the backend schema upgrade. DRDB synchronizes
+   the session model and patches existing Family tables at startup. For an
+   existing database, [the optional SQL patch](MySQL/trainingSession_patch.sql)
+   can also be applied before restart. Back up the database before upgrading.
+2. For optional practice email, create a separate Google account for each lab. Keep it
+   separate from personal and production accounts and do not share
+   production calendars or folders with it. Enable Gmail, Calendar, Drive and
+   Google Forms using the [Google setup instructions](#google-workspace-setup).
+   Register the application's HTTPS origin followed by `/oauth/callback`
+   for a web OAuth client. Local development can use localhost.
+3. In **Settings → Training Google account**, connect the dedicated account,
+   grant the requested permissions and test the connection. DRDB checks
+   the mailbox identity against configured Google accounts. An expired production token may need reconnection first.
+   Keep `server/api/google/labs/training/` private and persistent. For
+   multiple workers, share this directory and database. Ten-minute OAuth
+   and inbox verification records live in TrainingVerification. They expire
+   on access and the maintenance job purges expired rows.
+4. Trainees who choose the optional email exercise verify an inbox they control with the code sent
+   there. Gmail addresses without an existing tag get per-family plus tags.
+   Other mail goes to the verified address. Every live practice subject
+   includes a session and family reference such as `[S12 F3]`. Forms need to accept signed-out
+   responses. Use a controlled inbox for the initial test.
+5. Keep the **Training maintenance** scheduled job enabled. It checks offers,
+   releases expired holds, expires inactive sessions and retries incomplete
+   cleanup every ten minutes. Offers last 48 hours. Inactivity defaults to
+   seven days. Set `TRAINING_INACTIVITY_DAYS` to a whole number from 1 to 365
+   to change it. In **Settings → Training Google account**, check pending
+   cleanup jobs and refresh their status. Reconnect the original account
+   if access expired. Move unrelated files out of the practice folder or
+   resolve duplicate names before the next retry. Disconnect only after
+   all linked sessions and jobs are finished.
+
+Session workspaces live in the TrainingSession table, outside the operational
+family and scheduling tables. Closed rows retain lifecycle metadata with
+the owner, trainee email and workspace cleared. While cleanup is pending,
+the row also keeps the original training account identity, registered resource
+IDs or pending names, and retry details.
+
+#### Upgrading legacy practice data
+
+After backing up and applying the schema upgrade, run the
+[read-only inventory](MySQL/training_legacy_audit.sql) before and after one
+maintenance cycle. The job closes version 1 attempts and releases their
+owners. People can also end an obsolete attempt directly, including after
+a lab change. A running operation may take up to ten minutes to release its
+lease. Check any remaining bound version 1 sessions in the job logs.
+
+Retain marked families and their linked records in place for historical
+references. The working family filters exclude both markers. Never clear the
+flags to reuse practice families, or bulk-delete by name. Reconcile unexpected
+counts against the backup before any separate archival or deletion. New demo
+seeds and training attempts create no shared practice families.
+
+Run the regression suites with `cd server && npm test -- --runInBand training`
+and `cd client && node --test tests/practice*.test.js` from the repository root.
+
+The calendar, reminder and RTU HTTP routes
+require a signed-in user. Update any external callers that previously relied
+on unauthenticated requests. The internal scheduler calls the services directly.
 
 ## History
 

@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
-// const checkAuth = require("../middleware/check-auth");
+const checkAuth = require("../middleware/check-auth");
+router.use(checkAuth);
 
 const ReminderController = require("../controllers/reminder");
 
@@ -10,7 +11,8 @@ const ReminderController = require("../controllers/reminder");
  *   post:
  *     summary: Send family reminder emails for tomorrow's appointments
  *     tags: [Reminder]
- *     security: []
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: Reminder emails sent
@@ -23,7 +25,8 @@ router.post("/", ReminderController.reminderEmail);
  *   post:
  *     summary: Send reminder emails to experimenters about tomorrow's studies
  *     tags: [Reminder]
- *     security: []
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: Experimenter reminders sent
@@ -36,7 +39,8 @@ router.post("/experimenterReminder", ReminderController.reminderEmailforExperime
  *   post:
  *     summary: Send completion reminder emails to researchers
  *     tags: [Reminder]
- *     security: []
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: Completion reminders sent
@@ -49,7 +53,8 @@ router.post("/studyCompletionReminder", ReminderController.autoCompletionReminde
  *   post:
  *     summary: Send follow-up reminder about unresolved appointments
  *     tags: [Reminder]
- *     security: []
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: Follow-up reminders sent

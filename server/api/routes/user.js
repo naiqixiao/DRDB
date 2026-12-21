@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { body } = require("express-validator");
+const verifyToken = require("../middleware/verify-token");
 const checkAuth = require("../middleware/check-auth");
 const oAuth2 = require("../middleware/oAuth");
 const validate = require("../middleware/validate");
@@ -140,7 +141,7 @@ router.post("/resetPassword", UserController.resetPassword);
  *       401:
  *         description: Token expired or invalid
  */
-router.post("/checklogin", checkAuth, UserController.loginChecked);
+router.post("/checklogin", verifyToken, UserController.loginChecked);
 
 /**
  * @swagger
@@ -154,7 +155,7 @@ router.post("/checklogin", checkAuth, UserController.loginChecked);
  *       200:
  *         description: Logged out successfully
  */
-router.post("/logout", checkAuth, UserController.logout);
+router.post("/logout", verifyToken, UserController.logout);
 
 /**
  * @swagger

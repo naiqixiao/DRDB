@@ -6,6 +6,18 @@ const validate = require("../middleware/validate");
 
 const FamilyController = require("../controllers/family");
 
+// A stale importer or old client must never turn fictional data into a
+// working family (or create new, inaccessible legacy practice records).
+function workingInput(req, res, next) {
+  const rows = Array.isArray(req.body) ? req.body : [req.body];
+  if (rows.some(row => row?.TrainingSessionId != null ||
+      (row?.TrainingSet != null && ![0, "0", false, "false", ""].includes(row.TrainingSet)))) {
+    return res.status(409).json({ message: "Start a private training session to practise." });
+  }
+  for (const row of rows) if (row) delete row.TrainingSet;
+  next();
+}
+
 const familyCreateValidation = [
     body("Email")
         .optional({ values: "falsy" })
@@ -82,7 +94,7 @@ const familyCreateValidation = [
  *       401:
  *         description: Authentication failed
  */
-router.post("/add", checkAuth, familyCreateValidation, validate, FamilyController.create);
+router.post("/add", checkAuth, workingInput, familyCreateValidation, validate, FamilyController.create);
 
 /**
  * @swagger
@@ -109,7 +121,7 @@ router.post("/add", checkAuth, familyCreateValidation, validate, FamilyControlle
  *       401:
  *         description: Authentication failed
  */
-router.post("/addBatch", checkAuth, FamilyController.batchCreate0);
+router.post("/addBatch", checkAuth, workingInput, FamilyController.batchCreate0);
 
 /**
  * @swagger
@@ -163,8 +175,6 @@ router.get("/", checkAuth, FamilyController.search);
  *         description: Authentication failed
  */
 router.get("/followup", checkAuth, FamilyController.followupSearch);
-
-// router.post("/special", checkAuth, FamilyController.changeTrainingFamilyEmail);
 
 /**
  * @swagger

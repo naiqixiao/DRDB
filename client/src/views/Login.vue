@@ -360,7 +360,6 @@ export default {
         this.store.setLabEmail(response.data.labEmail);
         this.store.setLabName(response.data.labName);
         this.store.setTimeZone(response.data.timeZone);
-        this.store.setTrainingMode(false);
         this.store.setEmailOpening(response.data.emailOpening);
         this.store.setEmailClosing(response.data.emailClosing);
         this.store.setTYEmailClosing(response.data.TYEmail);

@@ -178,6 +178,9 @@
           </v-card-text>
         </v-card>
 
+        <TrainingProgress v-if="canManageTraining" />
+        <TrainingAccount v-if="canManageTraining" />
+
         <v-card class="ds-card mb-6" variant="flat">
           <v-toolbar color="transparent" density="compact" class="px-2">
             <v-icon class="mr-2" color="primary">mdi-shield-account-outline</v-icon>
@@ -1345,6 +1348,8 @@
 </template>
 
 <script>
+import TrainingProgress from "@/components/TrainingProgress.vue";
+import TrainingAccount from "@/components/TrainingAccount.vue";
 import login from "@/services/login";
 import lab from "@/services/lab";
 import family from "@/services/family";
@@ -1362,7 +1367,7 @@ import { useMainStore } from "@/stores/mainStore";
 
 export default {
   components: {
-    LabEmailAppearance, LabReminderTests, TestingRooms, ConfirmDlg },
+    TrainingProgress, TrainingAccount, LabEmailAppearance, LabReminderTests, TestingRooms, ConfirmDlg },
   setup() {
     const store = useMainStore();
     return { store };
@@ -1921,6 +1926,9 @@ export default {
       return ["Admin", "PI", "PostDoc", "GradStudent", "Lab manager"].includes(
         this.store.role
       );
+    },
+    canManageTraining() {
+      return ["Admin", "PI", "Lab manager"].includes(this.store.role);
     },
     canViewScheduledJobs() {
       return ["Admin", "PI", "Lab manager"].includes(this.store.role);

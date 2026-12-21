@@ -1983,13 +1983,6 @@ export default {
     },
 
     addFamily() {
-      if (this.store.trainingMode) {
-        this.$refs.confirmD.open(
-          "Training Mode",
-          "You are currently in Training mode.<br><br>Any family created under Training mode will only be accessible for training purpose.<br><br>If you want to create a record for a real family, please turn off the Training mode first.",
-          { color: "warning", noconfirm: true }
-        );
-      }
       this.editedIndex = -1;
       this.editedItem = Object.assign({}, this.familyTemplate);
       this.dialog = true;

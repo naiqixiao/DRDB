@@ -1,8 +1,8 @@
 <template>
-  <v-alert v-if="!enabled && error && !store.trainingMode" type="warning" class="mb-4">
+  <v-alert v-if="!enabled && error && (!store.trainingMode || practice)" type="warning" class="mb-4">
     {{ error }} <v-btn variant="text" @click="refreshReplies">Retry</v-btn>
   </v-alert>
-  <v-card v-if="enabled && !store.trainingMode" class="ds-card mb-6" variant="flat">
+  <v-card v-if="enabled && (!store.trainingMode || practice)" class="ds-card mb-6" variant="flat">
     <!-- Collapsible like Upcoming Appointments; the queue button and refresh stay in the header. -->
     <v-toolbar color="transparent" density="compact" class="px-2" style="cursor: pointer"
       @click="tablesExpanded = !tablesExpanded">
@@ -11,6 +11,7 @@
         style="font-family: var(--ds-font-family-heading); color: rgb(var(--v-theme-primary))">
         Family Communication
       </span>
+      <v-chip v-if="practice" size="small" color="primary" class="ml-2">{{bookings.filter(b=>b.status==="new").length}} new</v-chip>
       <v-btn
         variant="text"
         icon="mdi-refresh"
@@ -83,10 +84,12 @@
       </template>
       <template #item.family="{ item }">
         <strong>{{ item.family || "Unknown family" }}</strong>
+        <div v-if="practice" class="text-body-2">{{item.subject}}</div>
         <div class="text-caption text-medium-emphasis">Booking #{{ item.scheduleId }}</div>
       </template>
       <template #item.appointmentTime="{ item }">
         {{ item.appointmentTime ? formatDate(item.appointmentTime) : "No time set" }}
+        <div v-if="practice" class="text-caption">{{item.scheduleStatus}}</div>
       </template>
       <template #item.lastReplyAt="{ item }">
         {{ formatDate(item.lastReplyAt) }}
@@ -108,8 +111,11 @@
           <v-btn v-if="item.gmailUrl" size="small" variant="text" color="primary"
             prepend-icon="mdi-open-in-new" :href="item.gmailUrl" target="_blank" rel="noopener"
             :aria-label="`Open in Gmail · ${item.family || 'family'}`">Gmail</v-btn>
-          <v-btn size="small" variant="tonal" color="primary" :disabled="busy"
+          <v-btn v-if="practice && item.id===10 && !item.updatedAt" size="small" variant="tonal" color="primary" @click="practiceAction(item,'defer')">Defer follow-up</v-btn>
+          <v-btn v-else-if="practice && item.id===1 && !item.hasOffer" size="small" variant="tonal" color="primary" @click="practiceAction(item,'offer')">Offer times</v-btn>
+          <v-btn v-else size="small" variant="tonal" color="primary" :disabled="busy"
             @click="openAppointment(item)">Open appointment</v-btn>
+          <v-btn v-if="practice && item.updatedAt" color="success" size="small" :disabled="busy" @click="update(item,'resolved',{outcome:'appointment-updated'})">Resolve</v-btn>
           <ReplyAssignmentActions :item="item" :members="members" :manager="isManager"
             :owned="owns(item)" :busy="busy" @update="update" />
         </div>
@@ -266,6 +272,16 @@
             <div v-else class="text-body-1" style="white-space: pre-wrap">
               {{ preview.text || "No readable message text. Attachments are not shown." }}
             </div>
+            <template v-if="practice">
+              <p class="mt-3 text-caption">Simulated conversation · No reply leaves this workspace.</p>
+              <details v-if="preview.history?.length" class="my-2">
+                <summary>Conversation history</summary>
+                <div v-for="(message,index) in preview.history" :key="index" class="pa-3 mt-2 bg-grey-lighten-4 rounded">
+                  <strong>{{message.from==='parent'?'Family':'You'}}</strong> · {{formatDate(message.at)}}
+                  <p style="white-space:pre-wrap">{{message.text}}</p>
+                </div>
+              </details>
+            </template>
             <section v-if="composing" ref="composer" class="mt-4 pa-4 rounded border">
               <h3 class="text-subtitle-1 font-weight-bold">Reply to family</h3>
               <div class="text-body-2">From {{ preview.compose.from }}</div>
@@ -274,14 +290,14 @@
               <v-alert v-if="preview.compose.differentRecipient" type="warning" density="compact" class="mb-3">
                 The email requests replies at a different address from the sender. Verify the recipient before sending.
               </v-alert>
-              <div class="d-flex align-center ga-2 mb-3">
+              <div v-if="!practice" class="d-flex align-center ga-2 mb-3">
                 <span class="text-caption">Reply template</span>
                 <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-calendar-multiple"
                   :disabled="busy || staleReply || preview.compose.canOffer == null" @click="showReplyOffer = true">
                   {{ replyOffer ? "Review offer" : "Offer times" }}
                 </v-btn>
               </div>
-              <p v-if="preview.compose.canOffer == null" class="text-caption mb-2">
+              <p v-if="!practice && preview.compose.canOffer == null" class="text-caption mb-2">
                 This server does not support time offers in replies yet.
               </p>
               <v-textarea v-model="draft" :label="replyOffer ? 'Message above the times (optional)' : 'Your reply'" variant="outlined" rows="5"
@@ -317,7 +333,7 @@
           <v-btn :disabled="busy" @click="discardReply">Discard</v-btn>
           <v-spacer />
           <v-btn variant="flat" color="primary" prepend-icon="mdi-send" :loading="busy"
-            :disabled="(!draft.trim() && !replyOffer) || staleReply || busy || showReplyOffer" @click="sendReply">Send reply</v-btn>
+            :disabled="(!draft.trim() && !replyOffer) || staleReply || busy || showReplyOffer" @click="sendReply">{{practice ? "Send practice reply" : "Send reply"}}</v-btn>
         </v-card-actions>
         <v-card-actions v-else class="flex-wrap">
           <v-btn v-if="previewError" @click="previewEmail(previewBooking)">Retry</v-btn>
@@ -330,6 +346,8 @@
             :disabled="busy || staleReply" @click="startReply">
             {{ preview.compose.assigneeId ? "Reply" : "Claim & reply" }}
           </v-btn>
+          <v-btn v-if="practice && preview && previewBooking.id===1 && !previewBooking.updatedAt" color="primary" @click="practiceAction(previewBooking,'offer')">{{previewBooking.hasOffer?'Offered times':'Offer times'}}</v-btn>
+          <v-btn v-if="practice && preview && previewBooking.id===10 && !previewBooking.updatedAt" color="primary" @click="practiceAction(previewBooking,'defer')">Defer follow-up</v-btn>
           <v-btn
             v-if="preview && previewBooking.scheduleId"
             color="primary"
@@ -342,6 +360,8 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+    <ScheduleTimeOfferDialog v-if="practiceOffer" :schedule="practiceOffer" @close="practiceOffer=null" @changed="load" @book="bookPractice" />
+    <DeferredFollowUpDialog v-if="practice" :model-value="!!practiceDefer" :target="practiceDefer" @update:model-value="practiceDefer=null" @saved="load" />
     <ScheduleTimeOfferDialog v-if="showReplyOffer && preview?.compose" reply-mode
       :schedule="{ id: preview.compose.scheduleId }" @close="showReplyOffer = false"
       @changed="onOfferChanged" @insert="insertOffer" @edit-appointment="editForOffer" />
@@ -672,8 +692,9 @@
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, inject, nextTick, ref, watch } from "vue";
 import DOMPurify from "dompurify";
+import DeferredFollowUpDialog from "./DeferredFollowUpDialog.vue";
 import ScheduleTimeOfferDialog from "./ScheduleTimeOfferDialog.vue";
 import OfferResponseStatus from "./OfferResponseStatus.vue";
 import ReplyAssignmentActions from "./ReplyAssignmentActions.vue";
@@ -869,7 +890,7 @@ async function sendReply() {
     if (!data?.sent) throw new Error("Unconfirmed send");
     discardReply();
     queueUpdated.value = data.updated;
-    sentNotice.value = data.updated ? `Reply sent to ${compose.recipient}.`
+    sentNotice.value = practice ? "Practice reply saved. No email was sent." : data.updated ? `Reply sent to ${compose.recipient}.`
       : "Reply sent. Check the current follow-up status before taking further action.";
     await load();
   } catch (failure) {
@@ -925,6 +946,7 @@ function closePreview() {
 
 async function previewEmail(booking) {
   closePreview();
+  if (practice) practice.selectTask(booking.task);
   const requestId = previewRequest;
   previewBooking.value = booking;
   try {
@@ -944,6 +966,30 @@ async function previewEmail(booking) {
 const props = defineProps({ appointmentOpen: Boolean });
 const emit = defineEmits(["open-appointment"]);
 const store = useMainStore();
+// Only the isolated training app provides this capability. A store flag alone
+// must never start the lab inbox or Gmail polling during practice.
+const practice = inject("practiceInbox", null);
+const practiceOffer = ref(null);
+const practiceDefer = ref(null);
+async function practiceAction(item, action) {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    const { data } = await api().get(`family-email-replies/${item.id}/schedule`);
+    practice.selectTask(item.task);
+    closePreview();
+    if (action === "offer") practiceOffer.value = data;
+    else practiceDefer.value = data;
+  } catch {
+    error.value = "Refresh Family replies to access this appointment.";
+  } finally {
+    busy.value = false;
+  }
+}
+function bookPractice({schedule,start,offerId,slotId}) {
+  practiceOffer.value = null;
+  emit("open-appointment", {...schedule,offerBooking:{scheduleId:schedule.id,start,offerId,slotId}});
+}
 const enabled = ref(false);
 const open = ref(false);
 const loading = ref(false);
@@ -951,7 +997,7 @@ const checking = ref(false);
 const checkFailed = ref(false);
 let checks;
 function refreshReplies() {
-  return checks?.refresh();
+  return practice ? load() : checks?.refresh();
 }
 const busy = ref(false);
 const searching = ref(false);
@@ -959,8 +1005,8 @@ const error = ref("");
 const items = ref([]);
 const tableTab = ref("emails");
 // Remember whether the tables are folded, so the section stays out of the way.
-const tablesExpanded = ref(localStorage.getItem("drdb.familyTablesExpanded") !== "false");
-watch(tablesExpanded, (value) => localStorage.setItem("drdb.familyTablesExpanded", String(value)));
+const tablesExpanded = ref(!!practice || localStorage.getItem("drdb.familyTablesExpanded") !== "false");
+watch(tablesExpanded, (value) => !practice && localStorage.setItem("drdb.familyTablesExpanded", String(value)));
 const bookings = ref([]);
 const timeOffers = ref([]);
 // Both tables show a fixed number of rows so the page layout does not jump.
@@ -1016,6 +1062,7 @@ const emptyText = computed(
 );
 const lastSync = computed(() => mailboxes.value[0]?.lastSuccessAt);
 const syncWarning = computed(() => {
+  if (practice) return "";
   const current = mailboxes.value[0];
   if (current?.syncError) return current.syncError + ".";
   if (checkFailed.value)
@@ -1027,12 +1074,12 @@ const syncWarning = computed(() => {
   return "";
 });
 const owns = (item) => Number(item.assigneeId) === Number(store.userID);
-const isManager = computed(() => ["Admin", "PI", "Lab manager"].includes(store.role));
+const isManager = computed(() => !practice && ["Admin", "PI", "Lab manager"].includes(store.role));
 const formatDate = (value) => new Date(value).toLocaleString();
 
 let request = 0;
 async function load() {
-  if (!store.lab || store.trainingMode) return;
+  if (!store.lab || (store.trainingMode && !practice)) return;
   const token = ++request;
   const lab = store.lab;
   loading.value = true;
@@ -1169,6 +1216,7 @@ async function openAppointment(item, keepDraft = false) {
       else closePreview();
     }
     // Keep the queue mounted under the appointment so its tab, scroll and edits survive.
+    if (practice) practice.selectTask(item.task);
     emit("open-appointment", data);
   } catch (failure) {
     if (lab !== store.lab || (fromPreview && requestId !== previewRequest)) return;
@@ -1211,6 +1259,12 @@ watch(
     checking.value = false;
     checkFailed.value = false;
     loading.value = false;
+    if (practice && training && lab) {
+      const unsubscribe = practice.subscribe(() => load());
+      onCleanup(() => { unsubscribe(); request++; });
+      load();
+      return;
+    }
     if (!lab || training || !token) return;
     let current = true;
     onCleanup(() => {

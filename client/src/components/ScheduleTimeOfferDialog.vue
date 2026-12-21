@@ -6,6 +6,7 @@
         <v-icon start color="primary">mdi-calendar-multiple</v-icon>
         Offer times
         <v-spacer />
+        <PracticeCalendar :anchor="offer?.response?.slot?.startAt || rows[0]?.date" />
         <v-btn icon="mdi-close" variant="text" aria-label="Close" :disabled="busy" @click="close" />
       </v-card-title>
       <v-divider />
@@ -22,7 +23,8 @@
           </template>
         </v-alert>
 
-        <template v-if="replyMode && !state.canOffer">
+        <v-alert v-if="state.practice && !state.canOffer && !offer" type="info" variant="tonal">{{state.awaiting?"Waiting for the family response. Close this dialog and use Check for response.":"Use the visit named in the appointment scenario."}}</v-alert>
+        <template v-else-if="replyMode && !state.canOffer">
           <v-alert v-if="!insertIntoEmail && state.scheduleStatus === 'Confirmed'" type="info" variant="tonal">
             <strong>This appointment is confirmed.</strong>
             <p class="mt-2">To offer alternatives, open the appointment, select
@@ -223,7 +225,7 @@
             @click="send">{{ sent ? 'Sent' : 'Send email' }}</v-btn>
         </template>
         <template v-else-if="mode === 'offer'">
-          <v-btn v-if="offer.current" variant="text" color="error" :disabled="busy" @click="withdraw">Withdraw</v-btn>
+          <v-btn v-if="offer.current && !state.practice" variant="text" color="error" :disabled="busy" @click="withdraw">Withdraw</v-btn>
           <v-spacer />
           <template v-if="!replyMode && offer.current && offer.status === 'responded' && offer.response && offer.response.slot">
             <v-btn variant="text" :loading="checkingBooking" :disabled="busy" @click="checkBooking">Check room</v-btn>
@@ -239,7 +241,7 @@
           <v-btn v-if="replacing" variant="text" :disabled="busy" @click="cancelReplace">Back</v-btn>
           <v-spacer />
           <v-btn color="primary" variant="flat" :loading="busy" :disabled="!canCreate" @click="createOffer(false)">
-            {{ replyMode ? 'Create form and insert' : 'Create form' }}</v-btn>
+            {{ state.practice ? (state.emailReady?'Email practice offer':'Offer times') : replyMode ? 'Create form and insert' : 'Create form' }}</v-btn>
         </template>
       </v-card-actions>
     </v-card>
@@ -278,6 +280,7 @@ import scheduleService from '@/services/schedule';
 import { selectionIsSaved } from '@/utils/scheduleEmailDrafts';
 import offers from '@/services/scheduleOffers';
 import { conflictRange } from '@/utils/conflictRange';
+import PracticeCalendar from "@/training/PracticeCalendar.vue";
 import ScheduleActionLog from './ScheduleActionLog.vue';
 import emailComponent from '@/components/emailComponent.vue';
 
@@ -285,7 +288,7 @@ let rowKey = 0;
 const newRow = () => ({ key: ++rowKey, date: '', hour: 9, minute: '00', menu: false, state: null, conflicts: [], checking: false });
 
 export default {
-  components: { ScheduleActionLog, emailComponent },
+  components: { PracticeCalendar, ScheduleActionLog, emailComponent },
   props: {
     schedule: { type: Object, required: true },
     replyMode: Boolean,
@@ -380,6 +383,10 @@ export default {
         const { data } = await offers.get(this.schedule.id);
         this.state = data;
         this.mode = data.offer ? 'offer' : 'editor';
+        if (data.practice && !data.offer) {
+          this.rows = data.initial.map(value => ({ ...newRow(), date: value.slice(0, 10), hour: Number(value.slice(11, 13)), minute: value.slice(14) }));
+          this.scheduleCheck();
+        }
         if (data.offer?.status === 'responded') this.$emit('changed', this.state.scheduleStatus);
       } catch (error) {
         this.showError(error, 'Could not load the offer.');
@@ -501,6 +508,7 @@ export default {
       this.error = '';
       try {
         const payload = {
+          ...(this.state.practice ? {practiceEmail:this.state.emailReady} : {}),
           previousId: this.offer?.id,
           previousStatus: this.offer?.status,
           slots: this.rows.map((row) => this.slotValue(row)),
@@ -519,12 +527,12 @@ export default {
         this.replacing = false;
         this.sent = false;
         this.actionLogs = [];
-        this.addLog('Create Google Form', true);
+        this.addLog(data.practice ? (data.awaiting?'Practice offer sent':'Simulated family response') : 'Create Google Form', true);
         if (data.offer?.holds?.error) this.error = data.offer.holds.error;
         const holds = data.offer?.holds;
         if (holds?.state === 'placing') this.addLog('Calendar placement interrupted', false);
         else if (holds?.count || holds?.error) this.addLog('Create tentative calendar events', !holds.error, holds.error);
-        this.mode = !this.replyMode && data.offer?.status === 'active' ? 'composer' : 'offer';
+        this.mode = data.awaiting ? 'editor' : !this.replyMode && data.offer?.status === 'active' ? 'composer' : 'offer';
         this.$emit('changed', this.state.scheduleStatus);
         if (this.replyMode && data.offer?.status === 'active' && !holds?.error && holds?.state !== 'placing')
           this.insertOffer();

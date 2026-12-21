@@ -1,3 +1,4 @@
+const { familyScope, joinedFamilyScope } = require("../utils/trainingScope");
 const { OPEN_STATUSES, withoutDeferredFollowUp } = require("../utils/deferredFollowUp");
 const { Op, literal } = require("sequelize");
 const moment = require("moment");
@@ -243,7 +244,7 @@ exports.deferredFollowUps = asyncHandler(async (req, res) => {
         WHERE a.FK_Schedule = Schedule.id AND (s.FK_Lab IS NULL OR s.FK_Lab <> ${labId}))`),
     ],
   };
-  const familyWhere = { TrainingSet: req.query.trainingMode === "true" };
+  const familyWhere = familyScope(req);
   const { rows, count } = await model.schedule.findAndCountAll({
     attributes: ["id", "DeferredUntil", "DeferredNote"],
     where,
@@ -302,8 +303,7 @@ exports.search = asyncHandler(async (req, res) => {
   } else if (queryString.AppointmentTimeBefore) {
     queryString.AppointmentTime = { [Op.lte]: new Date(queryString.AppointmentTimeBefore) };
   }
-  if (queryString.trainingMode === "true") queryString["$Family.TrainingSet$"] = true;
-  else queryString["$Family.TrainingSet$"] = false;
+  Object.assign(queryString, joinedFamilyScope(req));
 
   delete queryString.AppointmentTimeBefore;
   delete queryString.AppointmentTimeAfter;
@@ -349,7 +349,7 @@ exports.today = asyncHandler(async (req, res) => {
   const pagination = parsePagination(req.query);
   const queryString = {
     AppointmentTime: { [Op.between]: [moment().startOf("day").toDate(), moment().startOf("day").add(1, "days").toDate()] },
-    "$Family.TrainingSet$": req.query.trainingMode === "true",
+    ...joinedFamilyScope(req),
   };
   if (req.query.lab) queryString["$Appointments.Study.FK_Lab$"] = req.query.lab;
   
@@ -363,7 +363,7 @@ exports.tomorrow = asyncHandler(async (req, res) => {
 
   const queryString = {
     AppointmentTime: { [Op.between]: [moment().add(1, "days").startOf("day").toDate(), endDate] },
-    "$Family.TrainingSet$": req.query.trainingMode === "true",
+    ...joinedFamilyScope(req),
   };
   if (req.query.lab) queryString["$Appointments.Study.FK_Lab$"] = req.query.lab;
   
@@ -375,7 +375,7 @@ exports.week = asyncHandler(async (req, res) => {
   const pagination = parsePagination(req.query);
   const queryString = {
     AppointmentTime: { [Op.between]: [moment().weekday(0).startOf("day").toDate(), moment().weekday(7).startOf("day").toDate()] },
-    "$Family.TrainingSet$": req.query.trainingMode === "true",
+    ...joinedFamilyScope(req),
   };
   if (req.query.lab) queryString["$Appointments.Study.FK_Lab$"] = req.query.lab;
   const result = await scheduleService.searchSchedulesWithPagination(queryString, pagination);
@@ -398,7 +398,7 @@ exports.searchFollowUps = asyncHandler(async (req, res) => {
     // Families deferred as "unavailable until a future date" must not be contacted
     // before that date; they re-appear in the list on it.
     DeferredUntil: { [Op.or]: [{ [Op.eq]: null }, { [Op.lte]: today }] },
-    "$Family.TrainingSet$": req.query.trainingMode === "true",
+    ...joinedFamilyScope(req),
   };
   // OnlineStudyOnly is intentionally not filtered here: these families already have a
   // schedule for a specific study, so follow-up must reach them whatever the study format.
@@ -417,7 +417,7 @@ exports.upcoming = asyncHandler(async (req, res) => {
     AppointmentTime: { [Op.gte]: moment().toDate() },
     Status: "Confirmed",
     Completed: false,
-    "$Family.TrainingSet$": req.query.trainingMode === "true",
+    ...joinedFamilyScope(req),
   };
   if (req.query.lab) queryString["$Appointments.Study.FK_Lab$"] = req.query.lab;
 
@@ -521,6 +521,7 @@ exports.parkingBoard = asyncHandler(async (req, res) => {
       Status: "Confirmed",
       Completed: false,
       "$Family.TrainingSet$": false,
+      "$Family.TrainingSessionId$": null,
     },
     subQuery: false,
     include: [

@@ -306,7 +306,7 @@ const SCHEDULE_FIELDS = ["id", "Status", "Completed", "AppointmentTime", "create
  * are all closed, and who did not take part. Each row has the derived outcome of
  * the latest schedule, remaining blockers and any active exception.
  */
-async function listCandidates({ studyId, outcome, limit = 50, offset = 0, trainingMode = false }, requester) {
+async function listCandidates({ studyId, outcome, limit = 50, offset = 0, familyWhere = { TrainingSet: false, TrainingSessionId: null } }, requester) {
   const studyIdNum = Number(studyId);
   if (!isValidId(studyIdNum)) throw httpError(400, "study is required.");
   if (outcome && !Object.values(OUTCOMES).includes(outcome)) throw httpError(400, "Unknown outcome filter.");
@@ -326,7 +326,7 @@ async function listCandidates({ studyId, outcome, limit = 50, offset = 0, traini
         include: [{
           model: model.family,
           attributes: FAMILY_ELIGIBILITY_FIELDS,
-          where: { TrainingSet: trainingMode ? 1 : 0 },
+          where: familyWhere,
         }],
       },
     ],

@@ -45,4 +45,14 @@ apiClient.interceptors.response.use(
     }
 );
 
-export default () => apiClient;
+// The practice frame never falls back to HTTP, including after its parent unmounts.
+const isPracticeFrame = typeof window !== 'undefined' && window.parent !== window && window.location.search === '?practice-frame';
+let practiceClient;
+export function installPracticeClient(client) { practiceClient = client; }
+export default () => {
+    if (isPracticeFrame) {
+        if (!practiceClient) throw new Error("Practice workspace unavailable.");
+        return practiceClient;
+    }
+    return apiClient;
+};

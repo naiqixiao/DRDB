@@ -54,7 +54,9 @@ const copyStatus = ref('');
 onMounted(() => {
   if (error || !code || !window.opener || window.opener.closed) return;
   try {
-    window.opener.postMessage({ type: 'GOOGLE_OAUTH_CODE', code }, window.location.origin);
+    const state = params.get('state');
+    const type = state?.startsWith('training-') ? 'TRAINING_OAUTH_CODE' : 'GOOGLE_OAUTH_CODE';
+    window.opener.postMessage({ type, code, state }, window.location.origin);
     sent.value = true;
     setTimeout(() => window.close(), 2000);
   } catch {

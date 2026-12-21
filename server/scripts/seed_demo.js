@@ -16,8 +16,7 @@
  *     excluded from Lab C's face-perception study;
  *   - about a year of past visits (so the analytics charts have shape), upcoming
  *     visits this week (Upcoming Appointments and the parking board), follow-ups
- *     due, phone-only families, a duplicate pair, a retired experimenter and a
- *     handful of training-mode families.
+ *     due, phone-only families, a duplicate pair and a retired experimenter.
  *
  * Dates are relative to the day the script runs, so ages and "upcoming" visits
  * stay correct. Re-seed (into a new empty database) before taking screenshots.
@@ -341,11 +340,11 @@ async function seed(model, t) {
       EnglishPercent: between(40, 100), Address: `${between(10, 990)} ${pick(STREETS)}`,
       Note: spec.note || null, NextContactDate: spec.nextContact || null, NextContactNote: spec.nextContactNote || null,
       RecruitmentMethod: spec.recruitment || pick(RECRUIT), OnlineStudyOnly: spec.onlineOnly ? 1 : 0,
-      NoMoreContact: spec.noMoreContact ? 1 : 0, TrainingSet: spec.training ? 1 : 0,
+      NoMoreContact: spec.noMoreContact ? 1 : 0, TrainingSet: 0,
       AutismHistory: 0, CreatedBy: admin.id, UpdatedBy: admin.id,
       createdAt: spec.createdAt || daysFromToday(-between(30, 900)),
     }, T);
-    const fam = { row, children: [], training: !!spec.training, noMoreContact: !!spec.noMoreContact, featured: !!spec.featured };
+    const fam = { row, children: [], noMoreContact: !!spec.noMoreContact, featured: !!spec.featured };
     for (const [i, c] of spec.children.entries()) {
       const childRow = await model.child.create({
         Name: c.name, Sex: c.sex, DoB: dateOnly(c.dob), Age: ageDaysOn(c.dob, today),
@@ -425,13 +424,6 @@ async function seed(model, t) {
       children: randomChildren(),
     });
   }
-  for (let i = 0; i < 6; i++) {
-    await addFamily({
-      training: true, primary: `Practice Family ${i + 1}`, email: `practice${i + 1}@example.org`,
-      note: "Practice family for training mode. Not a real participant.", children: randomChildren(),
-    });
-  }
-
   // --- appointments ---------------------------------------------------------
   let scheduleCount = 0;
   async function book({ fam, child, studyKey, when, status, completed, scheduledBy, experimenters }) {
@@ -465,7 +457,7 @@ async function seed(model, t) {
         : g.operator === "ALL" ? g.studies.every((k) => done.has(k))
           : g.studies.some((k) => done.has(k)));
   }
-  const pool = () => families.filter((f) => !f.training && !f.noMoreContact && !f.featured);
+  const pool = () => families.filter((f) => !f.noMoreContact && !f.featured);
 
   // The story's fixed history first.
   const leo = rivera.children[1];
@@ -573,7 +565,7 @@ async function seed(model, t) {
 
   return {
     labs: 3, people: PEOPLE.length + 1, studies: STUDIES.length,
-    families: families.length, training: families.filter((f) => f.training).length,
+    families: families.length,
     children: families.reduce((n, f) => n + f.children.length, 0),
     schedules: scheduleCount, upcoming, followUps,
   };
@@ -583,7 +575,7 @@ function printSummary(dbName, s) {
   console.log(`
 Seeded "${dbName}" with fictional demo data:
   ${s.labs} labs, ${s.people} people (1 retired), ${s.studies} studies
-  ${s.families} families (${s.training} in training mode), ${s.children} children
+  ${s.families} families, ${s.children} children
   ${s.schedules} schedules: ${s.upcoming} upcoming this week, ${s.followUps} follow-ups due
 
 Sign in (every account uses the password "${DEMO_PASSWORD}"):
@@ -602,7 +594,7 @@ Where things are for screenshots:
   Follow-ups         Family or Appointment > Follow-ups.
   Duplicates         Family > Find Duplicates: the two "Jordan Ellis" records share a phone number.
   Retired person     Personnel > turn off "Show Active Only": Tomás Herrera.
-  Training mode      Header switch: six "Practice Family" records.
+  Training mode      Start from the top bar for a private set of practice families.
 `);
 }
 

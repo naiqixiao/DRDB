@@ -191,6 +191,7 @@ async function batchImportFamilies(newFamilies) {
 
     var family = await model.family.findOne({
       where: {
+        TrainingSet: false, TrainingSessionId: null,
         [Op.or]: searchString,
       },
       include: [model.child],

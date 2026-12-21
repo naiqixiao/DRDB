@@ -52,6 +52,19 @@ Child.belongsToMany(Child, {
 
 const Lab = sequelize.import("../models/SequelizeAuto/Lab");
 const Personnel = sequelize.import("../models/SequelizeAuto/Personnel");
+const TrainingSession = sequelize.import("../models/trainingSession");
+TrainingSession.belongsTo(Personnel, { foreignKey: "FK_Personnel", onDelete: "RESTRICT" });
+TrainingSession.belongsTo(Lab, { foreignKey: "FK_Lab", onDelete: "RESTRICT" });
+Family.belongsTo(TrainingSession, { foreignKey: "TrainingSessionId", onDelete: "RESTRICT" });
+exports.trainingSession = TrainingSession;
+const TrainingVerification = sequelize.import("../models/trainingVerification");
+TrainingVerification.belongsTo(Personnel, { foreignKey: "FK_Personnel", onDelete: "CASCADE" });
+exports.trainingVerification = TrainingVerification;
+const TrainingResult = sequelize.import("../models/trainingResult");
+TrainingResult.belongsTo(Personnel, { foreignKey: "FK_Personnel", onDelete: "CASCADE" });
+TrainingResult.belongsTo(Lab, { foreignKey: "FK_Lab", onDelete: "CASCADE" });
+exports.trainingResult = TrainingResult;
+
 const Study = sequelize.import("../models/SequelizeAuto/Study");
 const StudyAgeGroup = sequelize.import("../models/SequelizeAuto/StudyAgeGroup");
 const Experimenter = sequelize.import("../models/SequelizeAuto/Experimenter");
@@ -373,6 +386,7 @@ exports.schemaReady = (async () => {
     ["Database synchronization", () => sequelize.sync({ force: false })],
     ["Lab timezone migration", () => require("../utils/labSchemaPatch").patchLabTimezoneSchema(sequelize.getQueryInterface())],
     ["Family schema migration", () => patchLegacyFamilySchemaIfNeeded(sequelize.getQueryInterface())],
+    ["Training schema migration", () => require("../utils/trainingSchemaPatch")(sequelize.getQueryInterface())],
     ["Study schema migration", () => require("../utils/studySchemaPatch").patchStudyParticipationSchema(sequelize.getQueryInterface())],
     ["Direct recruitment migration", () => require("../utils/scheduleSchemaPatch").patchDirectReengagementSchema(sequelize.getQueryInterface())],
     ["Schedule closure migration", () => require("../utils/scheduleSchemaPatch").patchScheduleClosureSchema(sequelize.getQueryInterface())],

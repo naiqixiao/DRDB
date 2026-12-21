@@ -1,3 +1,4 @@
+const { joinedFamilyScope } = require("../utils/trainingScope");
 const { getParticipationGroups, matchesParticipationRules, validateParticipationGroups } = require("../utils/participationRules");
 const model = require("../models/DRDB");
 const { Op, fn, col, where } = require("sequelize");
@@ -185,7 +186,11 @@ async function searchSlimChildrenWithPagination(queryString, pagination, eligibi
 
   if (pageIds.length > 0) {
     const pageChildren = await model.child.findAll({
-      where: { id: { [Op.in]: pageIds } },
+      where: {
+        id: { [Op.in]: pageIds },
+        "$Family.TrainingSet$": queryString["$Family.TrainingSet$"],
+        "$Family.TrainingSessionId$": queryString["$Family.TrainingSessionId$"],
+      },
       include: buildSlimChildInclude(),
     });
 
@@ -331,11 +336,7 @@ function markReengagement(children, childIds, studyId) {
 exports.search = asyncHandler(async (req, res) => {
   var queryString = {};
 
-  if (req.query.trainingMode === "true") {
-    queryString["$Family.TrainingSet$"] = true;
-  } else {
-    queryString["$Family.TrainingSet$"] = false;
-  }
+  Object.assign(queryString, joinedFamilyScope(req));
 
   if (req.query.Email) {
     queryString["$Family.Email$"] = { [Op.like]: `${req.query.Email}%` };
@@ -597,7 +598,7 @@ exports.delete = asyncHandler(async (req, res) => {
 // Update a sibling table
 exports.siblings = asyncHandler(async (req, res) => {
   var queryString =
-    "Select `s`.`id` as FK_Child, `c`.`id` as Sibling from ${{DBName}}.Child c inner join ${{DBName}}.Child s on c.FK_Family  = s.FK_Family where c.IdWithinFamily <> s.IdWithinFamily ";
+    "Select `s`.`id` as FK_Child, `c`.`id` as Sibling from ${{DBName}}.Child c inner join ${{DBName}}.Child s on c.FK_Family  = s.FK_Family inner join ${{DBName}}.Family f on f.id = c.FK_Family where f.TrainingSet = 0 AND f.TrainingSessionId IS NULL and c.IdWithinFamily <> s.IdWithinFamily ";
   queryString = queryString.replace(/\${{DBName}}/g, config.DBName);
 
   const siblings = await model.sequelize.query(queryString, {
@@ -612,7 +613,7 @@ exports.siblings = asyncHandler(async (req, res) => {
 // update Age
 exports.updateAge = asyncHandler(async (req, res) => {
   var queryString =
-    "UPDATE ${{DBName}}.Child Set Age = DATEDIFF(CURDATE(), DoB);";
+    "UPDATE ${{DBName}}.Child c INNER JOIN ${{DBName}}.Family f ON f.id = c.FK_Family SET c.Age = DATEDIFF(CURDATE(), c.DoB) WHERE f.TrainingSet = 0 AND f.TrainingSessionId IS NULL;";
   queryString = queryString.replace(/\${{DBName}}/g, config.DBName);
 
   await model.sequelize.query(queryString);
@@ -630,7 +631,10 @@ exports.mergeChildren = asyncHandler(async (req, res) => {
   }
 
   // 1. Validate: primary child must exist
-  const primaryChild = await model.child.findOne({ where: { id: primaryChildId } });
+  const primaryChild = await model.child.findOne({
+    where: { id: primaryChildId },
+    include: [{ model: model.family, required: true, attributes: [], where: { TrainingSet: false, TrainingSessionId: null } }],
+  });
   if (!primaryChild) {
     return res.status(404).json({ error: "Primary child not found." });
   }

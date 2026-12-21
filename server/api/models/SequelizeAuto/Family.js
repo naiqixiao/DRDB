@@ -123,6 +123,16 @@ module.exports = function(sequelize, DataTypes) {
 			allowNull: true,
 			defaultValue: 0
 		},
+		TrainingSessionId: {
+			type: DataTypes.INTEGER,
+			allowNull: true,
+			// Legacy create/update endpoints pass request bodies directly to Sequelize.
+			set(value) {
+				if (value != null || this.getDataValue("TrainingSessionId") != null) {
+					throw new Error("Training ownership is server-managed.");
+				}
+			}
+		},
 		TrainingSet: {
 			type: DataTypes.INTEGER,
 			allowNull: false,

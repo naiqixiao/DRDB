@@ -1,3 +1,4 @@
+const { familyScope } = require("../utils/trainingScope");
 const asyncHandler = require("express-async-handler");
 const log = require("./log");
 const model = require("../models/DRDB");
@@ -24,7 +25,7 @@ async function requireRequester(req, res) {
   return requester;
 }
 
-// GET /api/reengagement/candidates?study=&outcome=&limit=&offset=&trainingMode=
+// GET /api/reengagement/candidates?study=&outcome=&limit=&offset=
 exports.candidates = asyncHandler(async (req, res) => {
   const requester = await requireRequester(req, res);
   if (!requester) return;
@@ -33,7 +34,7 @@ exports.candidates = asyncHandler(async (req, res) => {
     outcome: req.query.outcome || undefined,
     limit: req.query.limit,
     offset: req.query.offset,
-    trainingMode: req.query.trainingMode === "true",
+    familyWhere: familyScope(req),
   }, requester);
   res.set("Cache-Control", "no-store");
   res.status(200).json({ ...result, canApprove: reengagement.canApprove(requester) });

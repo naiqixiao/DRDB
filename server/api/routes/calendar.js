@@ -28,7 +28,7 @@ router.post("/appointments/:id", checkAuth, CalController.loadSyncAppointment,
  *       500:
  *         description: Server error
  */
-router.post("/", oAuth2, CalController.create);
+router.post("/", checkAuth, oAuth2, CalController.create);
 
 /**
  * @swagger
@@ -57,7 +57,7 @@ router.post("/", oAuth2, CalController.create);
  *       500:
  *         description: Server error
  */
-router.patch("/", oAuth2, CalController.update);
+router.patch("/", checkAuth, oAuth2, CalController.update);
 
 /**
  * @swagger
@@ -83,7 +83,7 @@ router.patch("/", oAuth2, CalController.update);
  *       500:
  *         description: Server error
  */
-router.delete("/", oAuth2, CalController.delete);
+router.delete("/", checkAuth, oAuth2, CalController.delete);
 
 /**
  * @swagger
@@ -97,6 +97,6 @@ router.delete("/", oAuth2, CalController.delete);
  *       200:
  *         description: Secondary calendar created
  */
-router.post('/createSecondaryCalendar', oAuth2, CalController.createSecondaryCalendar);
+router.post('/createSecondaryCalendar', checkAuth, oAuth2, CalController.createSecondaryCalendar);
 
 module.exports = router;

@@ -172,6 +172,13 @@ const SCHEDULED_JOBS = [
     task: () => rtuController.reset(),
   },
   {
+    id: "training-maintenance",
+    name: "Training maintenance",
+    description: "Process practice responses and remove expired training workspaces.",
+    cron: "*/10 * * * *",
+    task: () => require("../api/services/training/workspace").sweep(),
+  },
+  {
     id: "release-old-families",
     name: "Release Old Families",
     description: "Releases families that are no longer actively followed.",

@@ -1,3 +1,4 @@
+const { familyScope } = require("../utils/trainingScope");
 const { OPEN_STATUSES, withoutDeferredFollowUp } = require("../utils/deferredFollowUp");
 const model = require("../models/DRDB");
 const { Op } = require("sequelize");
@@ -191,11 +192,7 @@ exports.search = asyncHandler(async (req, res) => {
   var queryString = {};
   const { limit, offset } = parsePagination(req.query);
 
-  if (req.query.trainingMode === "true") {
-    queryString.TrainingSet = true;
-  } else {
-    queryString.TrainingSet = false;
-  }
+  Object.assign(queryString, familyScope(req));
 
   if (req.query.id) {
     queryString.id = req.query.id;
@@ -250,6 +247,7 @@ exports.search = asyncHandler(async (req, res) => {
     const children = await model.child.findAll({
       attributes: ["FK_Family"],
       raw: true,
+      include: [{ model: model.family, attributes: [], required: true, where: familyScope(req) }],
       where: {
         Name: {
           [Op.like]: `${req.query.childName}%`,
@@ -321,11 +319,7 @@ exports.followupSearch = asyncHandler(async (req, res) => {
     Status: { [Op.in]: ["TBD", "Rescheduling", "No Show"] },
   };
 
-  if (req.query.trainingMode === "true") {
-    queryString.TrainingSet = true;
-  } else {
-    queryString.TrainingSet = false;
-  }
+  Object.assign(queryString, familyScope(req));
 
   queryString.NextContactDate = {
     [Op.or]: [
@@ -412,7 +406,7 @@ exports.followupSearch = asyncHandler(async (req, res) => {
   let families = [];
   if (familyIds.length > 0) {
     families = await model.family.findAll({
-      where: { id: { [Op.in]: familyIds } },
+      where: { ...familyScope(req), id: { [Op.in]: familyIds } },
       include: [
         { model: model.conversations, separate: true },
         familyService.childInclude(),
@@ -443,12 +437,14 @@ exports.followupSearch = asyncHandler(async (req, res) => {
 // Update a family by the id in the request
 exports.update = asyncHandler(async (req, res) => {
   var ID = req.body.id;
-  var updatedFamilyInfo = req.body;
+  const updatedFamilyInfo = { ...req.body };
+  delete updatedFamilyInfo.TrainingSet;
+  delete updatedFamilyInfo.TrainingSessionId;
   console.log("Family Information Updated!");
 
   try {
     const family = await model.family.update(updatedFamilyInfo, {
-      where: { id: ID },
+      where: { id: ID, TrainingSet: false, TrainingSessionId: null },
     });
 
     // Log
@@ -519,6 +515,7 @@ exports.releaseFamilyNew = asyncHandler(async (req, res) => {
           attributes: [],
           where: {
             AssignedLab: { [Op.ne]: null },
+            TrainingSet: false, TrainingSessionId: null,
           },
         },
       ],
@@ -601,7 +598,7 @@ exports.assignLabtoFamilies = asyncHandler(async (req, res) => {
   try {
     const schedules = await model.schedule.findAll({
       where: queryString,
-      include: [{ model: model.family }, { model: model.appointment, include: [model.study] }],
+      include: [{ model: model.family, where: { TrainingSet: false, TrainingSessionId: null } }, { model: model.appointment, include: [model.study] }],
     });
 
     // release the families.
@@ -806,7 +803,7 @@ exports.releaseFamily = asyncHandler(async (req, res) => {
 // Delete a family with the specified id in the request
 exports.delete = asyncHandler(async (req, res) => {
   const family = await model.family.destroy({
-    where: { id: req.query.id },
+    where: { id: req.query.id, TrainingSet: false, TrainingSessionId: null },
   });
 
   // Log
@@ -901,32 +898,6 @@ exports.fillNextContactDate = asyncHandler(async (req, res) => {
   res.status(200);
 });
 
-exports.changeTrainingFamilyEmail = asyncHandler(async (req, res) => {
-  var queryString = {};
-
-  queryString.TrainingSet = true;
-
-  const families = await model.family.findAll({ where: queryString });
-  // console.log(families.length);
-
-  families.forEach(async (family) => {
-    var newEmail = family.Email;
-
-    // newEmail = newEmail.replace(/dsd.cs/g, '');
-
-    newEmail = newEmail + "dsd.cxs";
-
-    await model.family.update(
-      { Email: newEmail },
-      {
-        where: { id: family.id },
-      }
-    );
-  });
-
-  res.status(200);
-});
-
 // ─── DATA INTEGRITY: FIND DUPLICATES ────────────────────────────────────
 exports.getDuplicates = asyncHandler(async (req, res) => {
   // 1. Find emails that appear more than once
@@ -1003,13 +974,24 @@ exports.getDuplicates = asyncHandler(async (req, res) => {
 exports.merge = asyncHandler(async (req, res) => {
   const { primaryId, secondaryIds, mergeChildren, User } = req.body;
 
-  if (!primaryId || !secondaryIds || secondaryIds.length === 0) {
+  if (!primaryId || !Array.isArray(secondaryIds) || secondaryIds.length === 0) {
     return res.status(400).json({ error: "Missing primaryId or secondaryIds." });
   }
 
   // Wrap all mutations in a transaction so a mid-merge failure leaves no partial state
   await model.sequelize.transaction(async (t) => {
     const opts = { transaction: t };
+
+    const ids = [primaryId, ...secondaryIds];
+    const families = await model.family.findAll({
+      attributes: ["id"],
+      where: { id: { [Op.in]: ids }, TrainingSet: false, TrainingSessionId: null },
+      lock: t.LOCK.UPDATE,
+      ...opts,
+    });
+    if (families.length !== ids.length) {
+      throw Object.assign(new Error("Merge requires distinct production families."), { status: 409 });
+    }
 
     // 1. Always move schedules, appointments, and conversations to the Primary Family
     await model.schedule.update({ FK_Family: primaryId }, { where: { FK_Family: { [Op.in]: secondaryIds } }, ...opts });

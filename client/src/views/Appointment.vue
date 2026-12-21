@@ -7,7 +7,11 @@
       </div>
     </v-overlay>
 
-    <AlertBanner :showAdminEmail="true" />
+    <div v-if="store.trainingMode" class="mb-3 d-flex flex-wrap align-center ga-3">
+      <PracticeCalendar editable @open-appointment="openScheduleDialog" />
+      <span class="text-body-2">Check reservations and tentative holds in the practice room.</span>
+    </div>
+    <AlertBanner v-else :showAdminEmail="true" />
     <v-alert v-if="replyCheckUnsupported && !replyCheckFailed" type="info" density="compact" class="mb-3">
       Follow-ups shows saved replies. Update the server to check Google Forms directly from this page.
     </v-alert>
@@ -249,6 +253,7 @@
 </template>
 
 <script>
+import PracticeCalendar from "@/training/PracticeCalendar.vue";
 import FamilyEmailReplies from "@/components/FamilyEmailReplies.vue";
 import { countSavedReplies, startReplyChecks } from "@/utils/replyChecks";
 import scheduleOffers from "@/services/scheduleOffers";
@@ -266,6 +271,7 @@ import { useMainStore } from "@/stores/mainStore";
 export default {
   name: "Appointment",
   components: {
+    PracticeCalendar,
     ScheduleTable,
     UpcomingAppointments,
     AlertBanner,

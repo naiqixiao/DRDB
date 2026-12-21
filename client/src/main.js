@@ -39,24 +39,36 @@ import router from './router'
 
 const isGoogleCallback = /^\/oauth\/callback(?:\/index\.html|\/)?$/.test(window.location.pathname)
 
-if (isGoogleCallback) {
+const practiceFrame = window.parent !== window && location.search === '?practice-frame'
+if (practiceFrame) {
+    // No persisted store or authentication in the embedded practice screens.
+    window.mountPractice = async (bridge) => {
+        delete window.mountPractice
+        const { mountPractice } = await import('./training/mount')
+        return mountPractice(bridge, configure)
+    }
+} else if (isGoogleCallback) {
     document.title = 'Connect Google Account · DRDB'
     import('./components/GoogleOAuthCallback.vue').then(({ default: GoogleOAuthCallback }) => {
         createApp(GoogleOAuthCallback).use(vuetify).mount('#app')
     })
 } else {
-    const app = createApp(App)
+    configure(App, router, true).mount('#app')
+}
+
+function configure(root, routes, persist = false) {
+    const app = createApp(root)
 
     const pinia = createPinia()
-    pinia.use(piniaPluginPersistedstate)
+    if (persist) pinia.use(piniaPluginPersistedstate)
 
     app.use(vuetify)
-    app.use(router)
     app.use(pinia)
+    app.use(routes)
     app.use(parameters)
     // App-wide: dialogs animate their height when content changes; $countLabel(3, 'family', 'families').
     app.use(smoothDialogs)
     app.config.globalProperties.$countLabel = countLabel
     app.config.globalProperties.$plural = pluralWord
-    app.mount('#app')
+    return app
 }

@@ -1,3 +1,4 @@
+const { familyScope } = require("../utils/trainingScope");
 const model = require("../models/DRDB");
 const { Op } = require("sequelize");
 const { QueryTypes } = require("sequelize");
@@ -244,7 +245,7 @@ exports.search = asyncHandler(async (req, res) => {
   const appointment = await model.appointment.findAll({
     where: queryString,
     include: [
-      { model: model.family, attributes: ["id", "Email", "NamePrimary"] },
+      { model: model.family, required: true, where: familyScope(req), attributes: ["id", "Email", "NamePrimary"] },
       {
         model: model.child,
         attributes: ["Name", "DoB", "Sex", "IdWithinFamily"],

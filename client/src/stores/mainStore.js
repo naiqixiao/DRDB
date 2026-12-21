@@ -21,7 +21,7 @@ export const useMainStore = defineStore('main', {
     location: null,
     transportationInstructions: null,
     ZoomLink: null,
-    trainingMode: false,
+    trainingStatus: null,
     timeZone: null,
     testingRooms: null,
     temporaryPassword: false,
@@ -29,7 +29,8 @@ export const useMainStore = defineStore('main', {
     labSettings: null
   }),
   
-  persist: true,
+  persist: { omit: ['trainingStatus', 'trainingMode'] },
+  getters: { trainingMode: state => state.trainingStatus === 'active' },
 
   actions: {
     setToken(token) {
@@ -53,7 +54,6 @@ export const useMainStore = defineStore('main', {
     setLocation(location) { this.location = location; },
     setTransportationInstructions(instructions) { this.transportationInstructions = instructions; },
     setZoomLink(link) { this.ZoomLink = link; },
-    setTrainingMode(mode) { this.trainingMode = mode; },
     setTimeZone(zone) { this.timeZone = zone; },
     setTestingRooms(rooms) { this.testingRooms = rooms; },
     setTemporaryPassword(status) { this.temporaryPassword = status; },

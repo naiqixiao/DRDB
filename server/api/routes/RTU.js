@@ -1,5 +1,7 @@
 const express = require("express");
 const router = express.Router();
+const checkAuth = require("../middleware/check-auth");
+router.use(checkAuth);
 
 const RTUController = require("../controllers/RTU");
 
@@ -9,7 +11,8 @@ const RTUController = require("../controllers/RTU");
  *   get:
  *     summary: Get all Ready-To-Use records
  *     tags: [RTU]
- *     security: []
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: A list of RTU entries
@@ -22,7 +25,8 @@ router.get("/", RTUController.get);
  *   post:
  *     summary: Add a new RTU record
  *     tags: [RTU]
- *     security: []
+ *     security:
+ *       - bearerAuth: []
  *     requestBody:
  *       required: true
  *       content:
@@ -41,7 +45,8 @@ router.post("/add", RTUController.add);
  *   post:
  *     summary: Remove an RTU record
  *     tags: [RTU]
- *     security: []
+ *     security:
+ *       - bearerAuth: []
  *     requestBody:
  *       required: true
  *       content:

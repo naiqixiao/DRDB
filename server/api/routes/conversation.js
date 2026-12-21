@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const working = require("../middleware/workingFamily");
 const checkAuth = require("../middleware/check-auth");
 
 const ConversationController = require("../controllers/conversation");
@@ -22,7 +23,7 @@ const ConversationController = require("../controllers/conversation");
  *       200:
  *         description: Conversation created
  */
-router.post("/", checkAuth, ConversationController.create);
+router.post("/", checkAuth, working.parents, ConversationController.create);
 
 /**
  * @swagger
@@ -42,6 +43,6 @@ router.post("/", checkAuth, ConversationController.create);
  *       200:
  *         description: Conversation deleted
  */
-router.delete("/", checkAuth, ConversationController.delete);
+router.delete("/", checkAuth, working.record("conversations"), ConversationController.delete);
 
 module.exports = router;

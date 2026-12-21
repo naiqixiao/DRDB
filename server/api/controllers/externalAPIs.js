@@ -161,6 +161,7 @@ exports.googleToken = asyncHandler(async (req, res) => {
     }
 
     oAuth2Client.setCredentials(finalTokens);
+    await require("../services/training/account").guardProduction(oAuth2Client);
 
     const gmail = google.gmail({ version: "v1", auth: oAuth2Client });
     const resolved = await resolveGmailAddress(gmail);
@@ -232,6 +233,7 @@ exports.adminToken = asyncHandler(async (req, res) => {
     }
 
     oAuth2Client.setCredentials(finalTokens);
+    await require("../services/training/account").guardProduction(oAuth2Client);
 
     const adminGmail = google.gmail({ version: "v1", auth: oAuth2Client });
     const resolved = await resolveGmailAddress(adminGmail);
