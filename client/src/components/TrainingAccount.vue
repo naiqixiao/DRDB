@@ -9,7 +9,7 @@
         Training Google Account
       </span>
       <v-spacer></v-spacer>
-      <v-chip v-if="email" size="x-small" variant="tonal" color="success">
+      <v-chip v-if="sendAs || email" size="x-small" variant="tonal" color="success">
         <v-icon start size="12">mdi-check-circle</v-icon>Connected
       </v-chip>
       <v-chip v-else size="x-small" variant="tonal" color="default">Optional</v-chip>
@@ -22,8 +22,8 @@
       </p>
       <v-text-field
         hide-details
-        label="Training account"
-        :model-value="email"
+        label="Training sender (default send-as)"
+        :model-value="sendAs || email"
         readonly
         placeholder="No account is connected"
         variant="outlined"
@@ -62,6 +62,7 @@ import { ref, onMounted, onBeforeUnmount } from "vue";
 import api from "@/services/api";
 const jobs = ref([]),
   email = ref(""),
+  sendAs = ref(""),
   message = ref(""),
   failed = ref(false),
   loading = ref(false);
@@ -75,6 +76,7 @@ async function run(action, details = {}) {
     if (data.url) return data.url;
     if (data.cleanup) jobs.value = data.cleanup;
     email.value = data.email;
+    sendAs.value = data.sendAs || data.email || "";
     if (action !== "status")
       message.value = email.value ? "Training account connected." : "Training account disconnected.";
   } catch (e) {

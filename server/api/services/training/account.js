@@ -9,7 +9,8 @@ const scopes = [
   ...FORM_SCOPES,
   "https://www.googleapis.com/auth/calendar",
   "https://www.googleapis.com/auth/gmail.send",
-  "https://www.googleapis.com/auth/gmail.metadata"
+  "https://www.googleapis.com/auth/gmail.metadata",
+  "https://www.googleapis.com/auth/gmail.settings.basic"
 ];
 const verification = require("./verification");
 const cleanup = require("./cleanup");
@@ -45,6 +46,22 @@ async function profile(auth) {
   const { data } = await auth.request({ url: "https://gmail.googleapis.com/gmail/v1/users/me/profile" });
   requireInput(data.emailAddress, "Google did not return a mailbox identity.");
   return data.emailAddress.toLowerCase();
+}
+// The address shown to families: the account's default "send as" entry, as
+// for the lab and admin mailboxes. Falls back to the primary address when the
+// setting cannot be read (for example, a token granted before this scope).
+async function defaultSendAs(auth, fallback) {
+  try {
+    const { data } = await auth.request({
+      url: "https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs"
+    });
+    const entries = data.sendAs || [];
+    const entry = entries.find(e => e.isDefault) || entries[0];
+    if (entry?.sendAsEmail) return entry.sendAsEmail.toLowerCase();
+  } catch {
+    /* use the primary address */
+  }
+  return fallback;
 }
 async function guardProduction(auth) {
   const accounts = identities();
@@ -112,7 +129,8 @@ async function admin(user, input, origin) {
   } catch {
     requireInput(["connect", "finish", "status"].includes(input.action), "Reconnect the training account.");
   }
-  if (input.action === "status") return { email: old?.email, cleanup: await cleanup.list(lab) };
+  if (input.action === "status")
+    return { email: old?.email, sendAs: old?.sendAs || old?.email, cleanup: await cleanup.list(lab) };
   if (input.action === "test") {
     const client = await connection(lab);
     await client.auth.request({
@@ -123,7 +141,7 @@ async function admin(user, input, origin) {
       url: "https://www.googleapis.com/drive/v3/files",
       params: { pageSize: 1, fields: "files(id)" }
     });
-    return { email: client.email };
+    return { email: client.email, sendAs: saved(lab)?.sendAs || client.email };
   }
   if (input.action === "disconnect") {
     requireInput(
@@ -199,11 +217,12 @@ async function admin(user, input, origin) {
   );
   await checkConfiguredMailboxes(email);
   await assertSeparate(email, lab);
+  const sendAs = await defaultSendAs(auth, email);
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   const temp = file(lab) + "." + randomUUID();
-  fs.writeFileSync(temp, JSON.stringify({ lab, tokens, email }), { mode: 0o600, flag: "wx" });
+  fs.writeFileSync(temp, JSON.stringify({ lab, tokens, email, sendAs }), { mode: 0o600, flag: "wx" });
   fs.renameSync(temp, file(lab));
-  return { email };
+  return { email, sendAs };
 }
 
 async function deliver(client, recipient, subject, body) {

@@ -62,6 +62,8 @@ router.post(
   route((user, input, req) => account.admin(user, input, req.get("origin")))
 );
 router.use((error, req, res, next) => {
+  // Trainees get a generic message; keep the real cause in the server log.
+  if (!error.trainingError) console.error("Training request failed:", req.method, req.path, error);
   const hideSetup =
     !["Admin", "PI", "Lab manager"].includes(req.member?.Role) && /google|account|reconnect|drive|folder/i.test(error.message);
   res.status(error.trainingError ? error.status : 500).json({
