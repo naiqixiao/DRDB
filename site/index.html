@@ -58,76 +58,71 @@
         <figure class="figure fig-desk" id="fig-nested">
   <div class="fig-eyebrow">Fig. 1 · The layers</div>
   <div class="figure-scroll">
-    <svg viewBox="0 0 1040 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="fig1-nested-title fig1-nested-desc">
-      <title id="fig1-nested-title">Three nested layers: society, the DRDB operations layer, and the experiment.</title>
-      <desc id="fig1-nested-desc">Three nested rings: society, containing the lab operations layer provided by DRDB, containing the experiment.</desc>
-      <defs>
-        <pattern id="dots-a" width="22" height="22" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="1" class="f-ink" opacity="0.07"/>
-        </pattern>
-      </defs>
-      <rect x="0" y="0" width="1040" height="380" fill="url(#dots-a)"/>
+    <svg viewBox="0 0 1040 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="fig1-nested-title fig1-nested-desc">
+      <title id="fig1-nested-title">Three nested layers: society, the DRDB operations layer, and the studies.</title>
+      <desc id="fig1-nested-desc">Three offset rings: society, containing the lab operations layer provided by DRDB, containing the studies.</desc>
+
+      <!-- offset rings: each inner ring sits down-right of the last, widening the top-left annulus for its labels -->
+      <circle cx="505" cy="200" r="192" class="f-ink s-ink" fill-opacity="0.015" stroke-opacity="0.9" stroke-width="1"/>
+      <circle cx="545" cy="210" r="132" class="f-accent s-accent" fill-opacity="0.08" stroke-width="1"/>
+      <circle cx="575" cy="220" r="72" class="f-ink s-ink" fill-opacity="0.03" stroke-opacity="0.9" stroke-width="1"/>
 
       <!-- outer ring: society -->
-      <rect x="40" y="32" width="960" height="316" rx="8" class="f-ink s-ink" fill-opacity="0.015" stroke-opacity="0.30" stroke-width="1"/>
-      <text x="64" y="60" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">SOCIETY</text>
-      <text x="64" y="84" class="t-sub f-soft" font-size="9">pandemics · new technology · privacy law · how families communicate</text>
+      <text x="520" y="44" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">SOCIETY</text>
+      <text x="520" y="56" class="t-arrow f-muted" font-size="8" text-anchor="middle">pandemics · new technology</text>
+      <text x="520" y="68" class="t-arrow f-muted" font-size="8" text-anchor="middle">privacy law · how families communicate</text>
 
       <!-- middle ring: the operations layer (focal) -->
-      <rect x="88" y="104" width="864" height="212" rx="8" class="f-accent s-accent" fill-opacity="0.08" stroke-width="1.2"/>
-      <text x="112" y="132" class="t-eyebrow f-accent" font-size="8" letter-spacing="1.12">LAB OPERATIONS LAYER · DRDB</text>
-      <text x="112" y="156" class="t-sub f-accent" font-size="9" fill-opacity="0.85">the participant pool · eligibility · contacts · schedules · rooms · the people</text>
+      <text x="545" y="114" class="t-eyebrow f-accent" font-size="8" letter-spacing="1.12" text-anchor="middle">LAB OPERATIONS LAYER · DRDB</text>
+      <text x="545" y="126" class="t-arrow f-accent" font-size="8" text-anchor="middle">the participant pool · eligibility</text>
+      <text x="545" y="138" class="t-arrow f-accent" font-size="8" text-anchor="middle">contacts · schedules · rooms · the people</text>
 
-      <!-- inner ring: the experiment -->
-      <rect x="136" y="176" width="768" height="116" rx="8" class="f-ink s-ink" fill-opacity="0.03" stroke-opacity="0.45" stroke-width="1"/>
-      <text x="160" y="204" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">THE EXPERIMENT</text>
-      <text x="160" y="228" class="t-sub f-soft" font-size="9">the task · the data · the analysis</text>
-      <text x="520" y="264" class="t-title f-ink" font-size="14" font-style="italic" text-anchor="middle">the same procedure, the same year after year</text>
+      <!-- inner ring: the studies -->
+      <text x="575" y="212" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">THE STUDIES</text>
+      <text x="575" y="228" class="t-arrow f-muted" font-size="8" text-anchor="middle">the task · the data</text>
+      <text x="575" y="244" class="t-arrow f-muted" font-size="8" text-anchor="middle">the analysis</text>
+      <text x="520" y="425" class="t-title f-ink" font-size="14" font-style="italic" text-anchor="middle">the same procedure, the same year after year</text>
     </svg>
   </div>
-  <figcaption><span class="cap-key">Fig. 1</span>The operations layer absorbs outside change so the experiment stays the same.</figcaption>
+  <figcaption><span class="cap-key">Fig. 1</span>The operations layer absorbs outside change so the studies stay the same.</figcaption>
 </figure>
         <figure class="figure fig-phone" id="fig-nested-phone">
   <div class="fig-eyebrow">Fig. 1 · The layers</div>
   <div class="figure-scroll">
     <svg viewBox="0 0 400 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="fig1-nested-phone-title fig1-nested-phone-desc">
-      <title id="fig1-nested-phone-title">Three stacked layers: society changes, the DRDB operations layer absorbs it, the experiment stays the same.</title>
-      <desc id="fig1-nested-phone-desc">Society changes at the top, the DRDB operations layer absorbs it in the middle, and the experiment at the bottom stays the same.</desc>
+      <title id="fig1-nested-phone-title">Three stacked layers: society changes, the DRDB operations layer absorbs it, the studies stay the same.</title>
+      <desc id="fig1-nested-phone-desc">Society changes at the top, the DRDB operations layer absorbs it in the middle, and the studies at the bottom stay the same.</desc>
       <defs>
         <marker id="arr-p" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-          <path d="M0 0 L8 4 L0 8 Z" class="f-muted"/>
+          <path d="M1 1 L7 4 L1 7" fill="none" class="s-muted" stroke-width="1"/>
         </marker>
-        <pattern id="dots-p" width="22" height="22" patternUnits="userSpaceOnUse">
-          <circle cx="2" cy="2" r="1" class="f-ink" opacity="0.07"/>
-        </pattern>
       </defs>
-      <rect x="0" y="0" width="400" height="440" fill="url(#dots-p)"/>
 
       <!-- society -->
-      <rect x="16" y="16" width="368" height="124" rx="8" class="f-ink s-ink" fill-opacity="0.015" stroke-opacity="0.30" stroke-width="1"/>
+      <rect x="16" y="16" width="368" height="124" rx="4" class="f-ink s-ink" fill-opacity="0.015" stroke-opacity="0.9" stroke-width="1"/>
       <text x="36" y="48" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">SOCIETY</text>
-      <text x="36" y="80" class="t-sub f-soft" font-size="11">pandemics · new technology</text>
-      <text x="36" y="102" class="t-sub f-soft" font-size="11">privacy law · how families communicate</text>
+      <text x="36" y="80" class="t-arrow f-muted" font-size="10">pandemics · new technology</text>
+      <text x="36" y="102" class="t-arrow f-muted" font-size="10">privacy law · how families communicate</text>
 
       <path d="M200 148 V176" fill="none" class="s-muted" stroke-width="1" marker-end="url(#arr-p)"/>
       <text x="220" y="168" class="t-arrow f-muted" font-size="8" letter-spacing="1.12">CHANGES</text>
 
       <!-- the operations layer (focal) -->
-      <rect x="32" y="188" width="336" height="124" rx="8" class="f-accent s-accent" fill-opacity="0.08" stroke-width="1.2"/>
+      <rect x="32" y="188" width="336" height="124" rx="4" class="f-accent s-accent" fill-opacity="0.08" stroke-width="1"/>
       <text x="52" y="220" class="t-eyebrow f-accent" font-size="8" letter-spacing="1.12">LAB OPERATIONS LAYER · DRDB</text>
-      <text x="52" y="252" class="t-sub f-accent" font-size="11" fill-opacity="0.85">the participant pool · eligibility</text>
-      <text x="52" y="274" class="t-sub f-accent" font-size="11" fill-opacity="0.85">contacts · schedules · rooms · people</text>
+      <text x="52" y="252" class="t-arrow f-accent" font-size="10">the participant pool · eligibility</text>
+      <text x="52" y="274" class="t-arrow f-accent" font-size="10">contacts · schedules · rooms · people</text>
 
       <path d="M200 320 V348" fill="none" class="s-muted" stroke-width="1" marker-end="url(#arr-p)"/>
       <text x="220" y="340" class="t-arrow f-muted" font-size="8" letter-spacing="1.12">ABSORBS</text>
 
-      <!-- the experiment -->
-      <rect x="48" y="356" width="304" height="68" rx="8" class="f-ink s-ink" fill-opacity="0.03" stroke-opacity="0.45" stroke-width="1"/>
-      <text x="68" y="384" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">THE EXPERIMENT</text>
-      <text x="200" y="412" class="t-title f-ink" font-size="13" font-style="italic" text-anchor="middle">the same procedure, year after year</text>
+      <!-- the studies -->
+      <rect x="48" y="356" width="304" height="68" rx="4" class="f-ink s-ink" fill-opacity="0.03" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="68" y="384" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">THE STUDIES</text>
+      <text x="200" y="412" class="t-title f-ink" font-size="14" font-style="italic" text-anchor="middle">the same procedure, year after year</text>
     </svg>
   </div>
-  <figcaption><span class="cap-key">Fig. 1</span>The operations layer absorbs outside change so the experiment stays the same.</figcaption>
+  <figcaption><span class="cap-key">Fig. 1</span>The operations layer absorbs outside change so the studies stay the same.</figcaption>
 </figure>
       </div>
     </section>
@@ -344,10 +339,7 @@
     <svg viewBox="0 0 1040 408" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="fig3-timeline-title fig3-timeline-desc">
       <title id="fig3-timeline-title">DRDB history in three phases: remote recruitment, return to the lab, and full lab operations, with dated milestones.</title>
       <desc id="fig3-timeline-desc">A timeline in three phases: remote recruitment, return to the lab, and a lab operations platform, with dated milestones.</desc>
-      <!-- phase bands -->
-      <rect x="72" y="32" width="328" height="344" rx="6" class="f-ink s-rule" fill-opacity="0.02" stroke-width="1"/>
-      <rect x="424" y="32" width="176" height="344" rx="6" class="f-ink s-rule" fill-opacity="0.02" stroke-width="1"/>
-      <rect x="624" y="32" width="344" height="344" rx="6" class="f-ink s-rule" fill-opacity="0.02" stroke-width="1"/>
+      <!-- phase labels -->
       <text x="96" y="60" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">PHASE 1 · REMOTE RECRUITMENT</text>
       <text x="448" y="60" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">PHASE 2 · RETURN TO THE LAB</text>
       <text x="648" y="60" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">PHASE 3 · FULL LAB OPERATIONS</text>
@@ -356,39 +348,39 @@
       <line x1="72" y1="216" x2="968" y2="216" class="s-rulesolid" stroke-width="1"/>
 
       <!-- phase 1 -->
-      <circle cx="96" cy="216" r="6" class="f-accent"/>
+      <circle cx="96" cy="216" r="5" class="f-accent"/>
       <line x1="96" y1="208" x2="96" y2="180" class="s-accent" stroke-width="1"/>
       <text x="96" y="152" class="t-arrow f-accent" font-size="8" letter-spacing="1.12">MAR 2020</text>
       <text x="96" y="172" class="t-arrow f-muted" font-size="8" letter-spacing="1.12">first commit</text>
 
-      <circle cx="188" cy="216" r="4" class="f-muted"/>
+      <circle cx="188" cy="216" r="5" class="f-ink"/>
       <line x1="188" y1="224" x2="188" y2="244" class="s-muted" stroke-width="1"/>
       <text x="188" y="252" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">NOV 2020</text>
       <text x="188" y="272" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">training mode</text>
 
-      <circle cx="284" cy="216" r="4" class="f-muted"/>
+      <circle cx="284" cy="216" r="5" class="f-ink"/>
       <line x1="284" y1="208" x2="284" y2="124" class="s-muted" stroke-width="1"/>
       <text x="284" y="96" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">JAN 2021</text>
       <text x="284" y="116" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">v1.0.0 ships</text>
 
-      <circle cx="376" cy="216" r="4" class="f-muted"/>
+      <circle cx="376" cy="216" r="5" class="f-ink"/>
       <line x1="376" y1="224" x2="376" y2="292" class="s-muted" stroke-width="1"/>
       <text x="376" y="300" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="end">FEB 2021</text>
       <text x="376" y="320" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="end">real-time updates</text>
 
       <!-- phase 2 -->
-      <circle cx="512" cy="216" r="4" class="f-muted"/>
+      <circle cx="512" cy="216" r="5" class="f-ink"/>
       <line x1="512" y1="208" x2="512" y2="180" class="s-muted" stroke-width="1"/>
       <text x="512" y="152" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">JUN 2023</text>
       <text x="512" y="172" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">testing rooms</text>
 
       <!-- phase 3 -->
-      <circle cx="648" cy="216" r="6" class="f-accent"/>
+      <circle cx="648" cy="216" r="5" class="f-accent"/>
       <line x1="648" y1="208" x2="648" y2="180" class="s-accent" stroke-width="1"/>
       <text x="648" y="152" class="t-arrow f-accent" font-size="8" letter-spacing="1.12">APR 2026</text>
       <text x="648" y="172" class="t-arrow f-muted" font-size="8" letter-spacing="1.12">setup wizard · v3</text>
 
-      <circle cx="796" cy="216" r="4" class="f-muted"/>
+      <circle cx="796" cy="216" r="5" class="f-ink"/>
       <line x1="796" y1="224" x2="796" y2="244" class="s-muted" stroke-width="1"/>
       <text x="796" y="252" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">SEP 2026</text>
       <text x="796" y="272" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">Docker · local AI</text>
@@ -943,12 +935,9 @@
         </marker>
       </defs>
 
-      <!-- bands -->
-      <rect x="40" y="64" width="960" height="112" rx="6" class="f-ink s-rule" fill-opacity="0.02" stroke-width="1"/>
+      <!-- section labels -->
       <text x="56" y="88" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">INTERRUPTION &amp; RECOVERY</text>
-      <rect x="40" y="216" width="960" height="128" rx="6" class="f-ink s-rule" fill-opacity="0.02" stroke-width="1"/>
       <text x="56" y="240" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">PRIMARY PHASES</text>
-      <rect x="40" y="392" width="960" height="112" rx="6" class="f-ink s-rule" fill-opacity="0.02" stroke-width="1"/>
       <text x="56" y="416" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">TERMINAL OUTCOMES</text>
 
       <!-- transitions (drawn under the nodes) -->
@@ -966,50 +955,42 @@
       <path d="M280 312 V384 Q280 392 288 392 H432 Q440 392 440 400 V428" fill="none" class="s-muted" stroke-width="1" marker-end="url(#arr-c)"/>
 
       <!-- gap labels -->
-      <rect x="186" y="282" width="28" height="12" class="f-paper" opacity="0.92"/>
-      <text x="200" y="291" class="t-arrow f-muted" font-size="7" letter-spacing="1" text-anchor="middle">AGE</text>
-      <rect x="346" y="282" width="28" height="12" class="f-paper" opacity="0.92"/>
-      <text x="360" y="291" class="t-arrow f-muted" font-size="7" letter-spacing="1" text-anchor="middle">CALL</text>
-      <rect x="506" y="282" width="28" height="12" class="f-paper" opacity="0.92"/>
-      <text x="520" y="291" class="t-arrow f-muted" font-size="7" letter-spacing="1" text-anchor="middle">BOOK</text>
-      <rect x="665" y="282" width="30" height="12" class="f-paper" opacity="0.92"/>
-      <text x="680" y="291" class="t-arrow f-muted" font-size="7" letter-spacing="1" text-anchor="middle">VISIT</text>
-      <rect x="826" y="282" width="28" height="12" class="f-paper" opacity="0.92"/>
-      <text x="840" y="291" class="t-arrow f-muted" font-size="7" letter-spacing="1" text-anchor="middle">DONE</text>
+      <text x="200" y="330" class="t-arrow f-muted" font-size="8" letter-spacing="1" text-anchor="middle">AGE</text>
+      <text x="360" y="330" class="t-arrow f-muted" font-size="8" letter-spacing="1" text-anchor="middle">CALL</text>
+      <text x="520" y="330" class="t-arrow f-muted" font-size="8" letter-spacing="1" text-anchor="middle">BOOK</text>
+      <text x="680" y="330" class="t-arrow f-muted" font-size="8" letter-spacing="1" text-anchor="middle">VISIT</text>
+      <text x="840" y="330" class="t-arrow f-muted" font-size="8" letter-spacing="1" text-anchor="middle">DONE</text>
 
       <!-- transition labels -->
-      <rect x="452" y="192" width="140" height="16" class="f-paper" opacity="0.92"/>
       <text x="522" y="204" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">NO REPLY · 14 DAYS</text>
-      <rect x="330" y="112" width="156" height="16" class="f-paper" opacity="0.92"/>
       <text x="408" y="124" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">BACK IN THE POOL</text>
-      <rect x="296" y="368" width="176" height="16" class="f-paper" opacity="0.92"/>
       <text x="384" y="380" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">FAMILY ASKS TO STOP</text>
 
       <!-- nodes -->
-      <rect x="56" y="264" width="128" height="48" rx="8" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
-      <text x="120" y="292" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Registered</text>
+      <rect x="56" y="264" width="128" height="48" rx="4" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="120" y="292" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Registered</text>
 
-      <rect x="216" y="264" width="128" height="48" rx="8" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
-      <text x="280" y="292" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Eligible</text>
+      <rect x="216" y="264" width="128" height="48" rx="4" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="280" y="292" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Eligible</text>
 
-      <rect x="376" y="264" width="128" height="48" rx="8" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
-      <text x="440" y="292" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Contacted</text>
+      <rect x="376" y="264" width="128" height="48" rx="4" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="440" y="292" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Contacted</text>
 
-      <rect x="536" y="264" width="128" height="48" rx="8" class="f-accent s-accent" fill-opacity="0.08" stroke-width="1.2"/>
-      <text x="600" y="286" class="t-node f-accent" font-size="12" font-weight="600" text-anchor="middle">Scheduled</text>
-      <text x="600" y="302" class="t-sub f-accent" font-size="7" letter-spacing="0.98" text-anchor="middle" fill-opacity="0.85">LOCKED TO LAB</text>
+      <rect x="536" y="264" width="128" height="48" rx="4" class="f-accent s-accent" fill-opacity="0.9" stroke-width="1"/>
+      <text x="600" y="286" class="t-node f-paper" font-size="10" font-weight="600" text-anchor="middle">Scheduled</text>
+      <text x="600" y="302" class="t-sub f-paper" font-size="8" letter-spacing="0.98" text-anchor="middle">LOCKED TO LAB</text>
 
-      <rect x="696" y="264" width="128" height="48" rx="8" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
-      <text x="760" y="292" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Visited</text>
+      <rect x="696" y="264" width="128" height="48" rx="4" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="760" y="292" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Visited</text>
 
-      <rect x="856" y="264" width="128" height="48" rx="8" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
-      <text x="920" y="292" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Completed</text>
+      <rect x="856" y="264" width="128" height="48" rx="4" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="920" y="292" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Completed</text>
 
-      <rect x="536" y="104" width="128" height="48" rx="8" class="f-surface s-muted" stroke-width="1"/>
-      <text x="600" y="132" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Auto-released</text>
+      <rect x="536" y="104" width="128" height="48" rx="4" class="f-surface s-muted" stroke-width="1"/>
+      <text x="600" y="132" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Auto-released</text>
 
-      <rect x="376" y="432" width="128" height="48" rx="8" class="f-surface s-ink" stroke-width="1" stroke-dasharray="4 4"/>
-      <text x="440" y="460" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">No more contact</text>
+      <rect x="376" y="432" width="128" height="48" rx="4" class="f-surface s-ink" stroke-width="1" stroke-dasharray="4 4"/>
+      <text x="440" y="460" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">No more contact</text>
     </svg>
   </div>
   <figcaption><span class="cap-key">Fig. 4</span>Booking a family locks it to one lab; a completed visit releases it automatically. A family that asks to stop is never contacted again.</figcaption>
@@ -1045,44 +1026,36 @@
       <path d="M40 150 H24 Q16 150 16 158 V488 Q16 496 24 496 H306 Q314 496 314 488 V461" fill="none" class="s-muted" stroke-width="1" marker-end="url(#arr-c-p)"/>
 
       <!-- rail labels -->
-      <rect x="116" y="108" width="32" height="12" class="f-paper" opacity="0.92"/>
-      <text x="120" y="117" class="t-arrow f-muted" font-size="7" letter-spacing="1">AGE</text>
-      <rect x="116" y="180" width="32" height="12" class="f-paper" opacity="0.92"/>
-      <text x="120" y="189" class="t-arrow f-muted" font-size="7" letter-spacing="1">CALL</text>
-      <rect x="116" y="252" width="32" height="12" class="f-paper" opacity="0.92"/>
-      <text x="120" y="261" class="t-arrow f-muted" font-size="7" letter-spacing="1">BOOK</text>
-      <rect x="116" y="324" width="32" height="12" class="f-paper" opacity="0.92"/>
-      <text x="120" y="333" class="t-arrow f-muted" font-size="7" letter-spacing="1">VISIT</text>
-      <rect x="116" y="396" width="32" height="12" class="f-paper" opacity="0.92"/>
-      <text x="120" y="405" class="t-arrow f-muted" font-size="7" letter-spacing="1">DONE</text>
+      <text x="120" y="117" class="t-arrow f-muted" font-size="8" letter-spacing="1">AGE</text>
+      <text x="120" y="189" class="t-arrow f-muted" font-size="8" letter-spacing="1">CALL</text>
+      <text x="120" y="261" class="t-arrow f-muted" font-size="8" letter-spacing="1">BOOK</text>
+      <text x="120" y="333" class="t-arrow f-muted" font-size="8" letter-spacing="1">VISIT</text>
+      <text x="120" y="405" class="t-arrow f-muted" font-size="8" letter-spacing="1">DONE</text>
 
       <!-- transition labels -->
-      <rect x="186" y="192" width="56" height="22" class="f-paper" opacity="0.92"/>
-      <text x="214" y="201" class="t-arrow f-muted" font-size="7" letter-spacing="1" text-anchor="middle">NO REPLY</text>
-      <text x="214" y="211" class="t-arrow f-muted" font-size="7" letter-spacing="1" text-anchor="middle">14 DAYS</text>
-      <rect x="192" y="130" width="104" height="12" class="f-paper" opacity="0.92"/>
-      <text x="244" y="139" class="t-arrow f-muted" font-size="7" letter-spacing="1" text-anchor="middle">BACK IN THE POOL</text>
-      <rect x="92" y="476" width="124" height="12" class="f-paper" opacity="0.92"/>
-      <text x="154" y="485" class="t-arrow f-muted" font-size="7" letter-spacing="1" text-anchor="middle">FAMILY ASKS TO STOP</text>
+      <text x="214" y="201" class="t-arrow f-muted" font-size="8" letter-spacing="1" text-anchor="middle">NO REPLY</text>
+      <text x="214" y="211" class="t-arrow f-muted" font-size="8" letter-spacing="1" text-anchor="middle">14 DAYS</text>
+      <text x="244" y="139" class="t-arrow f-muted" font-size="8" letter-spacing="1" text-anchor="middle">BACK IN THE POOL</text>
+      <text x="154" y="485" class="t-arrow f-muted" font-size="8" letter-spacing="1" text-anchor="middle">FAMILY ASKS TO STOP</text>
 
       <!-- nodes -->
-      <rect x="40" y="56" width="140" height="44" rx="8" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
-      <text x="110" y="83" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Registered</text>
-      <rect x="40" y="128" width="140" height="44" rx="8" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
-      <text x="110" y="155" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Eligible</text>
-      <rect x="40" y="200" width="140" height="44" rx="8" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
-      <text x="110" y="227" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Contacted</text>
-      <rect x="40" y="272" width="140" height="44" rx="8" class="f-accent s-accent" fill-opacity="0.08" stroke-width="1.2"/>
-      <text x="110" y="292" class="t-node f-accent" font-size="12" font-weight="600" text-anchor="middle">Scheduled</text>
-      <text x="110" y="306" class="t-sub f-accent" font-size="7" letter-spacing="0.98" text-anchor="middle" fill-opacity="0.85">LOCKED TO LAB</text>
-      <rect x="40" y="344" width="140" height="44" rx="8" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
-      <text x="110" y="371" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Visited</text>
-      <rect x="40" y="416" width="140" height="44" rx="8" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
-      <text x="110" y="443" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Completed</text>
-      <rect x="248" y="200" width="132" height="44" rx="8" class="f-surface s-muted" stroke-width="1"/>
-      <text x="314" y="227" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Auto-released</text>
-      <rect x="248" y="416" width="132" height="44" rx="8" class="f-surface s-ink" stroke-width="1" stroke-dasharray="4 4"/>
-      <text x="314" y="443" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">No more contact</text>
+      <rect x="40" y="56" width="140" height="44" rx="4" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="110" y="83" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Registered</text>
+      <rect x="40" y="128" width="140" height="44" rx="4" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="110" y="155" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Eligible</text>
+      <rect x="40" y="200" width="140" height="44" rx="4" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="110" y="227" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Contacted</text>
+      <rect x="40" y="272" width="140" height="44" rx="4" class="f-accent s-accent" fill-opacity="0.9" stroke-width="1"/>
+      <text x="110" y="292" class="t-node f-paper" font-size="10" font-weight="600" text-anchor="middle">Scheduled</text>
+      <text x="110" y="306" class="t-sub f-paper" font-size="8" letter-spacing="0.98" text-anchor="middle">LOCKED TO LAB</text>
+      <rect x="40" y="344" width="140" height="44" rx="4" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="110" y="371" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Visited</text>
+      <rect x="40" y="416" width="140" height="44" rx="4" class="f-surface s-ink" stroke-opacity="0.9" stroke-width="1"/>
+      <text x="110" y="443" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Completed</text>
+      <rect x="248" y="200" width="132" height="44" rx="4" class="f-surface s-muted" stroke-width="1"/>
+      <text x="314" y="227" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Auto-released</text>
+      <rect x="248" y="416" width="132" height="44" rx="4" class="f-surface s-ink" stroke-width="1" stroke-dasharray="4 4"/>
+      <text x="314" y="443" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">No more contact</text>
     </svg>
   </div>
   <figcaption><span class="cap-key">Fig. 4</span>Booking a family locks it to one lab; a completed visit releases it automatically. A family that asks to stop is never contacted again.</figcaption>
@@ -1209,12 +1182,9 @@
     <svg viewBox="0 0 1040 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="fig5-er-title fig5-er-desc">
       <title id="fig5-er-title">Entity relationship diagram: families and children, appointments and contact, and lab relationships, joined through the appointment record.</title>
       <desc id="fig5-er-desc">Families and children, appointments and conversations, and labs, studies and personnel, joined through the appointment record.</desc>
-      <!-- zones -->
-      <rect x="40" y="96" width="288" height="460" rx="6" class="f-ink s-rule" fill-opacity="0.02" stroke-width="1"/>
+      <!-- zone labels -->
       <text x="56" y="120" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">FAMILIES &amp; CHILDREN</text>
-      <rect x="376" y="96" width="288" height="460" rx="6" class="f-ink s-rule" fill-opacity="0.02" stroke-width="1"/>
       <text x="392" y="120" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">APPOINTMENTS &amp; CONTACT</text>
-      <rect x="712" y="96" width="300" height="460" rx="6" class="f-ink s-rule" fill-opacity="0.02" stroke-width="1"/>
       <text x="728" y="120" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">LAB RELATIONSHIPS</text>
 
       <!-- relationships (under nodes) -->
@@ -1227,97 +1197,90 @@
       <path d="M744 482 H528 Q520 482 520 474 V444" fill="none" class="s-muted" stroke-width="1"/>
 
       <!-- relationship labels -->
-      <rect x="160" y="280" width="48" height="14" class="f-paper" opacity="0.92"/>
-      <text x="184" y="290" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">HAS</text>
+      <text x="184" y="290" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:3">HAS</text>
       <text x="196" y="274" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">1</text>
       <text x="196" y="318" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">N</text>
 
-      <rect x="330" y="193" width="44" height="14" class="f-paper" opacity="0.92"/>
-      <text x="352" y="203" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">HAS</text>
+      <text x="352" y="203" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:3">HAS</text>
       <text x="304" y="197" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">1</text>
       <text x="392" y="197" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">N</text>
 
-      <rect x="326" y="375" width="56" height="14" class="f-paper" opacity="0.92"/>
-      <text x="352" y="385" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">ATTENDS</text>
+      <text x="352" y="385" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:3">ATTENDS</text>
       <text x="304" y="379" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">1</text>
       <text x="392" y="379" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">N</text>
 
-      <rect x="832" y="252" width="48" height="14" class="f-paper" opacity="0.92"/>
-      <text x="856" y="262" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">RUNS</text>
+      <text x="856" y="262" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:3">RUNS</text>
       <text x="868" y="248" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">1</text>
       <text x="868" y="276" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">N</text>
 
-      <rect x="956" y="330" width="56" height="14" class="f-paper" opacity="0.92"/>
-      <text x="984" y="340" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">EMPLOYS</text>
+      <text x="984" y="340" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:3">EMPLOYS</text>
       <text x="972" y="214" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">1</text>
       <text x="972" y="470" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">N</text>
 
-      <rect x="672" y="350" width="56" height="14" class="f-paper" opacity="0.92"/>
-      <text x="700" y="360" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">BOOKS</text>
+      <text x="700" y="360" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:3">BOOKS</text>
       <text x="726" y="333" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">1</text>
       <text x="648" y="379" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">N</text>
 
-      <rect x="600" y="472" width="56" height="14" class="f-paper" opacity="0.92"/>
-      <text x="628" y="482" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">STAFFS</text>
+      <text x="628" y="482" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle" style="paint-order:stroke;stroke:var(--paper);stroke-width:3">STAFFS</text>
       <text x="726" y="476" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">1</text>
       <text x="530" y="470" class="t-arrow f-soft" font-size="8" letter-spacing="0.5">N</text>
 
       <!-- zone A: Family, Child -->
       <rect x="72" y="148" width="224" height="110" rx="4" class="f-surface s-ink" stroke-width="1"/>
       <text x="84" y="161" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">ENTITY</text>
-      <text x="84" y="177" class="t-node f-ink" font-size="12" font-weight="600">Family</text>
-      <text x="84" y="198" class="t-sub f-soft" font-size="9"># id</text>
-      <text x="84" y="216" class="t-sub f-soft" font-size="9">contact details</text>
-      <text x="84" y="234" class="t-sub f-soft" font-size="9">languages · English %</text>
-      <text x="84" y="252" class="t-sub f-soft" font-size="9">last · next contact date</text>
+      <text x="84" y="177" class="t-node f-ink" font-size="10" font-weight="600">Family</text>
+      <text x="84" y="198" class="t-sub f-soft" font-size="8"># id</text>
+      <text x="84" y="216" class="t-sub f-soft" font-size="8">contact details</text>
+      <text x="84" y="234" class="t-sub f-soft" font-size="8">languages · English %</text>
+      <text x="84" y="252" class="t-sub f-soft" font-size="8">last · next contact date</text>
 
       <rect x="72" y="330" width="224" height="110" rx="4" class="f-surface s-ink" stroke-width="1"/>
       <text x="84" y="343" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">ENTITY</text>
-      <text x="84" y="359" class="t-node f-ink" font-size="12" font-weight="600">Child</text>
-      <text x="84" y="380" class="t-sub f-soft" font-size="9"># id</text>
-      <text x="84" y="398" class="t-sub f-soft" font-size="9">→ family</text>
-      <text x="84" y="416" class="t-sub f-soft" font-size="9">date of birth</text>
-      <text x="84" y="434" class="t-sub f-soft" font-size="9">sex · gender</text>
+      <text x="84" y="359" class="t-node f-ink" font-size="10" font-weight="600">Child</text>
+      <text x="84" y="380" class="t-sub f-soft" font-size="8"># id</text>
+      <text x="84" y="398" class="t-sub f-soft" font-size="8">→ family</text>
+      <text x="84" y="416" class="t-sub f-soft" font-size="8">date of birth</text>
+      <text x="84" y="434" class="t-sub f-soft" font-size="8">sex · gender</text>
 
       <!-- zone C: Conversation, Appointment (focal) -->
       <rect x="408" y="148" width="224" height="110" rx="4" class="f-surface s-ink" stroke-width="1"/>
       <text x="420" y="161" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">ENTITY</text>
-      <text x="420" y="177" class="t-node f-ink" font-size="12" font-weight="600">Conversation</text>
-      <text x="420" y="198" class="t-sub f-soft" font-size="9"># id</text>
-      <text x="420" y="216" class="t-sub f-soft" font-size="9">→ family</text>
-      <text x="420" y="234" class="t-sub f-soft" font-size="9">date · who spoke</text>
-      <text x="420" y="252" class="t-sub f-soft" font-size="9">what was agreed</text>
+      <text x="420" y="177" class="t-node f-ink" font-size="10" font-weight="600">Conversation</text>
+      <text x="420" y="198" class="t-sub f-soft" font-size="8"># id</text>
+      <text x="420" y="216" class="t-sub f-soft" font-size="8">→ family</text>
+      <text x="420" y="234" class="t-sub f-soft" font-size="8">date · who spoke</text>
+      <text x="420" y="252" class="t-sub f-soft" font-size="8">what was agreed</text>
 
-      <rect x="408" y="330" width="224" height="110" rx="4" class="f-accent s-accent" fill-opacity="0.08" stroke-width="1.2"/>
-      <text x="420" y="343" class="t-eyebrow f-accent" font-size="8" letter-spacing="1.12">ENTITY</text>
-      <text x="420" y="359" class="t-node f-accent" font-size="12" font-weight="600">Appointment</text>
-      <text x="420" y="380" class="t-sub f-accent" font-size="9" fill-opacity="0.85"># id</text>
-      <text x="420" y="398" class="t-sub f-accent" font-size="9" fill-opacity="0.85">→ family · → child</text>
-      <text x="420" y="416" class="t-sub f-accent" font-size="9" fill-opacity="0.85">→ study</text>
-      <text x="420" y="434" class="t-sub f-accent" font-size="9" fill-opacity="0.85">→ experimenter</text>
+      <rect x="408" y="330" width="224" height="110" rx="4" class="f-accent s-accent" fill-opacity="0.9" stroke-width="1"/>
+      <text x="420" y="343" class="t-eyebrow f-paper" font-size="8" letter-spacing="1.12">ENTITY</text>
+      <text x="420" y="359" class="t-node f-paper" font-size="10" font-weight="600">Appointment</text>
+      <text x="420" y="380" class="t-sub f-paper" font-size="8"># id</text>
+      <text x="420" y="398" class="t-sub f-paper" font-size="8">→ family · → child</text>
+      <text x="420" y="416" class="t-sub f-paper" font-size="8">→ study</text>
+      <text x="420" y="434" class="t-sub f-paper" font-size="8">→ experimenter</text>
 
       <!-- zone B: Lab, Study, Personnel -->
       <rect x="744" y="148" width="224" height="92" rx="4" class="f-surface s-ink" stroke-width="1"/>
       <text x="756" y="161" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">ENTITY</text>
-      <text x="756" y="177" class="t-node f-ink" font-size="12" font-weight="600">Lab</text>
-      <text x="756" y="198" class="t-sub f-soft" font-size="9"># id · name</text>
-      <text x="756" y="216" class="t-sub f-soft" font-size="9">time zone</text>
-      <text x="756" y="234" class="t-sub f-soft" font-size="9">appearance · address</text>
+      <text x="756" y="177" class="t-node f-ink" font-size="10" font-weight="600">Lab</text>
+      <text x="756" y="198" class="t-sub f-soft" font-size="8"># id · name</text>
+      <text x="756" y="216" class="t-sub f-soft" font-size="8">time zone</text>
+      <text x="756" y="234" class="t-sub f-soft" font-size="8">appearance · address</text>
 
       <rect x="744" y="284" width="224" height="110" rx="4" class="f-surface s-ink" stroke-width="1"/>
       <text x="756" y="297" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">ENTITY</text>
-      <text x="756" y="313" class="t-node f-ink" font-size="12" font-weight="600">Study</text>
-      <text x="756" y="334" class="t-sub f-soft" font-size="9"># id · → lab</text>
-      <text x="756" y="352" class="t-sub f-soft" font-size="9">age groups · windows</text>
-      <text x="756" y="370" class="t-sub f-soft" font-size="9">eligibility rules</text>
-      <text x="756" y="388" class="t-sub f-soft" font-size="9">prerequisites · exclusions</text>
+      <text x="756" y="313" class="t-node f-ink" font-size="10" font-weight="600">Study</text>
+      <text x="756" y="334" class="t-sub f-soft" font-size="8"># id · → lab</text>
+      <text x="756" y="352" class="t-sub f-soft" font-size="8">age groups · windows</text>
+      <text x="756" y="370" class="t-sub f-soft" font-size="8">eligibility rules</text>
+      <text x="756" y="388" class="t-sub f-soft" font-size="8">prerequisites · exclusions</text>
 
       <rect x="744" y="436" width="224" height="92" rx="4" class="f-surface s-ink" stroke-width="1"/>
       <text x="756" y="449" class="t-eyebrow f-muted" font-size="8" letter-spacing="1.12">ENTITY</text>
-      <text x="756" y="465" class="t-node f-ink" font-size="12" font-weight="600">Personnel</text>
-      <text x="756" y="486" class="t-sub f-soft" font-size="9"># id · → lab</text>
-      <text x="756" y="504" class="t-sub f-soft" font-size="9">role · active</text>
-      <text x="756" y="522" class="t-sub f-soft" font-size="9">workload history</text>
+      <text x="756" y="465" class="t-node f-ink" font-size="10" font-weight="600">Personnel</text>
+      <text x="756" y="486" class="t-sub f-soft" font-size="8"># id · → lab</text>
+      <text x="756" y="504" class="t-sub f-soft" font-size="8">role · active</text>
+      <text x="756" y="522" class="t-sub f-soft" font-size="8">workload history</text>
     </svg>
   </div>
   <figcaption><span class="cap-key">Fig. 5</span>Seven of DRDB's tables, grouped the way the lab works. The appointment is where the family, the study, and the experimenter meet.</figcaption>
@@ -1347,44 +1310,39 @@
       <path d="M580 280 V236 Q580 228 588 228 H812 Q820 228 820 220 V164" fill="none" class="s-soft" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arr-f)"/>
 
       <!-- arrow labels -->
-      <rect x="340" y="310" width="56" height="14" class="f-paper" opacity="0.92"/>
-      <text x="368" y="320" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">SAVES</text>
-      <rect x="656" y="310" width="56" height="14" class="f-paper" opacity="0.92"/>
-      <text x="684" y="320" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">WRITES</text>
-      <rect x="312" y="214" width="56" height="14" class="f-paper" opacity="0.92"/>
+      <text x="368" y="338" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">SAVES</text>
+      <text x="684" y="338" class="t-arrow f-muted" font-size="8" letter-spacing="1.12" text-anchor="middle">WRITES</text>
       <text x="340" y="224" class="t-arrow f-link" font-size="8" letter-spacing="1.12" text-anchor="middle">EMAIL</text>
-      <rect x="492" y="214" width="56" height="14" class="f-paper" opacity="0.92"/>
       <text x="520" y="224" class="t-arrow f-link" font-size="8" letter-spacing="1.12" text-anchor="middle">AVAILABILITY</text>
-      <rect x="676" y="214" width="56" height="14" class="f-paper" opacity="0.92"/>
       <text x="704" y="224" class="t-arrow f-soft" font-size="8" letter-spacing="1.12" text-anchor="middle">OPTIONAL</text>
 
       <!-- top row: external services -->
-      <rect x="120" y="80" width="200" height="80" rx="6" class="f-surface s-link" stroke-width="1"/>
-      <text x="220" y="116" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Gmail</text>
-      <text x="220" y="134" class="t-sub f-muted" font-size="9" text-anchor="middle">REMINDER EMAIL · OAUTH</text>
+      <rect x="120" y="80" width="200" height="80" rx="4" class="f-surface s-link" stroke-width="1"/>
+      <text x="220" y="116" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Gmail</text>
+      <text x="220" y="134" class="t-sub f-muted" font-size="8" text-anchor="middle">REMINDER EMAIL · OAUTH</text>
 
-      <rect x="420" y="80" width="200" height="80" rx="6" class="f-surface s-link" stroke-width="1"/>
-      <text x="520" y="116" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Google Calendar</text>
-      <text x="520" y="134" class="t-sub f-muted" font-size="9" text-anchor="middle">BLOCKED AVAILABILITY</text>
+      <rect x="420" y="80" width="200" height="80" rx="4" class="f-surface s-link" stroke-width="1"/>
+      <text x="520" y="116" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Google Calendar</text>
+      <text x="520" y="134" class="t-sub f-muted" font-size="8" text-anchor="middle">BLOCKED AVAILABILITY</text>
 
-      <rect x="720" y="80" width="200" height="80" rx="6" class="f-surface s-soft" stroke-width="1" stroke-dasharray="4 4"/>
-      <text x="820" y="116" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Language model</text>
-      <text x="820" y="134" class="t-sub f-muted" font-size="9" text-anchor="middle">A LOCAL MODEL WORKS</text>
+      <rect x="720" y="80" width="200" height="80" rx="4" class="f-surface s-soft" stroke-width="1" stroke-dasharray="4 4"/>
+      <text x="820" y="116" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Language model</text>
+      <text x="820" y="134" class="t-sub f-muted" font-size="8" text-anchor="middle">A LOCAL MODEL WORKS</text>
 
       <!-- bottom row: the app -->
-      <rect x="100" y="280" width="200" height="80" rx="6" class="f-surface s-ink" stroke-width="1"/>
-      <text x="200" y="316" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">Browser</text>
-      <text x="200" y="334" class="t-sub f-muted" font-size="9" text-anchor="middle">VUE 3 · VUETIFY</text>
+      <rect x="100" y="280" width="200" height="80" rx="4" class="f-surface s-ink" stroke-width="1"/>
+      <text x="200" y="316" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">Browser</text>
+      <text x="200" y="334" class="t-sub f-muted" font-size="8" text-anchor="middle">VUE 3 · VUETIFY</text>
 
-      <rect x="420" y="280" width="200" height="80" rx="6" class="f-accent s-accent" fill-opacity="0.08" stroke-width="1.2"/>
-      <text x="520" y="310" class="t-node f-accent" font-size="12" font-weight="600" text-anchor="middle">API</text>
-      <text x="520" y="328" class="t-sub f-accent" font-size="9" text-anchor="middle" fill-opacity="0.85">EXPRESS · NODE.JS</text>
-      <rect x="466" y="336" width="108" height="16" rx="4" class="f-paper2 s-rulesolid" stroke-width="1"/>
-      <text x="520" y="347" class="t-sub f-muted" font-size="7" letter-spacing="0.98" text-anchor="middle">SCHEDULED JOBS</text>
+      <rect x="420" y="280" width="200" height="80" rx="4" class="f-accent s-accent" fill-opacity="0.9" stroke-width="1"/>
+      <text x="520" y="310" class="t-node f-paper" font-size="10" font-weight="600" text-anchor="middle">API</text>
+      <text x="520" y="328" class="t-sub f-paper" font-size="8" text-anchor="middle">EXPRESS · NODE.JS</text>
+      <rect x="466" y="336" width="108" height="16" rx="4" class="f-paper s-rulesolid" stroke-width="1"/>
+      <text x="520" y="347" class="t-sub f-muted" font-size="8" letter-spacing="0.98" text-anchor="middle">SCHEDULED JOBS</text>
 
-      <rect x="740" y="280" width="200" height="80" rx="6" class="f-paper2 s-ink" stroke-width="1"/>
-      <text x="840" y="316" class="t-node f-ink" font-size="12" font-weight="600" text-anchor="middle">MariaDB</text>
-      <text x="840" y="334" class="t-sub f-muted" font-size="9" text-anchor="middle">MYSQL-COMPATIBLE</text>
+      <rect x="740" y="280" width="200" height="80" rx="4" class="f-surface s-ink" stroke-width="1"/>
+      <text x="840" y="316" class="t-node f-ink" font-size="10" font-weight="600" text-anchor="middle">MariaDB</text>
+      <text x="840" y="334" class="t-sub f-muted" font-size="8" text-anchor="middle">MYSQL-COMPATIBLE</text>
     </svg>
   </div>
   <figcaption><span class="cap-key">Fig. 6</span>The parts DRDB is built from: a web app, a database, the Google services the lab already uses, and scheduled jobs that run on their own.</figcaption>
