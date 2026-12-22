@@ -83,7 +83,7 @@
               Supported by the Canada Foundation for Innovation (CFI), Natural Sciences and Engineering Research Council of Canada (NSERC), Social Sciences and Humanities Research Council (SSHRC), and McMaster University
             </p>
             <p class="text-caption text-muted" style="font-size: 0.75rem !important;">
-              Version 3.3.0
+              Version 3.4.0
             </p>
           </div>
         </div>

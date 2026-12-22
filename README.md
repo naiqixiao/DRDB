@@ -556,7 +556,7 @@ learn the system. To move an existing lab database, use
    `server`. This is the **DRDB folder** used below. Do not work inside the ZIP.
 
 If you use Git, clone the tag shown on the release page, replacing
-`<release-tag>` (for example, `v3.3.0`):
+`<release-tag>` (for example, `v3.4.0`):
 
 ```bash
 git clone --branch "<release-tag>" --single-branch https://github.com/naiqixiao/DRDB.git
@@ -1218,7 +1218,7 @@ deploy the client.
 If DRDB supports research you publish, please cite the software. A methods paper
 is in preparation.
 
-> Xiao, N. (2026). *DRDB: Developmental Research Database* (Version 3.3.0)
+> Xiao, N. (2026). *DRDB: Developmental Research Database* (Version 3.4.0)
 > [Computer software]. https://github.com/naiqixiao/DRDB
 
 ```bibtex
@@ -1226,7 +1226,7 @@ is in preparation.
   author  = {Xiao, Naiqi},
   title   = {{DRDB}: Developmental Research Database},
   year    = {2026},
-  version = {3.3.0},
+  version = {3.4.0},
   url     = {https://github.com/naiqixiao/DRDB}
 }
 ```

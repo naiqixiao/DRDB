@@ -1,3 +1,37 @@
+### Release v3.4.0
+
+#### Offer Times
+* **Offer times** suggests up to three visit times, checked against the room calendar, and sends the family a Google Form. It is available when rescheduling, after a no-show and in replies to family emails.
+* The offered times are held as tentative calendar entries until the response is processed. Recheck availability before confirming.
+
+#### Family Email
+* **Family reply tracking (pilot)** lists parent replies and delivery failures, so staff can claim, match and resolve them. It is off until a system administrator enables it for a lab.
+* An **Emails** tab on the Family and Schedule pages shows the family's history in the lab's Gmail mailbox.
+* Reminders can open with a short line suited to the moment, such as a birthday or a return visit. Each lab controls this in **Settings**.
+
+#### Training Mode
+* **Enter training** gives each trainee a private workspace with fictional families and ten practice scenarios, without using a Google account.
+* Admins, PIs and Lab managers can review progress in **Settings → Training progress**, and can connect an optional practice email account.
+
+#### Family Page
+* Follow-up results now show each family's full participation history, not only the open schedules.
+* Children are listed by index letter. Name chips, faded edges and a "more below" button show when there are more child cards to scroll to.
+* **Merge Duplicate Children** shows each child's index and participation history, to help choose the record to keep.
+* The timeline and participation record show the child's index after the name.
+* The family, child and notes columns are the same height.
+
+#### Settings and Scheduling
+* **Holiday mode** pauses a lab's daily researcher emails until it is turned off. Family emails and weekly reports continue.
+* **AI and reminder personalization** lets an Admin choose AI providers, models and feature switches without editing server files.
+* The Appointments page has quick searches for today, tomorrow, this week and follow-ups, with other filters in a side panel.
+
+#### Upgrading
+* Back up the database first. On startup the server adds the new tables and columns. If startup reports a schema error, apply the SQL file named in that error from `MySQL/`.
+* **Without Docker:** the backend now requires Node.js 24 or later. Reinstall dependencies in both `server/` and `client/`.
+* **Google:** a lab that connected before a feature needed a new permission (for example, Google Forms for Offer times) must reconnect in **Settings**. Enable the Google Forms API in your Google Cloud project.
+* **Family reply tracking:** set `FAMILY_EMAIL_TRACKING_LABS` to the lab IDs in the pilot, then restart the backend.
+* **Automatic retirement:** personnel who have not logged in for 180 days are retired (change with `PERSONNEL_AUTO_RETIRE_INACTIVE_DAYS`). PIs and Admins are never retired, and accounts are exempt until their first login after the upgrade.
+
 ### Release v3.3.0
 
 #### Revisit Families (re-engagement)

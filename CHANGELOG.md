@@ -2,7 +2,7 @@
 
 Use this page to check which workflows your team can try. Ask your administrator which version and optional features your lab runs. Dates and versions below refer to the repository, so individual installations may differ.
 
-## In development since v3.3.0
+## [v3.4.0](https://github.com/naiqixiao/DRDB/tree/v3.4.0)
 
 | When this happens | What you can do | Where to start |
 | --- | --- | --- |
@@ -11,7 +11,9 @@ Use this page to check which workflows your team can try. Ask your administrator
 | A new assistant needs to rehearse a difficult exchange | Read simulated replies, update practice bookings and review the checklist with a supervisor. | [Training mode](README.md#training-mode) |
 | A reminder sounds out of place after another message | Review the opening and preview family and experimenter reminders with fictional examples before using them. | [Email appearance and templates](README.md#email-appearance-and-templates) |
 
-[Review changes since v3.3.0](https://github.com/naiqixiao/DRDB/compare/v3.3.0...master)
+**Looking up a family before you call.** Follow-up results show each family’s full participation history, and child cards, the timeline and the participation record carry each child’s index letter.
+
+Administrators: see the [upgrade notes](client/public/CHANGELOG.md) before updating. [Review changes since v3.3.0](https://github.com/naiqixiao/DRDB/compare/v3.3.0...v3.4.0)
 
 ## [v3.3.0](https://github.com/naiqixiao/DRDB/tree/v3.3.0)
 
