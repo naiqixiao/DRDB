@@ -56,7 +56,9 @@ confirming that the server accepts ``response_format`` with ``json_object``
 mode, the server strips ``<think>`` blocks and Markdown code fences before parsing.
 ``LOCAL_LLM_ENABLE_THINKING`` is false by default; this feature only needs a
 short, direct JSON reply, not a Qwen3-style model's chain-of-thought/reasoning
-output (enable it only if a different local model requires it).
+output (enable it only if a different local model requires it). When it is
+enabled, DRDB asks for low reasoning effort and adds 4,000 tokens to each
+reply limit, because reasoning counts against that limit. Replies are slower.
 
 For local inference with Ollama instead:
 

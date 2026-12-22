@@ -46,7 +46,7 @@
         </v-expansion-panels>
         <v-alert v-if="draft.AI_EMAIL_ALLOW_REAL_DATA || draft.AI_FAMILY_SUMMARY_ALLOW_REAL_DATA"
           type="warning" variant="tonal" class="mt-3" density="compact">
-          Real family information may go to the selected providers. Groq is an external service.
+          Real family information may go to the selected providers.<span v-if="inUse('groq')"> Groq is an external service.</span>
           Verify each destination and its approval before saving.
         </v-alert>
         <div class="d-flex flex-wrap align-center ga-2 mt-4">
@@ -69,9 +69,13 @@ import api from "@/services/api";
 const fields = ref([]), draft = ref({}), remove = ref({});
 const busy = ref(""), message = ref(""), failed = ref(false);
 const endpoint = "jobs/ai-settings";
+// Not offered for now. A provider already chosen stays listed, so it remains visible.
+const HIDDEN_PROVIDERS = ["ollama", "groq"];
+const inUse = provider => fields.value.some(f => f.type === "provider" && draft.value[f.key] === provider);
 const options = field => [
   ...(field.fallback ? [] : [{ title: field.key === "AI_OPENING_PROVIDER" ? "Use email provider" : "Use default provider", value: "" }]),
-  { title: "Local · OpenAI compatible", value: "local" }, { title: "Ollama", value: "ollama" }, { title: "Groq · cloud", value: "groq" },
+  ...[{ title: "Local · OpenAI compatible", value: "local" }, { title: "Ollama", value: "ollama" }, { title: "Groq · cloud", value: "groq" }]
+    .filter(o => !HIDDEN_PROVIDERS.includes(o.value) || draft.value[field.key] === o.value),
 ];
 const groups = computed(() => {
   const d = draft.value;
@@ -91,7 +95,10 @@ const groups = computed(() => {
       keys: fields.value.filter(f => f.key.startsWith(prefix + "_")).map(f => f.key),
       help: i === 2 ? "Groq processes requests in the cloud. Existing keys are never displayed." :
         "You can edit the endpoint path here. To change the trusted host or port, update the server environment and restart."
-    })),
+    })).filter((group, i) => {
+      const provider = ["local", "ollama", "groq"][i];
+      return !HIDDEN_PROVIDERS.includes(provider) || inUse(provider);
+    }),
   ];
 });
 const changes = computed(() => {

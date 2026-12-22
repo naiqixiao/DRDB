@@ -8,6 +8,8 @@ class AiServiceError extends Error {
 }
 
 const DEFAULT_LOCAL_MODEL = "qwen3.8-flash-next";
+// Reasoning tokens count against max_tokens, so thinking needs room beyond the reply.
+const THINKING_TOKEN_HEADROOM = 4000;
 
 function stripHtml(value) {
   return String(value || "")
@@ -160,6 +162,7 @@ async function callProvider(messages, fieldSpecs, explicitProvider, options = {}
   const temperature = typeof options.temperature === "number" ? options.temperature : 0.4;
 
   if (provider === "local") {
+    const thinking = process.env.LOCAL_LLM_ENABLE_THINKING === "true";
     return callOpenAICompatibleProvider({
       baseUrl: process.env.LOCAL_LLM_BASE_URL || "http://130.113.218.247:8080/v1",
       apiKey: process.env.LOCAL_LLM_API_KEY,
@@ -168,11 +171,15 @@ async function callProvider(messages, fieldSpecs, explicitProvider, options = {}
       timeoutMs,
       providerName: "Local LLM",
       jsonMode: process.env.LOCAL_LLM_JSON_MODE === "true",
-      maxTokens,
+      maxTokens: thinking ? maxTokens + THINKING_TOKEN_HEADROOM : maxTokens,
       temperature,
       // Qwen3-style servers (e.g. vLLM) accept this to disable chain-of-thought
       // output; harmless extra field for servers that don't recognize it.
-      extraBody: { chat_template_kwargs: { enable_thinking: process.env.LOCAL_LLM_ENABLE_THINKING === "true" } },
+      // Unbounded reasoning can use any budget, so ask for a short one.
+      extraBody: {
+        chat_template_kwargs: { enable_thinking: thinking },
+        ...(thinking ? { reasoning_effort: "low" } : {}),
+      },
       fieldSpecs,
     });
   }
