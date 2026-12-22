@@ -19,6 +19,7 @@ exports.createLog = async function (logType, user, note) {
       //   break;
       //   Auto_log
       case 'Family Lab Assisgnment Release':
+      case 'Not Exist':
       case 'Login Not Exist':
       case 'Age Updated':
       case 'Auto Completion':
@@ -33,9 +34,13 @@ exports.createLog = async function (logType, user, note) {
         }
         break;
 
-      default:
-        folderName = "api/logs/" + user.LabName
-        break
+      default: {
+        const lab = user?.LabName;
+        const hasLab = typeof lab === "string" && lab.trim() && !/^(null|undefined)$/i.test(lab.trim());
+        folderName = "api/logs/" + (hasLab ? lab : "AutoLogs");
+        user = { Name: user?.Name ?? "", Email: user?.Email ?? "", LabName: hasLab ? lab : "" };
+        break;
+      }
     }
 
     if (!fs.existsSync(folderName)) {
@@ -63,11 +68,11 @@ exports.createLog = async function (logType, user, note) {
     const logFile = folderName + "/" + fileName;
 
     if (fs.existsSync(logFile)) {
-      logCSV = await jsonexport(log, {includeHeaders: false})
+      const logCSV = await jsonexport(log, {includeHeaders: false})
 
       fs.appendFileSync(logFile, logCSV + '\r\n')
     } else {
-      logCSV = await jsonexport(log)
+      const logCSV = await jsonexport(log)
 
       fs.writeFileSync(logFile, logCSV + '\r\n')
     }

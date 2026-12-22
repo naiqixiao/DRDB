@@ -464,18 +464,19 @@ exports.resetPassword = asyncHandler(async (req, res) => {
 
   const hashPassword = bcrypt.hashSync(password, 10);
 
-  const { PersonnelModel } = getUserModels();
+  const { PersonnelModel, LabModel } = getUserModels();
   if (!PersonnelModel) {
     return res.status(500).send({ error: "Personnel model is unavailable." });
   }
 
   try {
-    const { Email, User } = req.body;
+    const { Email } = req.body;
     const personnel = await PersonnelModel.findOne({
       where: {
         Email: Email,
         Retired: false
       },
+      include: LabModel ? [{ model: LabModel, attributes: ["LabName"] }] : [],
     });
 
     if (!personnel) {
@@ -494,7 +495,7 @@ exports.resetPassword = asyncHandler(async (req, res) => {
     );
 
     // log
-    personnel.LabName = User.LabName
+    personnel.LabName = (personnel.Lab || personnel.lab)?.LabName;
 
     await log.createLog("Change Reset", personnel, "reset password");
 

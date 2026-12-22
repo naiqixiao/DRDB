@@ -97,7 +97,6 @@ manuscript/*
 .diagram-design
 
 # Server tests stay local; never commit this folder.
-server/__tests__/
 AGENTS.md
 # Never commit database dumps (personal data) — keep them outside the repo
 database_dumps/
@@ -111,3 +110,4 @@ server/tests/
 # Client tests stay local; never commit this folder.
 client/tests/
 server/test/
+server/__tests__/
