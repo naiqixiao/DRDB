@@ -21,6 +21,7 @@
         <span class="title-text text-subtitle-1 font-weight-medium mr-4">
           {{ store.labName + ": " + store.name + " (" + store.role + ")" }}
         </span>
+        <GuideLink variant="text" color="white" prepend-icon="mdi-book-open-page-variant" class="d-none d-md-flex" />
         <v-btn v-if="!isSetupRoute" variant="outlined" rounded="pill" size="default" class="training-enter ml-2 mr-5" prepend-icon="mdi-school-outline"
           @click="$refs.training.open()">{{ trainingPaused ? 'Resume training' : 'Enter training' }}</v-btn>
       </template>
@@ -115,6 +116,7 @@
 
       <template v-slot:append>
         <div class="pa-4">
+          <GuideLink block variant="text" color="primary" prepend-icon="mdi-book-open-page-variant" class="mb-2" />
           <v-btn
             block
             variant="outlined"
@@ -176,6 +178,7 @@
 </template>
 
 <script>
+import GuideLink from "@/components/GuideLink.vue";
 import TrainingHub from "@/components/TrainingHub.vue";
 import login from "@/services/login";
 import { useMainStore } from "@/stores/mainStore";
@@ -185,7 +188,7 @@ import { offerBadges, refreshOfferBadges } from "@/utils/offerBadges";
 
 export default {
   name: "App",
-  components: { TrainingHub, ParkingBoard: defineAsyncComponent(() => import("@/components/ParkingBoard.vue")) },
+  components: { GuideLink, TrainingHub, ParkingBoard: defineAsyncComponent(() => import("@/components/ParkingBoard.vue")) },
   setup() {
     const store = useMainStore();
     return { store, offerBadges };

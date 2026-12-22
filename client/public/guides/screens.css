@@ -62,3 +62,16 @@
   .decide { table-layout: fixed; overflow-wrap: anywhere; }
   footer { overflow-wrap: anywhere; }
 }
+
+.all-guides {
+  display: inline-block;
+  padding: 8px 0;
+  margin-bottom: 16px;
+  color: #1749a2;
+  text-underline-offset: .2em;
+}
+a:focus-visible {
+  outline: 3px solid #b45309;
+  outline-offset: 3px;
+}
+@media print { .all-guides { display: none; } }

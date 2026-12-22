@@ -2,10 +2,12 @@
   <v-dialog :model-value="true" max-width="820" scrollable :persistent="busy"
     @update:model-value="!$event && close()">
     <v-card>
-      <v-card-title class="d-flex align-center">
+      <v-card-title class="d-flex align-center flex-wrap">
         <v-icon start color="primary">mdi-calendar-multiple</v-icon>
         Offer times
         <v-spacer />
+        <GuideLink file="offer-times-guide.html" label="Guide" title="Offer times guide"
+          variant="text" size="small" prepend-icon="mdi-help-circle-outline" />
         <PracticeCalendar :anchor="offer?.response?.slot?.startAt || rows[0]?.date" />
         <v-btn icon="mdi-close" variant="text" aria-label="Close" :disabled="busy" @click="close" />
       </v-card-title>
@@ -275,6 +277,7 @@
 </template>
 
 <script>
+import GuideLink from "@/components/GuideLink.vue";
 import moment from 'moment-timezone';
 import scheduleService from '@/services/schedule';
 import { selectionIsSaved } from '@/utils/scheduleEmailDrafts';
@@ -288,7 +291,7 @@ let rowKey = 0;
 const newRow = () => ({ key: ++rowKey, date: '', hour: 9, minute: '00', menu: false, state: null, conflicts: [], checking: false });
 
 export default {
-  components: { PracticeCalendar, ScheduleActionLog, emailComponent },
+  components: { GuideLink, PracticeCalendar, ScheduleActionLog, emailComponent },
   props: {
     schedule: { type: Object, required: true },
     replyMode: Boolean,

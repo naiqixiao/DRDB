@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Researcher guides · DRDB</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #142e58; background: #f7f9fc; font: 1rem/1.55 system-ui, sans-serif }
+    main { width: min(980px, 90%); margin: clamp(2rem, 6vw, 5rem) auto }
+    header { border-left: 5px solid #b45309; padding-left: 1.25rem }
+    h1, h2, p { margin: 0 }
+    h1 { font: bold clamp(2rem, 5vw, 3.2rem)/1.15 Georgia, serif; letter-spacing: -.03em }
+    p { color: #475569; margin-top: .6rem }
+    search { margin: 2rem 0 .75rem }
+    label { font-weight: 650; display: block; margin-bottom: .4rem }
+    input { font: inherit; color: inherit; width: 100%; background: white; padding: .8rem 1rem; border: 1px solid #8496b0; border-radius: .5rem }
+    a { color: #1749a2; text-underline-offset: .2em; text-decoration-color: #93add9 }
+    a:hover { color: #92400e; text-decoration-color: currentColor }
+    :focus-visible { outline: 3px solid #b45309; outline-offset: 3px }
+    article:not([hidden]) { display: grid; grid-template-columns: 1fr 1.1fr; gap: 3rem }
+    article { border-top: 1px solid #c9d5e5; padding: 1.65rem 0 }
+    h2 { font-size: 1.28rem; line-height: 1.35 }
+    ul { list-style: none; margin: 0; padding: 0; font-size: .95rem }
+    li a { display: inline-block; padding: .25rem 0 }
+    li::before { content: "›"; color: #b45309; margin-right: .65rem }
+    #status { margin-bottom: 1rem; font-size: .95rem }
+    @media(max-width: 700px) {
+      article:not([hidden]) { grid-template-columns: 1fr; gap: .75rem }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>DRDB researcher guides</h1>
+      <p>Open an illustrated guide or jump straight to a step.</p>
+    </header>
+    <search hidden>
+      <label for="query">Search guides and sections</label>
+      <input type="search" id="query" placeholder="Try “calendar”, “replies” or “training”">
+      <p role="status" id="status"></p>
+    </search>
+    <!-- guide-list -->
+  </main>
+  <script type="module">
+    const query = document.querySelector("#query");
+    const guides = Array.from(document.querySelectorAll("article"));
+    function filter() {
+      const words = query.value.trim().toLowerCase().split(/\s+/);
+      let count = 0;
+      for (const guide of guides) {
+        const content = guide.textContent.toLowerCase();
+        guide.hidden = !words.every(word => content.includes(word));
+        if (!guide.hidden) count++;
+      }
+      document.querySelector("#status").textContent = count
+        ? count + (count === 1 ? " guide" : " guides")
+        : "No matching guides. Try another term or clear the search.";
+    }
+    document.querySelector("search").hidden = false;
+    query.addEventListener("input", filter);
+    window.addEventListener("pageshow", filter);
+    filter();
+  </script>
+</body>
+</html>

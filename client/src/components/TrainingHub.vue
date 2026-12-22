@@ -6,6 +6,7 @@
         session.level === "basic" ? "Families and appointments" : session.simulatedEmail
       }}</span>
       <v-spacer />
+      <GuideLink v-if="session" label="All guides" variant="text" />
       <v-btn v-if="session" variant="text" :href="guide" target="_blank" rel="noopener">Training guide</v-btn>
       <v-btn variant="text" :disabled="busy" @click="refresh">{{
         !ready && error ? "Retry connection" : "Refresh"
@@ -113,6 +114,7 @@
   </v-dialog>
 </template>
 <script setup>
+import GuideLink from "@/components/GuideLink.vue";
 import { computed, ref, onMounted, onBeforeUnmount } from "vue";
 import api from "@/services/api";
 import { useMainStore } from "@/stores/mainStore";

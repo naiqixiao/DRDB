@@ -3,9 +3,10 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
 import vuetify from 'vite-plugin-vuetify'
+import { guides } from './build/guides.js'
 import { subsetIcons } from './build/icons.js'
 export default defineConfig({
-  plugins: [vue(), vuetify({ autoImport: true }), subsetIcons()],
+  plugins: [guides(), vue(), vuetify({ autoImport: true }), subsetIcons()],
   // Apache serves existing directories before the SPA fallback.
   build: {
     rollupOptions: {
@@ -20,6 +21,7 @@ export default defineConfig({
         },
       },
       input: {
+        guides: fileURLToPath(new URL('./guides/index.html', import.meta.url)),
         app: fileURLToPath(new URL('./index.html', import.meta.url)),
         googleCallback: fileURLToPath(new URL('./oauth/callback/index.html', import.meta.url)),
       },

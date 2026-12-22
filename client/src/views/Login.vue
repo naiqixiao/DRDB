@@ -119,6 +119,7 @@
             >
               Read the Handbook
             </v-btn>
+            <GuideLink label="Browse guides" variant="text" color="primary" size="small" />
           </div>
 
           <div class="text-center mt-8" style="opacity: 0.8">
@@ -357,6 +358,7 @@
 </template>
 
 <script>
+import GuideLink from "@/components/GuideLink.vue";
 import login from "@/services/login";
 import testingRoom from "@/services/testingRoom";
 import externalAPIs from "@/services/externalAPIs";
@@ -369,6 +371,7 @@ import brandingService, { DEFAULT_BRANDING } from "@/services/branding";
 
 export default {
   components: {
+    GuideLink,
     ConfirmDlg,
     HistogramChart: defineAsyncComponent(() => import("@/components/HistogramChart.vue")),
     ParkingBoard: defineAsyncComponent(() => import("@/components/ParkingBoard.vue")),

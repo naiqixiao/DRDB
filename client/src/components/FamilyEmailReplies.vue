@@ -369,6 +369,8 @@
       <v-card>
         <v-toolbar density="compact" color="transparent">
           <v-toolbar-title>Family replies</v-toolbar-title>
+          <GuideLink file="family-email-replies-guide.html" label="Guide" title="Family replies guide"
+            variant="text" size="small" prepend-icon="mdi-help-circle-outline" />
           <v-btn
             icon="mdi-refresh"
             aria-label="Refresh replies"
@@ -692,6 +694,7 @@
 </template>
 
 <script setup>
+import GuideLink from "@/components/GuideLink.vue";
 import { computed, inject, nextTick, ref, watch } from "vue";
 import DOMPurify from "dompurify";
 import DeferredFollowUpDialog from "./DeferredFollowUpDialog.vue";
