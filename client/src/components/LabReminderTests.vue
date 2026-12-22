@@ -15,7 +15,7 @@
           <v-col cols="12" md="5">
             <v-select v-model="type" :items="types" item-title="label" item-value="id" label="Reminder type" variant="outlined" density="compact" :disabled="sending" />
             <v-select v-if="scenarioItems.length" v-model="openingScenario" :items="scenarioItems" item-title="label" item-value="id" label="Opening example" variant="outlined" density="compact" :disabled="sending" />
-            <v-alert v-if="supportsOpening && openingsEnabled === false" type="info" variant="tonal" density="compact" class="mb-3">Personal openings are turned off for this lab, so reminders go out without them. Turn them on under Scheduled Backend Tasks.</v-alert>
+            <v-alert v-if="supportsOpening && openingsEnabled === false" type="info" variant="tonal" density="compact" class="mb-3">Personal openings are turned off for this lab, so reminders go out without them. Turn them on under Email › Appearance.</v-alert>
             <v-select v-model="studyId" :items="studies" item-title="StudyName" item-value="id" label="Study (optional)" placeholder="Example study" clearable variant="outlined" density="compact" :disabled="sending" />
             <p class="text-body-2 text-medium-emphasis mb-4">Choose a study to use its saved reminder snippet and name. An example snippet is used when none is saved. Family names and appointment details are fictional.</p>
             <v-btn variant="text" size="small" prepend-icon="mdi-refresh" :loading="loadingPreview" :disabled="sending" class="mb-4" @click="refreshPreview">Refresh preview</v-btn>

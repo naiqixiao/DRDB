@@ -33,38 +33,43 @@ exports.createLab = async (labData) => {
   });
 
   // 3. Create lab + personnel in the database
-  const lab = await model.lab.create(labData, {
-    include: [model.personnel],
-  });
+  // One transaction, so a rejected field does not leave a half-created lab behind.
+  const lab = await model.sequelize.transaction(async (transaction) => {
+    const lab = await model.lab.create(labData, {
+      include: [model.personnel],
+      transaction,
+    });
 
-  // 4. Create a sample study with an age group entry
-  const sampleStudy = await model.study.create({
-    StudyName: "Sample study for " + lab.LabName,
-    PhoneScript: "hello there",
-    Description:
-      "Study description should be a short summary of a study. So RAs can read it to parents during recruitment.",
-    EmailTemplate:
-      "<p><strong style='background- color: rgb(254, 254, 254); '>${{childName}}&nbsp;</strong><span style='background - color: rgb(254, 254, 254); '>will be sitting on your lap and watch a short clip of videos on a screen in front of ${{him/her}}. To understand the development of neural system, ${{childName}} will be wearing a recording cap while watching the videos. We will use a camera to monitor ${{his/her}} attention status, which will help us determine the quality of recorded neural signals. The study will last for about 10 minutes.</span></p>",
-    ReminderTemplate:
-      "<p>Please enter a template for reminder email sent to parents for their upcoming study.</p>",
-    FollowUPEmailSnippet: "<p>As we ment.</p>",
-    Completed: false,
-    StudyType: "Behavioural",
-    ASDParticipant: "Include",
-    PrematureParticipant: "Include",
-    HearingLossParticipant: "Include",
-    VisionLossParticipant: "Include",
-    IllParticipant: "Include",
-    FK_Personnel: lab.Personnels[0].id,
-    FK_Lab: lab.id,
-    FK_TestingRoom: null,
-  });
+    // 4. Create a sample study with an age group entry
+    const sampleStudy = await model.study.create({
+      StudyName: "Sample study for " + lab.LabName,
+      PhoneScript: "hello there",
+      Description:
+        "Study description should be a short summary of a study. So RAs can read it to parents during recruitment.",
+      EmailTemplate:
+        "<p><strong style='background- color: rgb(254, 254, 254); '>${{childName}}&nbsp;</strong><span style='background - color: rgb(254, 254, 254); '>will be sitting on your lap and watch a short clip of videos on a screen in front of ${{him/her}}. To understand the development of neural system, ${{childName}} will be wearing a recording cap while watching the videos. We will use a camera to monitor ${{his/her}} attention status, which will help us determine the quality of recorded neural signals. The study will last for about 10 minutes.</span></p>",
+      ReminderTemplate:
+        "<p>Please enter a template for reminder email sent to parents for their upcoming study.</p>",
+      FollowUPEmailSnippet: "<p>As we ment.</p>",
+      Completed: false,
+      StudyType: "Behavioural",
+      ASDParticipant: "Include",
+      PrematureParticipant: "Include",
+      HearingLossParticipant: "Include",
+      VisionLossParticipant: "Include",
+      IllParticipant: "Include",
+      FK_Personnel: lab.Personnels[0].id,
+      FK_Lab: lab.id,
+      FK_TestingRoom: null,
+    }, { transaction });
 
-  // Create the default age group for the sample study
-  await model.studyAgeGroup.create({
-    FK_Study: sampleStudy.id,
-    MinAge: 8,
-    MaxAge: 24,
+    // Create the default age group for the sample study
+    await model.studyAgeGroup.create({
+      FK_Study: sampleStudy.id,
+      MinAge: 8,
+      MaxAge: 24,
+    }, { transaction });
+    return lab;
   });
 
   // 5. Send welcome email to the first personnel (lab admin)

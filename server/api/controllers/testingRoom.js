@@ -46,12 +46,12 @@ exports.update = asyncHandler(async (req, res) => {
 });
 
 exports.delete = asyncHandler(async (req, res) => {
-  var testingRoomInfo = JSON.parse(req.query.testingRoomInfo);
+  // The client sends nested query parameters (an object); older callers send JSON.
+  const query = req.query.testingRoomInfo;
+  const testingRoomInfo = typeof query === "string" ? JSON.parse(query) : query;
 
   try {
-    testingRoomInfo.voided = 1;
-
-    await model.testingRoom.update(testingRoomInfo, {
+    await model.testingRoom.update({ voided: 1 }, {
       where: { id: testingRoomInfo.id },
     });
 

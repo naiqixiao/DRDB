@@ -335,7 +335,9 @@ export default {
   },
 
   watch: {
-    "store.token"() { this.trainingReady = false; this.store.trainingStatus = null; },
+    // TrainingHub is keyed by user, so only a new user makes it report again. A new
+    // token for the same user (password change) must not hide the page.
+    "store.userID"() { this.trainingReady = false; this.store.trainingStatus = null; },
     isLoginRoute(value) { if (value) this.trainingReady = false; },
     // Responses to offered times: refresh on navigation and every 5 minutes.
     "$route.path"() {

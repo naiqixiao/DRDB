@@ -9,7 +9,7 @@
     <v-divider />
     <v-card-text>
       <p class="text-body-2 mb-3">Saved changes take effect on this server immediately and override its environment defaults.
-        Each lab can turn off openings under Scheduled Backend Tasks.</p>
+        Each lab can turn off openings under Email › Appearance.</p>
       <v-progress-linear v-if="busy === 'load'" indeterminate />
       <template v-if="fields.length">
         <v-alert v-if="fields[0].recovery" type="warning" variant="tonal" class="mb-3">
