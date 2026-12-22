@@ -22,7 +22,7 @@ const STUDY_ELIGIBILITY_INCLUDE = [
   { model: model.study, as: "Exclusions", attributes: ["id"], through: { attributes: [] } },
 ];
 const CHILD_ELIGIBILITY_FIELDS = ["id", "Name", "DoB", "Age", "FK_Family", "ASD", "HearingLoss", "VisionLoss", "PrematureBirth", "Illness"];
-const FAMILY_ELIGIBILITY_FIELDS = ["id", "NamePrimary", "LastContactDate", "NextContactDate", "NoMoreContact", "OnlineStudyOnly", "AutismHistory", "TrainingSet"];
+const FAMILY_ELIGIBILITY_FIELDS = ["id", "NamePrimary", "LastContactDate", "NextContactDate", "NoMoreContact", "OnlineStudyOnly", "AutismHistory", "TrainingSet", "AssignedLab"];
 
 function httpError(status, message) {
   const error = new Error(message);
@@ -260,6 +260,9 @@ function remainingBlockers(child, family, study, appointments = []) {
   if (family?.NoMoreContact) blockers.push("Family asked not to be contacted");
   if (family?.NextContactDate && moment(family.NextContactDate).isAfter(moment().startOf("day"))) {
     blockers.push(`Next contact date is ${moment(family.NextContactDate).format("YYYY-MM-DD")}`);
+  }
+  if (family?.AssignedLab && Number(family.AssignedLab) !== Number(study.FK_Lab)) {
+    blockers.push("Family is booked with another lab");
   }
   const ownAppointments = appointments.filter((appointment) => Number(appointment.FK_Child) === Number(child.id));
   blockers.push(...explainIneligibility(study, child, family, ownAppointments));

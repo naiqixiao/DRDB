@@ -1,10 +1,11 @@
 const { familyScope, joinedFamilyScope } = require("../utils/trainingScope");
-const { OPEN_STATUSES, withoutDeferredFollowUp } = require("../utils/deferredFollowUp");
+const { OPEN_STATUSES } = require("../utils/deferredFollowUp");
 const { Op, literal } = require("sequelize");
 const moment = require("moment");
 const log = require("../controllers/log");
 const { getRequester, appointmentTransaction } = require("../services/reengagementService");
 const scheduleService = require("../services/scheduleService");
+const { releaseFamilyLock } = require("../utils/familyLock");
 const momentTz = require("moment-timezone");
 const { getEffectiveTimezone, getGeneralTimezone } = require("../services/timezoneService");
 const model = require("../models/DRDB");
@@ -594,7 +595,7 @@ exports.tyEmail = asyncHandler(async (req, res) => {
 
 exports.complete = asyncHandler(async (req, res) => {
   await model.schedule.update(withoutClosureFields(req.body), { where: { id: req.body.id } });
-  await model.family.update({ AssignedLab: null }, { where: withoutDeferredFollowUp({ id: req.body.FK_Family }) });
+  await releaseFamilyLock(req.body.FK_Family, req.userData?.lab);
   
   await log.createLog("Appointment Complete", req.body.User, `marked the study appointment (${req.body.id}) as completed`);
   res.status(200).send(await model.schedule.findOne({ where: { id: req.body.id } }));

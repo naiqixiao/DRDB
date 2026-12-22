@@ -472,28 +472,17 @@ exports.releaseFamilyNew = asyncHandler(async (req, res) => {
   var queryString = {};
   var IDs = [];
 
-  queryString.Completed = 1;
+  // 1. Every locked family is a candidate, so a lock with no schedule left behind it is cleared too.
 
-  // 2. The families have been contacted within the past 2 weeks, yet the appointment is tentative. These appointments are regarded as onGoing.
+  // 2. On-going: an open confirmed visit, or a tentative one touched in the past 2 weeks.
   // Keep the family assigned while an open deferral is awaiting follow-up.
   var queryString2 = {};
 
   // queryString2.Status = ["TBD", "Rescheduling", "Rescheduled", "No Show", ];
   queryString2.Completed = 0;
   queryString2[Op.or] = [
-    {
-      updatedAt: {
-        [Op.between]: [
-          moment()
-            .subtract(2, "w")
-            .startOf("day")
-            .toDate(),
-          moment()
-            .startOf("day")
-            .toDate(),
-        ],
-      },
-    },
+    { Status: "Confirmed" },
+    { updatedAt: { [Op.gte]: moment().subtract(2, "w").startOf("day").toDate() } },
     {
       Status: { [Op.in]: OPEN_STATUSES },
       DeferredUntil: { [Op.ne]: null },
@@ -501,28 +490,11 @@ exports.releaseFamilyNew = asyncHandler(async (req, res) => {
   ];
 
   try {
-    const schedules = await model.schedule.findAll({
-      attributes: ["FK_Family"],
+    const lockedFamilies = await model.family.findAll({
+      attributes: ["id"],
       raw: true,
-      where: queryString,
-      include: [
-        {
-          model: model.family,
-          required: true,
-          attributes: [],
-          where: {
-            AssignedLab: { [Op.ne]: null },
-            TrainingSet: false, TrainingSessionId: null,
-          },
-        },
-      ],
+      where: { AssignedLab: { [Op.ne]: null }, TrainingSet: false, TrainingSessionId: null },
     });
-
-    const completedFamilyIds = new Set(
-      schedules
-        .map((schedule) => schedule.FK_Family)
-        .filter((id) => id !== null && id !== undefined)
-    );
 
     const schedulesOnGoing = await model.schedule.findAll({
       attributes: ["FK_Family"],
@@ -536,10 +508,8 @@ exports.releaseFamilyNew = asyncHandler(async (req, res) => {
         .filter((id) => id !== null && id !== undefined)
     );
 
-    // remove families with on-going appointments from releasable completed families.
-    IDs = Array.from(completedFamilyIds).filter(
-      (id) => !ongoingFamilyIds.has(id)
-    );
+    // Release the locked families that have nothing on-going.
+    IDs = lockedFamilies.map((family) => family.id).filter((id) => !ongoingFamilyIds.has(id));
 
     if (IDs.length > 0) {
       // update family by removing AssignedLab from the family
@@ -558,7 +528,7 @@ exports.releaseFamilyNew = asyncHandler(async (req, res) => {
         {},
         "Families (" +
         IDs.join(", ") +
-        ") were no longer assigned to any lab due to schedule completion."
+        ") were no longer assigned to any lab: no on-going schedule."
       );
     }
 

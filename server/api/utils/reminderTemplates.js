@@ -8,6 +8,7 @@
 const { renderEmail, escapeHtml } = require("./emailLayout");
 const { formatDateInTimezone } = require("./dateTime");
 const { presentVisit, visitSnapshot, visitFormat } = require("./visitPresentation");
+const { fillPronouns } = require("./pronouns");
 
 // ─── Shared table styles ───────────────────────────────────────────
 const TRO =
@@ -108,7 +109,8 @@ function buildFamilyReminderBody(schedule, timeZone, { opening: personalOpening 
       body += `<p><strong>${escapeHtml(detail.studyName)}${mode}</strong></p>`;
     }
     const link = detail.joinUrl ? `<a href="${escapeHtml(detail.joinUrl)}">Join online</a>` : "Please contact the lab for joining details.";
-    body += template.replaceAll("${{ZoomLink}}", () => link)
+    const children = [...new Map(participants.map((a) => [a.Child?.Name, a.Child])).values()];
+    body += fillPronouns(template, children).replaceAll("${{ZoomLink}}", () => link)
       .replaceAll("${{childName}}", () => escapeHtml(childNames(participants)));
   }
 

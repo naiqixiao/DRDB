@@ -1,4 +1,4 @@
-const { OPEN_STATUSES, withoutDeferredFollowUp } = require("../utils/deferredFollowUp");
+const { OPEN_STATUSES } = require("../utils/deferredFollowUp");
 const model = require("../models/DRDB");
 const { Op } = require("sequelize");
 const Sequelize = require("sequelize");
@@ -6,6 +6,7 @@ const moment = require("moment");
 const calendarService = require("./googleCalendarService");
 const { normalizeAppointmentTime } = require("../utils/dateTime");
 const reengagement = require("./reengagementService");
+const { assertFamilyAvailable, releaseFamilyLock } = require("../utils/familyLock");
 
 /**
  * Standardized Include Block for Schedule Queries
@@ -319,6 +320,10 @@ exports.createSchedule = async (newScheduleInfo, oAuth2Client, labId, timeZone, 
   applyDeferralFields(newScheduleInfo, { creating: true });
 
   return reengagement.appointmentTransaction(async (transaction) => {
+    // Recording a decline books nothing, so it is allowed for a locked family.
+    if (newScheduleInfo.Status !== "Rejected") {
+      await assertFamilyAvailable(newScheduleInfo.FK_Family, labId, transaction);
+    }
     for (const app of newScheduleInfo.Appointments) app.FK_Family = newScheduleInfo.FK_Family;
     // Appointments that already exist and are being moved to this new schedule
     // (rescheduling) are not new attempts, so they need no re-engagement exception.
@@ -376,12 +381,11 @@ exports.createSchedule = async (newScheduleInfo, oAuth2Client, labId, timeZone, 
     }
 
     // 4. Update Family's Assigned Lab
-    if (newScheduleInfo.FK_Family) {
-      const assignedLab = newScheduleInfo.Status === "Rejected" ? null : labId;
-      const where = { id: newScheduleInfo.FK_Family };
-      await model.family.update({ AssignedLab: assignedLab }, {
-        // Only clearing the lab must respect an open deferral; assigning it never conflicts.
-        where: assignedLab === null ? withoutDeferredFollowUp(where) : where, transaction,
+    if (newScheduleInfo.Status === "Rejected") {
+      await releaseFamilyLock(newScheduleInfo.FK_Family, labId, { transaction });
+    } else if (newScheduleInfo.FK_Family) {
+      await model.family.update({ AssignedLab: labId }, {
+        where: { id: newScheduleInfo.FK_Family }, transaction,
       });
     }
 
@@ -415,6 +419,11 @@ exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZo
       app.FK_Schedule = parent.id;
     }
     updatedScheduleInfo.FK_Family = parent.FK_Family;
+    // Closing an old schedule is always allowed; keeping one open is not once
+    // another lab holds the family.
+    if (["Confirmed", "Rescheduling", "TBD"].includes(updatedScheduleInfo.Status)) {
+      await assertFamilyAvailable(parent.FK_Family, labId, transaction);
+    }
     delete updatedScheduleInfo.BookedDurationMinutes;
     if (updatedScheduleInfo.Status === "Confirmed") {
       if (updatedScheduleInfo.offerBooking) {
@@ -496,10 +505,7 @@ exports.updateSchedule = async (updatedScheduleInfo, oAuth2Client, labId, timeZo
     // 4. Update the Schedule Record itself
     await model.schedule.update(updatedScheduleInfo, { where: { id: updatedScheduleInfo.id }, transaction });
     if (["Cancelled", "Rejected", "No Show"].includes(updatedScheduleInfo.Status)) {
-      await model.family.update({ AssignedLab: null }, {
-        where: withoutDeferredFollowUp({ id: updatedScheduleInfo.FK_Family }),
-        transaction,
-      });
+      await releaseFamilyLock(updatedScheduleInfo.FK_Family, labId, { transaction });
     }
   });
 
@@ -528,5 +534,10 @@ exports.deleteSchedule = async (scheduleId, oAuth2Client) => {
 
   // Delete the schedule from the database
   await model.schedule.destroy({ where: { id: scheduleId } });
+  // With nothing else open, the deleted schedule must not leave the family locked.
+  if (schedule?.FK_Family &&
+      !await model.schedule.count({ where: { FK_Family: schedule.FK_Family, Completed: 0 } })) {
+    await releaseFamilyLock(schedule.FK_Family);
+  }
   setImmediate(() => require("./scheduleTimeOfferService").onScheduleChanged(scheduleId));
 };

@@ -600,6 +600,19 @@ export default {
       return "";
     },
 
+    // Matches server/api/utils/pronouns.js, which fills the automatic reminders.
+    fillPronouns(template, sex) {
+      const forms = {
+        F: { "he/she": "she", "him/her": "her", "his/her": "her" },
+        M: { "he/she": "he", "him/her": "him", "his/her": "his" },
+      }[sex] || { "he/she": "they", "him/her": "them", "his/her": "their" };
+      return template.replace(/\$\{\{(he\/she|him\/her|his\/her)\}\}/g, (match, key, offset, whole) => {
+        const before = whole.slice(0, offset).replace(/<\/?(p|div|br|li|h\d)[^>]*>/gi, ".").replace(/<[^>]*>|&nbsp;/g, "").trim();
+        const word = forms[key];
+        return !before || /[.!?]$/.test(before) ? word[0].toUpperCase() + word.slice(1) : word;
+      });
+    },
+
     visitInstructions(appointment, text) {
       const online = appointment.Study.StudyType === "Online";
       const mixed = this.appointments.some(a => (a.Study.StudyType === "Online") !== online);
@@ -618,7 +631,8 @@ export default {
         case "Reminder":
           this.appointments.forEach(appointment => {
             const template = appointment.Study.ReminderTemplate || "";
-            const text = template.replaceAll("${{childName}}", () => this.escapeHtml(appointment.Child?.Name?.split(" ")[0] || "your child"));
+            const text = this.fillPronouns(template, appointment.Child?.Sex)
+              .replaceAll("${{childName}}", () => this.escapeHtml(appointment.Child?.Name?.split(" ")[0] || "your child"));
             emailBodyList.push(this.visitInstructions(appointment, text));
           });
           break;

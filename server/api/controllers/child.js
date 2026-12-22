@@ -462,6 +462,9 @@ exports.search = asyncHandler(async (req, res) => {
       queryString.ASD = 1;
     }
 
+    // A family booked with another lab is locked to it.
+    queryString["$Family.AssignedLab$"] = { [Op.or]: [null, studyInfo.FK_Lab] };
+
     // Use the stored study format so every recruitment client gets this protection.
     if (studyInfo.StudyType !== "Online") {
       queryString["$Family.OnlineStudyOnly$"] = 0;
