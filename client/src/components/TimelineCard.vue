@@ -80,9 +80,12 @@ export default {
     childNames() {
       if (!this.schedule.Appointments || this.schedule.Appointments.length === 0) return "";
       const names = this.schedule.Appointments
-        .map(app => app.Child?.Name)
-        .filter(Boolean)
-        .map(name => name.split(" ")[0]); // first name only
+        .map(app => app.Child)
+        .filter(child => child?.Name)
+        .map(child => {
+          const firstName = child.Name.split(" ")[0];
+          return child.IdWithinFamily ? `${firstName} (${child.IdWithinFamily})` : firstName;
+        });
       const unique = [...new Set(names)];
       return unique.length > 0 ? unique.join(", ") : "";
     }

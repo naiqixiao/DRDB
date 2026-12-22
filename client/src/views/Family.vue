@@ -154,7 +154,7 @@
         <v-card
           class="ds-card h-100 d-flex flex-column"
           variant="flat"
-          style="position: relative; overflow: hidden; height: 500px; width: 100%"
+          style="position: relative; overflow: hidden; min-height: 500px; width: 100%"
         >
           <!-- Background Family ID -->
           <div
@@ -893,55 +893,57 @@
 
       <!-- MIDDLE COLUMN: Children -->
       <v-col cols="12" md="4" class="d-flex px-1">
-        <div v-if="currentFamily.id" style="width: 100%; overflow-y: auto; height: 500px">
-          <ChildInfo
-            ref="childInfo"
-            :Children="currentFamily.Children"
-            :familyId="currentFamily.id ? parseInt(currentFamily.id) : null"
-            :currentFamily="currentFamily"
-            @newSchedule="updateFamilyAppointment"
-            @childAdded="updateFamilyAppointment"
-          ></ChildInfo>
-        </div>
-        <v-card
-          v-else
-          class="ds-card d-flex flex-column align-center justify-center"
-          variant="flat"
-          style="width: 100%; height: 500px"
-        >
-          <v-icon size="64" color="grey-lighten-2" class="mb-4"
-            >mdi-human-male-child</v-icon
+        <div class="side-column">
+          <ChildScroller v-if="currentFamily.id" :key="currentFamily.id">
+            <ChildInfo
+              ref="childInfo"
+              :Children="currentFamily.Children"
+              :familyId="currentFamily.id ? parseInt(currentFamily.id) : null"
+              :currentFamily="currentFamily"
+              @newSchedule="updateFamilyAppointment"
+              @childAdded="updateFamilyAppointment"
+            ></ChildInfo>
+          </ChildScroller>
+          <v-card
+            v-else
+            class="ds-card d-flex flex-column align-center justify-center"
+            variant="flat"
           >
-          <div class="text-h6 text-muted font-weight-bold">Child Information</div>
-          <div class="text-body-2 text-muted px-4 text-center mt-2">
-            Children associated with the family will appear here.
-          </div>
-        </v-card>
+            <v-icon size="64" color="grey-lighten-2" class="mb-4"
+              >mdi-human-male-child</v-icon
+            >
+            <div class="text-h6 text-muted font-weight-bold">Child Information</div>
+            <div class="text-body-2 text-muted px-4 text-center mt-2">
+              Children associated with the family will appear here.
+            </div>
+          </v-card>
+        </div>
       </v-col>
 
       <!-- RIGHT COLUMN: Notes & Conversations -->
       <v-col cols="12" md="3" class="d-flex px-1">
-        <div v-if="currentFamily.id" style="width: 100%; height: 500px">
-          <NotesConversation
-            class="h-100"
-            :Conversation="currentFamily.Conversations || []"
-            :familyId="currentFamily.id ? parseInt(currentFamily.id) : null"
-            :notes="familyNotes"
-            @updateNotes="saveNotes"
-          />
-        </div>
-        <v-card
-          v-else
-          class="ds-card d-flex flex-column align-center justify-center"
-          variant="flat"
-          style="width: 100%; height: 500px"
-        >
-          <v-icon size="64" color="grey-lighten-2" class="mb-4">mdi-forum-outline</v-icon>
-          <div class="text-h6 text-muted font-weight-bold">Notes & Conversations</div>
-          <div class="text-body-2 text-muted px-4 text-center mt-2">
-            Select a family to view their communication history.
+        <div class="side-column">
+          <div v-if="currentFamily.id">
+            <NotesConversation
+              class="h-100"
+              :Conversation="currentFamily.Conversations || []"
+              :familyId="currentFamily.id ? parseInt(currentFamily.id) : null"
+              :notes="familyNotes"
+              @updateNotes="saveNotes"
+            />
           </div>
-        </v-card>
+          <v-card
+            v-else
+            class="ds-card d-flex flex-column align-center justify-center"
+            variant="flat"
+          >
+            <v-icon size="64" color="grey-lighten-2" class="mb-4">mdi-forum-outline</v-icon>
+            <div class="text-h6 text-muted font-weight-bold">Notes & Conversations</div>
+            <div class="text-body-2 text-muted px-4 text-center mt-2">
+              Select a family to view their communication history.
+            </div>
+          </v-card>
+        </div>
       </v-col>
     </v-row>
 
@@ -1313,12 +1315,31 @@
                 "
               >
                 <div class="d-flex align-center">
-                  <v-radio :value="c.id" color="primary"></v-radio>
-                  <div class="ml-2">
+                  <v-radio :value="c.id" color="primary" class="flex-grow-0"></v-radio>
+                  <v-avatar size="32" color="primary" variant="tonal" class="ml-2">
+                    <span class="font-weight-bold" title="Child index within family">{{
+                      c.IdWithinFamily || "—"
+                    }}</span>
+                  </v-avatar>
+                  <div class="ml-3">
                     <div class="font-weight-bold">{{ c.Name }}</div>
                     <div class="text-caption text-muted">
                       DoB: {{ c.DoB ? c.DoB.slice(0, 10) : "—" }} &nbsp;·&nbsp; Sex:
                       {{ c.Sex || "—" }} &nbsp;·&nbsp; ID: {{ c.id }}
+                    </div>
+                    <div class="d-flex flex-wrap ga-1 mt-1">
+                      <v-chip
+                        v-for="stat in childParticipation[c.id] || []"
+                        :key="stat.status"
+                        :color="getTimelineColor(stat.status, false)"
+                        :title="stat.studies.join(', ')"
+                        size="x-small"
+                        variant="flat"
+                        >{{ stat.status }}: {{ stat.studies.length }}</v-chip
+                      >
+                      <v-chip v-if="!childParticipation[c.id]" size="x-small" variant="tonal"
+                        >No participation history</v-chip
+                      >
                     </div>
                   </div>
                 </div>
@@ -1350,6 +1371,7 @@
 
 <script>
 import ChildInfo from "@/components/ChildInfo.vue";
+import ChildScroller from "@/components/ChildScroller.vue";
 import AlertBanner from "@/components/AlertBanner.vue";
 import InfoField from "@/components/InfoField.vue";
 import SectionHeader from "@/components/SectionHeader.vue";
@@ -1368,6 +1390,7 @@ import moment from "moment-timezone";
 export default {
   components: {
     ChildInfo,
+    ChildScroller,
     AlertBanner,
     InfoField,
     SectionHeader,
@@ -2360,6 +2383,38 @@ export default {
       }
       return pairs;
     },
+    // Per child: [{ status, studies: [name, ...] }], one entry per appointment.
+    childParticipation() {
+      const order = [
+        "Completed",
+        "Confirmed",
+        "TBD",
+        "Rescheduling",
+        "No Show",
+        "Cancelled",
+        "Rejected",
+      ];
+      const byChild = {};
+      (this.currentFamily?.Schedules || []).forEach((schedule) => {
+        const status =
+          schedule.Status === "Confirmed" && schedule.Completed
+            ? "Completed"
+            : schedule.Status;
+        (schedule.Appointments || []).forEach((app) => {
+          if (!app.FK_Child) return;
+          const stats = (byChild[app.FK_Child] ||= {});
+          (stats[status] ||= []).push(app.Study?.StudyName || "Unknown study");
+        });
+      });
+      return Object.fromEntries(
+        Object.entries(byChild).map(([childId, stats]) => [
+          childId,
+          order
+            .filter((status) => stats[status])
+            .map((status) => ({ status, studies: stats[status] })),
+        ])
+      );
+    },
     TodaysDate() {
       return moment().startOf("day").format("YYYY-MM-DD");
     },
@@ -2425,6 +2480,26 @@ export default {
   text-align: end;
   display: flex;
   align-items: center;
+}
+
+/* The children and notes columns take the family card's height. Their content
+   is taken out of flow so it scrolls inside the column instead of growing the row. */
+.side-column {
+  position: relative;
+  width: 100%;
+  height: 500px;
+}
+
+.side-column > * {
+  position: absolute;
+  inset: 0;
+}
+
+@media (min-width: 960px) {
+  .side-column {
+    height: auto;
+    min-height: 500px;
+  }
 }
 
 .notes-textarea {

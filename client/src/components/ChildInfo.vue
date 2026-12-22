@@ -1,7 +1,9 @@
 <template>
   <div>
     <v-row class="justify-center mx-0 mt-2">
-      <v-col cols="11" v-for="(child, index) in sortedChildren" :key="child.id || index" style="padding-top: 4px;">
+      <v-col cols="11" v-for="(child, index) in sortedChildren" :key="child.id || index" style="padding-top: 4px;"
+        :data-child-id="child.id || index" :data-child-name="child.Name ? child.Name.split(' ')[0] : 'Unknown'"
+        :data-child-letter="child.IdWithinFamily">
         <v-card class="ds-card h-100 d-flex flex-column" variant="flat" style="position: relative; overflow: hidden">
 
           <v-card-title class="d-flex justify-space-between align-center ds-header-gradient py-3"
@@ -292,7 +294,11 @@ export default {
     },
     sortedChildren() {
       if (!this.Children) return [];
+      // By index letter (a, b, c…); children without one go last, by DoB.
       return [...this.Children].sort((a, b) => {
+        const letterA = a.IdWithinFamily || "~";
+        const letterB = b.IdWithinFamily || "~";
+        if (letterA !== letterB) return letterA < letterB ? -1 : 1;
         if (!a.DoB || !b.DoB) return 0;
         return new Date(a.DoB) - new Date(b.DoB);
       });

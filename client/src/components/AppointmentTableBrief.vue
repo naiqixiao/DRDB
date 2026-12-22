@@ -10,7 +10,10 @@
 
     <template #item.Child.Name="{ item }">
       <div>
-        <strong class="record-name">{{ item.Child?.Name || 'Child name unavailable' }}</strong>
+        <strong class="record-name">
+          {{ item.Child?.Name || 'Child name unavailable' }}
+          <span v-if="item.Child?.IdWithinFamily" title="Child index within family">({{ item.Child.IdWithinFamily }})</span>
+        </strong>
         <div v-if="item.Child?.DoB && item.Schedule?.AppointmentTime" class="record-secondary">
           <AgeByParticipation :item="item" />
         </div>

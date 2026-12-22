@@ -410,12 +410,9 @@ exports.followupSearch = asyncHandler(async (req, res) => {
       include: [
         { model: model.conversations, separate: true },
         familyService.childInclude(),
-        {
-          ...familyService.scheduleInclude(false),
-          required: true,
-          where: followupScheduleWhere,
-          order: [["AppointmentTime", "DESC"]],
-        },
+        // Full history: the follow-up filter only selects which families
+        // appear (familyIds), not which of their schedules are returned.
+        familyService.scheduleInclude(true),
       ],
       order: [[Sequelize.fn('RAND')]],
     });
