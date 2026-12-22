@@ -1,3 +1,17 @@
+### Release v3.4.1
+
+#### Training mode
+* New attempts include 15 scenarios grouped into family records, recruitment and contact, scheduling, and visit outcomes. Existing attempts keep their original checklist.
+* Practise updating contact details, adding and correcting child records, merging duplicates and booking two studies in one visit. The practice calendar shows the experimenter for each study.
+* Labs without an eligible active study can practise with fictional studies.
+
+#### Researcher guides
+* Open **Guides** to search four illustrated guides and jump directly to 20 sections. **Family replies** and **Offer times** now link to their guides.
+* New HTML guides appear in the library when the client is rebuilt.
+
+#### Administration
+* Password reset logging uses the account’s lab when available. Logs without a valid lab name go to AutoLogs.
+
 ### Release v3.4.0
 
 #### Offer Times
