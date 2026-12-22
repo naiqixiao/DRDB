@@ -122,15 +122,20 @@
                           >{{ mode(a) }} · {{ label(a) }} · {{ a.count }}/{{ a.total }} ·
                           {{ date(a.endedAt || a.lastActivityAt) }}</summary
                         >
-                        <div v-for="task in a.tasks" :key="task.key" class="task">
-                          <span
-                            ><v-icon size="18" :color="task.completedAt ? 'teal' : 'grey'">{{
-                              task.completedAt ? "mdi-check-circle" : "mdi-circle-outline"
-                            }}</v-icon>
-                            {{ task.title }}</span
-                          >
-                          <span>{{ task.completedAt ? date(task.completedAt) : taskLabel(task, a) }}</span>
-                        </div>
+                        <template v-for="(task, index) in a.tasks" :key="task.key">
+                          <h4 v-if="task.group && task.group !== a.tasks[index - 1]?.group" class="mt-3">
+                            {{ task.group }}
+                          </h4>
+                          <div class="task">
+                            <span
+                              ><v-icon size="18" :color="task.completedAt ? 'teal' : 'grey'">{{
+                                task.completedAt ? "mdi-check-circle" : "mdi-circle-outline"
+                              }}</v-icon>
+                              {{ task.title }}</span
+                            >
+                            <span>{{ task.completedAt ? date(task.completedAt) : taskLabel(task, a) }}</span>
+                          </div>
+                        </template>
                       </details>
                     </td>
                   </tr>

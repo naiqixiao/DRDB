@@ -1,7 +1,7 @@
 // Translate individual saves from the ordinary DRDB screens into private workspace changes.
 const moment = require("moment-timezone");
 const { requireInput, text, complete, edit } = require("./scenarios");
-const { siblings } = require("./booking");
+const { siblings, multistudy } = require("./booking");
 
 function record(w, input) {
   requireInput(w.curriculum, "Start a new training session to use these screens.");
@@ -27,6 +27,12 @@ function record(w, input) {
   switch (op) {
     case "register":
     case "details":
+      if (f.id === w.records?.contact.familyId) {
+        const want = w.records.contact;
+        if (input.phone) f.phone = text(input.phone);
+        if (input.email) f.email = text(input.email);
+        if (f.phone === want.phone && f.email?.toLowerCase() === want.email) complete(w, "contact");
+      }
       if (f.id === w.registeredId) {
         for (const key of ["email", "language", "phone", "name"]) if (input[key]) f[key] = text(input[key]);
         if (input.email) f.preference = "Email";
@@ -49,28 +55,61 @@ function record(w, input) {
       }
       break;
     case "child": {
-      requireInput(f.id === w.registeredId, "Add the children to your newly registered family.");
+      const registering = f.id === w.registeredId;
+      const adding = f.id === w.records?.addchild.familyId;
+      const fixing = f.id === w.records?.fixchild.familyId;
+      requireInput(registering || adding || fixing, "This family's children need no changes.");
       requireInput(typeof input.dob === "string", "Enter a date of birth.");
       const dob = moment.tz(input.dob, "YYYY-MM-DD", true, w.zone);
       requireInput(dob.isValid() && !dob.isAfter(moment()), "Check the child's date of birth.");
       const i = input.child ?? f.children.length;
-      requireInput(
-        Number.isInteger(i) && i >= 0 && i <= f.children.length && i < 2,
-        "Register two children."
-      );
+      if (registering) {
+        requireInput(
+          Number.isInteger(i) && i >= 0 && i <= f.children.length && i < 2,
+          "Register two children."
+        );
+      } else if (adding) {
+        requireInput(i === 1, "Add the new baby as a second child.");
+      } else {
+        requireInput(i === 0, "Edit the existing child's record.");
+      }
       const name = text(input.name);
       requireInput(
         !f.children.some((c, j) => i !== j && c.name.toLowerCase() === name.toLowerCase()),
         "Check the sibling's name."
       );
+      const current = f.children[i];
       f.children[i] = {
+        traits: [],
+        history: [],
+        ...current,
         name,
         dob: input.dob,
         sex: ["F", "M"].includes(input.sex) ? input.sex : "",
-        language: input.language ? text(input.language) : "",
-        traits: [],
-        history: []
+        language: input.language ? text(input.language) : current?.language || ""
       };
+      for (const key of ["addchild", "fixchild"]) {
+        const want = w.records?.[key];
+        if (
+          want?.familyId === f.id &&
+          name.toLowerCase() === want.name.toLowerCase() &&
+          input.dob === want.dob &&
+          input.sex === want.sex
+        ) {
+          complete(w, key);
+        }
+      }
+      break;
+    }
+    case "merge": {
+      const want = w.records?.merge;
+      requireInput(f.id === want?.familyId && f.children.length === 2, "There is no duplicate to merge here.");
+      requireInput(input.keep === want.keep, "Choose the child record with sex and participation history as the master, then try again.");
+      const [kept, removed] = [f.children[input.keep], f.children[1 - input.keep]];
+      kept.history = [...new Set([...kept.history, ...removed.history])];
+      f.children = [kept];
+      for (const v of w.visits) if (v.familyId === f.id) v.child = 0;
+      complete(w, "merge");
       break;
     }
     case "conversation":
@@ -118,6 +157,10 @@ function record(w, input) {
       siblings(w, { assignments: pair, draft: input.note || f.draft || f.note || f.notes.at(-1) }, true);
       break;
     }
+    case "multistudy":
+      requireInput(f.id === w.multiId, "Book both studies for the child in this case.");
+      multistudy(w, input);
+      break;
     default:
       requireInput(false, "This operation is unavailable in training.");
   }

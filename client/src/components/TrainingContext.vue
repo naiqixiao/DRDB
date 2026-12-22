@@ -2,11 +2,14 @@
   <v-alert v-if="!w.studyId" density="compact" type="info"
     >Only registration is available until your lab has an eligible active study.</v-alert
   >
+  <v-alert v-else-if="w.practiceStudies" density="compact" type="info"
+    >Your lab has no eligible active study, so this session uses fictional practice studies.</v-alert
+  >
   <div class="guide">
     <v-select
       density="compact"
-      label="Practice scenario"
-      :items="tasks"
+      :label="activeGroup ? 'Practice scenario · ' + activeGroup : 'Practice scenario'"
+      :items="scenarioOptions"
       v-model="selected"
       hide-details
       @update:model-value="go"
@@ -87,6 +90,7 @@
 import { computed, ref, watch, onBeforeUnmount } from "vue";
 import api from "@/services/api";
 import { useMainStore } from "@/stores/mainStore";
+import moment from "moment-timezone";
 const props = defineProps({ session: Object, connected: Boolean, execute: Function, busy: Boolean });
 const store = useMainStore();
 const email = ref(store.user || ""),
@@ -115,20 +119,39 @@ async function verify() {
 const w = computed(() => props.session.workspace);
 const newReplies = computed(() => w.value.inbox?.filter(t => t.status === "new").length || 0);
 const tasks = computed(() =>
-  w.value.lessons.map(([value, title]) => ({
+  w.value.lessons.map(([value, title, group]) => ({
+    group,
     title: (w.value.done[value] ? "✓ " : "") + title,
     value,
     done: w.value.done[value],
     props: { disabled: !w.value.studyId && value !== "family" }
   }))
 );
+const scenarioOptions = computed(() => {
+  const groups = new Map();
+  for (const task of tasks.value) {
+    if (!groups.has(task.group)) groups.set(task.group, []);
+    groups.get(task.group).push(task);
+  }
+  return Array.from(groups, ([group, items]) => {
+    const available = items.filter(t => !t.props.disabled);
+    const progress = available.length
+      ? available.filter(t => t.done).length + "/" + available.length
+      : "Unavailable";
+    return [
+      { type: "subheader", title: group + " · " + progress, props: { disabled: true } },
+      ...items
+    ];
+  }).flat();
+});
 const next = computed(() => tasks.value.find(t => !t.done && !t.props.disabled));
 // Start new attempts in Family Communication. Resume the next task on later visits.
 const selected = ref(
   w.value.inbox?.length && !Object.keys(w.value.done).length ? "confirm" : next.value?.value || "family"
 );
+const activeGroup = computed(() => tasks.value.find(t => t.value === selected.value)?.group);
 const path = () =>
-  ["family", "withdraw", "siblings"].includes(selected.value)
+  ["family", "withdraw", "siblings", "multistudy", "contact", "addchild", "fixchild", "merge"].includes(selected.value)
     ? "/family"
     : ["recruit", "decline"].includes(selected.value)
     ? "/schedule"
@@ -167,7 +190,40 @@ const brief = computed(() => {
       "The schedule has been updated. Return to Family Communication to resolve the reply.",
       "You can send a practice reply first. Your message stays in this workspace."
     ];
+  const reported = key => data.records?.[key] || {};
+  const born = key => moment(reported(key).dob).format("MMMM D, YYYY");
   return {
+    contact: [
+      family(reported("contact").familyId) +
+        " has a new phone number, " +
+        reported("contact").phone +
+        ", and a new email, " +
+        reported("contact").email +
+        ".",
+      "Search for the family, choose Edit Family, replace both values and save."
+    ],
+    addchild: [
+      family(reported("addchild").familyId) +
+        " had a baby: " +
+        reported("addchild").name +
+        ", a girl born " +
+        born("addchild") +
+        ".",
+      "Open the family and choose Add Child. Enter the name, sex and date of birth, then save."
+    ],
+    fixchild: [
+      family(reported("fixchild").familyId) +
+        " says their daughter’s name is spelled " +
+        reported("fixchild").name +
+        " and she was born " +
+        born("fixchild") +
+        ".",
+      "Open the family, use the menu on the child’s card and choose Edit. Correct the record instead of adding another."
+    ],
+    merge: [
+      family(reported("merge").familyId) + " has the same child entered twice. Merge the two records.",
+      "Choose Merge Duplicate Children. Keep the record with the sex and participation history as the master."
+    ],
     family: [
       "Register a fictional caregiver and two children. Record home language, an email address and a note about contact preferences.",
       "Search by Caregiver Name first. Use that same name for the new record. Add both children and save a note or conversation."
@@ -211,6 +267,10 @@ const brief = computed(() => {
     siblings: [
       "Practice Maple needs consecutive morning visits for Mia and Leo. Assign different studies and an experimenter for each visit, then draft one confirmation.",
       "Open the family. Schedule each child separately on the same day at 9 and 10 or 10 and 11. Save the combined draft as a family note."
+    ],
+    multistudy: [
+      "Practice Juniper can only make one trip. Book at least two studies Nora is eligible for into the same visit.",
+      "Open the family and schedule Nora. Pick a study, add a second one with Nora’s button under Additional appointment(s), assign an experimenter to each, then choose a free future time."
     ]
   }[selected.value];
 });

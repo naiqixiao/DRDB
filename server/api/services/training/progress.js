@@ -1,4 +1,4 @@
-const { lessons } = require("./curriculum");
+const { lessons, casesFor } = require("./curriculum");
 const db = require("../../models/DRDB");
 const { requireInput } = require("./scenarios");
 const { Op } = require("sequelize");
@@ -36,6 +36,8 @@ async function archive(session, workspace, transaction) {
       milestones: {
         ...milestones({ ...workspace.done, ...workspace.earned }),
         ...(workspace.curriculum ? { curriculum: 1 } : {}),
+        ...(workspace.multiId ? { multiStudy: true } : {}),
+        ...(workspace.records ? { recordCases: true } : {}),
         ...(workspace.practiceOffers ? { practiceOffers: true } : {})
       },
       lastActivityAt: session.lastActivityAt,
@@ -52,13 +54,13 @@ function attempt(row) {
   const saved = live ? workspace : parse(row.milestones);
   const practiceOffers = !!saved?.practiceOffers;
   const done = milestones(live ? { ...workspace?.done, ...workspace?.earned } : saved);
-  const tasks = (saved?.curriculum ? lessons : exercises).map(([key, title]) => {
+  const tasks = (saved?.curriculum ? casesFor(saved) : exercises).map(([key, title, group]) => {
     const available =
       ["history", "family"].includes(key) ||
       (hasStudy && (key !== "offer" || practiceOffers || row.level === "full"));
     const completedAt =
       key === "change" ? done.move && done.cancel && [done.move, done.cancel].sort().pop() : done[key];
-    return { key, title, available, completedAt: (available && completedAt) || null };
+    return { key, title, group, available, completedAt: (available && completedAt) || null };
   });
   const count = tasks.filter(t => t.completedAt).length;
   const total = tasks.filter(t => t.available).length;

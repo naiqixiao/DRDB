@@ -197,7 +197,7 @@ Save the new time, experimenter and note. Verify the original hour is free,
 confirm the new time in a practice reply and **Resolve**. Use **Show hint**
 if you lose your place. Try **Practice again** to repeat the scenario.
 
-Ten scenarios — families, scheduling, contact decisions and visit outcomes —
+Fifteen scenarios — families and their records, scheduling, contact decisions and visit outcomes —
 run inside DRDB with no Google account; only the actions they need are
 simulated. The optional offer exercise sends a real time-offer form to an
 inbox the trainee verifies first. **Pause** saves an attempt mid-scenario,
@@ -216,7 +216,7 @@ select **View** for exercises, timestamps and earlier attempts. The report
 shows names, attempts, dates and completed exercises — never the trainee’s
 drafts or notes — so it records activity, not readiness. Use the unfinished
 scenario to ask “Which step would be useful to walk through together?”
-Check the last completion date too. A member can finish all ten scenarios
+Check the last completion date too. A member can finish all the scenarios
 and later start another attempt. When training ends, resets or
 expires, DRDB keeps a separate **TrainingResult** summary (lab, personnel,
 session and timestamps; no practice content or inbox address).
@@ -958,7 +958,7 @@ DRDB does not save the summary or apply schedule changes automatically.
 **Admins, PIs and lab managers** can manage their own lab’s dedicated account
 under **Settings → Training Google account**. They can connect, test, reconnect
 or disconnect the account and review pending cleanup jobs. Trainees can complete
-all ten exercises without access to the account.
+all the exercises without access to the account.
 
 1. In-app practice works after the backend schema upgrade. DRDB synchronizes
    the session model and patches existing Family tables at startup. For an
@@ -1019,8 +1019,9 @@ flags to reuse practice families, or bulk-delete by name. Reconcile unexpected
 counts against the backup before any separate archival or deletion. New demo
 seeds and training attempts create no shared practice families. Earlier five-
 and six-exercise checklists retain their original completion rules, and both
-delivery routes count toward the same ten scenarios; a limited session without
-an eligible study cannot earn completion. A lab with exactly one eligible study
+delivery routes count toward the same scenario list; a limited session without
+an eligible study cannot earn completion. New sessions in a lab without one use
+fictional practice studies, kept inside the trainee's workspace. A lab with exactly one eligible study
 receives a fictional second study so sibling scheduling stays practisable.
 
 Run the regression suites with `cd server && npm test -- --runInBand training`

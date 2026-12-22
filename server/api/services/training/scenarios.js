@@ -1,4 +1,4 @@
-const { lessons, outcomes } = require("./curriculum");
+const { lessons, outcomes, recordCases, casesFor } = require("./curriculum");
 const moment = require("moment-timezone");
 const {
   getParticipationGroups,
@@ -85,6 +85,14 @@ function reason(child, study, zone) {
   return "";
 }
 
+// Stand-ins for a lab with no usable study. Their age windows overlap, so one
+// child can be booked into both and two siblings can each take one.
+const practiceStudies = () =>
+  [
+    [-11, "Practice word learning", "Behavioural"],
+    [-12, "Practice looking time", "EyeTracking"]
+  ].map(([id, name, type]) => ({ id, name, type, ages: [[6, 24]], rules: [], only: [], exclude: [] }));
+
 function seed({ studies, staff, zone }, level) {
   const now = moment.tz(zone);
   const time = (d, hour) =>
@@ -160,18 +168,24 @@ function seed({ studies, staff, zone }, level) {
   });
   first.notes.push("Parent prefers weekday mornings. Ask about parking when confirming.");
   family("Practice Cedar").blocked = true;
-  for (const study of studies) {
-    if (!validateParticipationGroups(study.rules)) continue;
+  function recruitFamily(study) {
+    if (!validateParticipationGroups(study.rules)) return;
     const [low, high] = study.ages[0] || [6, 24];
     const row = family("Practice " + study.name, Math.floor((low + high) * 15.25), study);
     if (reason(row.children[0], study, zone)) {
       w.families.pop();
-      continue;
+      return;
     }
     row.target = study.id;
     if (!w.studyId) w.studyId = study.id;
   }
-  if (!w.studyId) return w;
+  studies.forEach(recruitFamily);
+  if (!w.studyId) {
+    studies = practiceStudies();
+    w.studies = studies;
+    w.practiceStudies = true;
+    studies.forEach(recruitFamily);
+  }
   const template = w.families.find(f => f.target === w.studyId);
   const study = studies.find(s => s.id === w.studyId);
   const older = family(
@@ -242,11 +256,75 @@ function seed({ studies, staff, zone }, level) {
       sibling.children[1] = candidate;
   }
   w.siblingId = sibling.id;
+  // One child who qualifies for at least two studies, booked in a single visit.
+  const multi = family("Practice Juniper");
+  multi.children = [{ ...template.children[0], name: "Nora" }];
+  if (!w.studies.some(s => s.id !== study.id && !reason(multi.children[0], s, zone))) {
+    w.studies = [...w.studies, { ...study, id: -2, name: "Fictional second study" }];
+  }
+  multi.notes.push("Parent prefers one trip. Book two studies Nora can do into the same visit.");
+  w.multiId = multi.id;
+
+  // Families whose records need maintenance, with the values the parent reports.
+  const ago = days =>
+    now
+      .clone()
+      .subtract(days, "days")
+      .format("YYYY-MM-DD");
+  function household(name, children, message) {
+    const row = family(name);
+    row.children = children.map(c => ({ traits: [], history: [], sex: "F", language: "English", ...c }));
+    row.notes.push(message);
+    return row;
+  }
+  const aspen = household(
+    "Practice Aspen",
+    [{ name: "June", dob: ago(500) }],
+    "Parent called: they have a new phone number and email address."
+  );
+  const poplar = household(
+    "Practice Poplar",
+    [{ name: "Theo", dob: ago(900), sex: "M" }],
+    "Parent emailed: there is a new baby in the family."
+  );
+  const alder = household(
+    "Practice Alder",
+    [{ name: "Mya", dob: ago(400) }],
+    "Parent says the child's name and birth date are wrong in our records."
+  );
+  const linden = household(
+    "Practice Linden",
+    [
+      { name: "Owen", dob: ago(600), sex: "", language: "" },
+      { name: "Owen", dob: ago(600), sex: "M", history: [study.id] }
+    ],
+    "Owen appears twice. One entry is incomplete."
+  );
+  // The complete Owen record has the past visit, so it shows in the merge dialog.
+  w.visits.push({
+    id: w.visits.length + 1,
+    familyId: linden.id,
+    child: 1,
+    studyId: study.id,
+    staffId: staff[0]?.id,
+    status: "Confirmed",
+    time: time(-30, 10),
+    completed: true
+  });
+  w.records = {
+    contact: { familyId: aspen.id, phone: "5555550142", email: "aspen.new@example.invalid" },
+    addchild: { familyId: poplar.id, name: "Lily", dob: ago(120), sex: "F" },
+    fixchild: { familyId: alder.id, name: "Maya", dob: ago(430), sex: "F" },
+    merge: { familyId: linden.id, keep: 1 }
+  };
   template.notes.push("Last call went to voicemail. Parent asked for a callback about the study.");
   w.originals = {
     history: [...template.children[0].history],
     slots: w.slots,
-    visits: w.visits.map(v => ({ ...v }))
+    visits: w.visits.map(v => ({ ...v })),
+    records: Object.fromEntries(
+      recordCases.map(key => [key, JSON.parse(JSON.stringify(w.families[w.records[key].familyId - 1]))])
+    )
   };
   return w;
 }
@@ -255,7 +333,14 @@ function eligible(w, family, childIndex, study) {
   if (family.blocked) return "Do not contact";
   if (family.nextContact > moment.tz(w.zone).format("YYYY-MM-DD"))
     return "Contact paused until " + family.nextContact;
-  if (w.visits.some(v => v.familyId === family.id && v.child === childIndex && v.studyId === study.id))
+  if (
+    w.visits.some(
+      v =>
+        v.familyId === family.id &&
+        v.child === childIndex &&
+        (v.studyId === study.id || v.more?.some(a => a.studyId === study.id))
+    )
+  )
     return "Already contacted";
   return reason(family.children[childIndex], study, w.zone);
 }
@@ -323,6 +408,13 @@ function retry(w, key) {
     delete family.note;
     delete family.draft;
     family.notes = [];
+  } else if (key === "multistudy") {
+    w.visits = w.visits.filter(v => v.familyId !== w.multiId);
+  } else if (recordCases.includes(key)) {
+    const original = w.originals.records[key];
+    w.families[original.id - 1] = JSON.parse(JSON.stringify(original));
+    const theirs = v => v.familyId === original.id;
+    w.visits = [...w.visits.filter(v => !theirs(v)), ...w.originals.visits.filter(theirs).map(v => ({ ...v }))];
   } else if (key === "family") {
     w.families = w.families.filter(f => f.id !== w.registeredId);
     delete w.registeredId;
@@ -424,7 +516,10 @@ function view(w) {
   return {
     ...data,
     ...(w.curriculum
-      ? { lessons, outcomes: Object.fromEntries(Object.entries(outcomes).map(([key, [id]]) => [key, id])) }
+      ? {
+          lessons: casesFor(w),
+          outcomes: Object.fromEntries(Object.entries(outcomes).map(([key, [id]]) => [key, id]))
+        }
       : {}),
     families: w.families.map(f => ({
       ...f,

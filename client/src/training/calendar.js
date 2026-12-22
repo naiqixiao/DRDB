@@ -11,14 +11,19 @@ export function roomEvents(w) {
   add(w.busy, { id: "practice-room-busy", kind: "calendar", status: "Busy", title: "Room maintenance" });
   for (const visit of w.visits) {
     const family = w.families.find(f => f.id === visit.familyId);
-    const study = w.studies.find(s => s.id === visit.studyId)?.name;
+    const assignments = [visit, ...(visit.more || [])].map(a => ({
+      study: w.studies.find(s => s.id === a.studyId)?.name,
+      staff: w.staff.find(p => p.id === a.staffId)?.name
+    }));
+    const studies = assignments.map(a => a.study);
     const details = {
       visitId: visit.id,
       family: family.name,
       child: family.children[visit.child].name,
-      title: study,
-      studies: [study],
-      staff: w.staff.find(p => p.id === visit.staffId)?.name
+      title: studies.join(" + "),
+      studies,
+      assignments,
+      staff: [...new Set(assignments.map(a => a.staff).filter(Boolean))].join(", ")
     };
     if (visit.status === "Confirmed") {
       add(visit.time, {

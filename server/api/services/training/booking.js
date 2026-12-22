@@ -350,6 +350,42 @@ function siblings(w, input, incremental = false) {
   if (family.confirmation) complete(w, "siblings");
 }
 
+function multistudy(w, input) {
+  const family = w.families.find(f => f.id === w.multiId);
+  requireInput(w.curriculum && family, "Start a new training session to practice this case.");
+  requireInput(!w.done.multistudy, "This visit is already booked.", 409);
+  const items = input.appointments;
+  requireInput(
+    Array.isArray(items) && items.length >= 2,
+    "Add a second study to the same visit before confirming."
+  );
+  requireInput(new Set(items.map(a => a.studyId)).size === items.length, "Choose different studies.");
+  for (const item of items) {
+    const study = w.studies.find(s => s.id === item.studyId);
+    requireInput(study && !eligible(w, family, 0, study), "Check the child's eligibility for each study.");
+    requireInput(w.staff.some(p => p.id === item.staffId), "Assign an experimenter to each study.");
+  }
+  const time = future(input.time);
+  requireInput(
+    !overlaps(time, w.busy) &&
+      !w.visits.some(v => v.status === "Confirmed" && v.time && overlaps(time, v.time)) &&
+      !(w.awaiting && w.slots.some(t => overlaps(time, t))) &&
+      !(w.response && !w.done.confirm && overlaps(time, w.response)),
+    "The practice room is occupied."
+  );
+  const [first, ...more] = items.map(({ studyId, staffId }) => ({ studyId, staffId }));
+  w.visits.push({
+    id: Math.max(...w.visits.map(v => v.id)) + 1,
+    familyId: family.id,
+    child: 0,
+    ...first,
+    more,
+    time,
+    status: "Confirmed"
+  });
+  complete(w, "multistudy");
+}
+
 async function book(w, input, google) {
   if (input.action === "retry") {
     if (input.scenario === "confirm" && w.curriculum && w.done.confirm && w.visits[0].event) {
@@ -454,4 +490,4 @@ async function book(w, input, google) {
     complete(w, "move");
   }
 }
-module.exports = { googleOps, book, siblings };
+module.exports = { googleOps, book, siblings, multistudy };

@@ -76,8 +76,11 @@
               <strong>{{ selected.title }} · {{ selected.status }}</strong>
               <div>{{ format(selected.start) }} – {{ time(selected.end) }}</div>
               <div v-if="selected.family">
-                {{ selected.family }} · {{ selected.child }} · {{ selected.staff || "Unassigned" }} · Booking
-                #{{ selected.visitId }}
+                {{ selected.family }} · {{ selected.child }} · Booking #{{ selected.visitId }}
+                <div v-for="(assignment, index) in selected.assignments" :key="index">
+                  {{ selected.assignments.length > 1 ? assignment.study : "Experimenter" }} ·
+                  {{ assignment.staff || "Unassigned" }}
+                </div>
               </div>
             </div>
             <v-spacer />

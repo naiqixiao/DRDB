@@ -49,8 +49,8 @@ export function project(w, profile) {
     const base = {
       id: f.id,
       NamePrimary: f.name,
-      Email: f.id === w.registeredId ? f.email || "" : "family" + f.id + "@example.invalid",
-      Phone: f.id === w.registeredId ? f.phone || "" : "5555550100",
+      Email: f.email ?? (f.id === w.registeredId ? "" : "family" + f.id + "@example.invalid"),
+      Phone: f.phone ?? (f.id === w.registeredId ? "" : "5555550100"),
       LanguagePrimary: f.id === w.registeredId ? f.language || "" : "English",
       Note: f.note || "",
       NextContactDate: f.nextContact,
@@ -90,6 +90,7 @@ export function project(w, profile) {
           })),
         ...visits
           .filter(v => v.child === i)
+          .flatMap(v => [v, ...(v.more || []).map(extra => ({ ...v, ...extra }))])
           .map(v => ({
             FK_Study: v.studyId,
             FK_Schedule: v.id,
@@ -109,19 +110,20 @@ export function project(w, profile) {
         [5, 9, 10].includes(v.id) && ["Interested", "Left a message", "Follow up later"].includes(v.status)
           ? "TBD"
           : v.status;
-      const app = {
-        id: v.id,
+      // A visit can cover several studies. Each one is its own appointment.
+      const apps = [v, ...(v.more || [])].map((a, i) => ({
+        id: i ? v.id * 100 + i : v.id,
         FK_Family: f.id,
-        FK_Study: v.studyId,
+        FK_Study: a.studyId,
         FK_Child: kids[v.child].id,
         FK_Schedule: v.id,
         calendarEventId: v.status === "Confirmed" && v.time ? eventId(v.id) : null,
         Child: kids[v.child],
-        Study: studies.find(s => s.id === v.studyId),
+        Study: studies.find(s => s.id === a.studyId),
         Family: base,
-        PrimaryExperimenter: personnel.filter(p => p.id === v.staffId),
+        PrimaryExperimenter: personnel.filter(p => p.id === a.staffId),
         SecondaryExperimenter: []
-      };
+      }));
       return {
         id: v.id,
         FK_Family: f.id,
@@ -130,7 +132,7 @@ export function project(w, profile) {
         AppointmentTime: v.time,
         Note: v.reason || f.note || "",
         Completed: Number(!!v.completed),
-        Appointments: [app],
+        Appointments: apps,
         DeferredUntil: v.id === 10 ? f.nextContact : null,
         DeferredNote: v.id === 10 ? f.notes[0] : null,
         createdAt: new Date().toISOString()
@@ -271,7 +273,7 @@ export function practiceClient(bridge) {
           if ((p.id && +p.id !== s.id) || !matches(s.Family, { ...p, id: null })) return false;
           if (
             (p.Status?.length && !p.Status.includes(s.Status)) ||
-            (p.StudyName?.length && !p.StudyName.includes(s.Appointments[0].FK_Study))
+            (p.StudyName?.length && !s.Appointments.some(a => p.StudyName.includes(a.FK_Study)))
           )
             return false;
           const day = local(s.AppointmentTime, w.zone)?.slice(0, 10);
@@ -316,6 +318,14 @@ export function practiceClient(bridge) {
         reason: p.NextContactNote
       });
       return { id: p.id || bridge.read().registeredId };
+    }
+    if (path === "child/merge") {
+      const [other] = p.secondaryChildIds;
+      const familyId = Math.floor(p.primaryChildId / 10);
+      if (p.secondaryChildIds.length !== 1 || Math.floor(other / 10) !== familyId)
+        fail("Merge two records from the same family.");
+      await record("merge", familyId, { keep: p.primaryChildId % 10 });
+      return {};
     }
     if (path === "child/add" || path === "child/") {
       await record("child", p.FK_Family, {
@@ -382,6 +392,14 @@ export function practiceClient(bridge) {
         time: time(p.AppointmentTime),
         note: p.Note
       };
+      if (familyId === w.multiId && p.Status === "Confirmed") {
+        if (p.Appointments.some(x => x.FK_Child !== a.FK_Child)) fail("Book this visit for one child.");
+        await record("multistudy", familyId, {
+          time: details.time,
+          appointments: p.Appointments.map(x => ({ studyId: x.FK_Study, staffId: x.Experimenters?.[0] }))
+        });
+        return read().schedules.find(s => s.FK_Family === familyId);
+      }
       if (p.Appointments.length !== 1) fail("Schedule one child per hour.");
       if (familyId === w.siblingId && p.Status === "Confirmed") await record("sibling", familyId, details);
       else if (path === "schedule/add" && p.Status === "TBD") await save({ action: "recruit", ...details });
@@ -402,9 +420,10 @@ export function practiceClient(bridge) {
     }
     if (path.startsWith("cal/appointments/")) {
       const id = Number(path.split("/").at(-1));
-      const visit = w.visits.find(v => v.id === id);
+      // Extra studies in a visit use appointment ids of visit id * 100 + n.
+      const visit = w.visits.find(v => v.id === (id < 100 ? id : Math.floor(id / 100)));
       if (!visit) fail("Unknown practice visit.");
-      const event = roomEvents(w).find(e => e.id === eventId(id));
+      const event = visit && roomEvents(w).find(e => e.id === eventId(visit.id));
       return {
         practice: true,
         eventId: event?.id || null,

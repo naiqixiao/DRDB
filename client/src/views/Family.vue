@@ -1393,6 +1393,7 @@ import { useMainStore } from "@/stores/mainStore";
 import moment from "moment-timezone";
 
 export default {
+  inject: { practiceInbox: { default: null } },
   components: {
     ChildInfo,
     ChildScroller,
@@ -1792,7 +1793,7 @@ export default {
       const confirmed = await this.$refs.confirmD.open(
         "Confirm Child Merge",
         `${confirmLines}\n\nThis cannot be undone.`,
-        { color: "warning" }
+        { color: "warning", noconfirm: false }
       );
       if (!confirmed) return;
 
@@ -1811,7 +1812,8 @@ export default {
         await this.updateFamilyAppointment();
       } catch (error) {
         console.error("Child merge failed", error);
-        this.$refs.confirmD.open("Error", "Failed to merge children.", {
+        const guidance = this.practiceInbox && error.response?.data?.message;
+        this.$refs.confirmD.open("Error", guidance || "Failed to merge children.", {
           color: "error",
           noconfirm: true,
         });
