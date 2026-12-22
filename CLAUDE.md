@@ -17,7 +17,7 @@ DRDB (Developmental Research Database) is a laboratory management system for dev
 
 | Command | Directory | Description |
 | --- | --- | --- |
-| `npm start` | `server/` | Start backend with nodemon (port 3000) |
+| `npm start` | `server/` | Start backend with `node server.js` (port 3000, no auto-reload) |
 | `npm test` | `server/` | Run Jest tests (`NODE_ENV=test`) |
 | `npm run dev` | `client/` | Start Vite dev server (port 5173) |
 | `npm run build` | `client/` | Build for production (outputs to `client/dist`) |
@@ -25,7 +25,7 @@ DRDB (Developmental Research Database) is a laboratory management system for dev
 
 No project-level linting or formatting configs exist. Prettier is a server devDependency but has no config file or script entry.
 
-**Note:** There are two timezone env vars: `TZ` (read by `config/general.js` for DB connection) and `TIMEZONE` (read by `jobs/scheduler.js` as cron job fallback). For consistency, set both to the same value.
+**Note:** Set the timezone with `TIMEZONE`. `config/general.js` uses it for the DB connection and overwrites `process.env.TZ` with it at startup; it is also the cron job fallback.
 
 ## Backend Architecture
 
@@ -48,7 +48,7 @@ No project-level linting or formatting configs exist. Prettier is a server devDe
 **Cron jobs:** Defined in `server/jobs/scheduler.js` as `SCHEDULED_JOBS` array (`EDITABLE_JOB_IDS` lists the editable ones):
 - **Editable (lab-scoped):** `family-reminders`, `experimenter-reminders`, `auto-completion-prompt`, `auto-rejection-prompt`, `availability-resume-prompt` — can be enabled/disabled and rescheduled per-lab via `/api/jobs`. Settings persisted in `ScheduledJobSetting` model.
 - **Lab-scoped, not editable:** `weekly-activity-report` (Mondays 05:00).
-- **Pollers:** `family-email-replies` (every 5 min), `schedule-time-offers` (every 10 min).
+- **Pollers:** `family-email-replies` and `schedule-time-offers` (every 5 min), `training-maintenance` (every 10 min), `schedule-email-recovery` (every 15 min).
 - **Global (nightly maintenance):** `update-child-ages`, `past-appt-completion`, `reset-rtu-counters`, `release-old-families`, `auto-retire-personnel`, `update-study-summaries` — cannot be edited.
 
 Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `process.env.TIMEZONE` > `"America/Toronto"`.
@@ -74,6 +74,8 @@ Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `p
 /api/cal               — Google Calendar integration
 /api/gmail             — Gmail integration
 /api/family-email-replies — tracked family email replies
+/api/family-emails     — family email history
+/api/training          — training (practice) workspaces
 /api/schedule-offers   — offered appointment times (Google Forms)
 /api/extAPIs           — external API proxies
 /api/feedback          — feedback submissions
@@ -144,15 +146,14 @@ See `server/.env.example` for the full list with defaults. Core variables:
 | --- | --- | --- |
 | `JWT_KEY` | *(required)* | Secret for signing JWT tokens |
 | `URL` | `http://localhost:8080` | Public URL included in account emails |
-| `TZ` | `'America/Toronto'` | Timezone for DB connection |
-| `TIMEZONE` | *(falls back to `TZ`)* | Timezone for cron jobs |
+| `TIMEZONE` | `'America/Toronto'` | Timezone for DB connection and cron fallback |
 | `DB_NAME` | `'DRDB'` | Database name |
-| `DB_USER` | `'root'` | Database user |
+| `DB_USER` | `'drdb'` | Database user |
 | `DB_PASS` | `''` | Database password |
 | `DB_HOST` | `'localhost'` | Database host |
 | `DB_DIALECT` | `'mariadb'` | Database dialect |
-| `FRONTEND_URL` | `'example URL'` | CORS allowed origins (comma-separated) |
-| `port` | `3000` | Server listen port |
+| `FRONTEND_URL` | `http://localhost:8080` | CORS allowed origins (comma-separated) |
+| `PORT` (or `port`) | `3000` | Server listen port |
 
 AI feature variables (`AI_PROVIDER`, `LOCAL_LLM_BASE_URL`/`LOCAL_LLM_MODEL`, `AI_EMAIL_ENABLED`,
 `AI_FAMILY_SUMMARY_ENABLED`, etc.) are documented separately in
