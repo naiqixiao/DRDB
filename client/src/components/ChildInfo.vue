@@ -75,11 +75,14 @@
 
           <v-card-actions class="pa-4 pt-0" style="position: relative; z-index: 1;">
             <v-btn block color="#F59E0B" variant="flat" class="text-white font-weight-bold"
-              :disabled="potentialStudies(child).potentialStudyList.length < 1" @click.stop="Schedule(child, index)"
+              :disabled="!!bookedWithLab || potentialStudies(child).potentialStudyList.length < 1" @click.stop="Schedule(child, index)"
               prepend-icon="mdi-calendar-plus">
               Schedule Study
             </v-btn>
           </v-card-actions>
+          <div v-if="bookedWithLab" class="px-4 pb-2 text-caption text-muted">
+            Booked with {{ bookedWithLab }}. Check with that lab before scheduling.
+          </div>
 
           <!-- Why can't this child be scheduled / which studies are excluded -->
           <div class="px-4 pb-3 flex-shrink-0" style="position: relative; z-index: 1;">
@@ -240,7 +243,8 @@ export default {
   props: {
     Children: Array,
     familyId: Number,
-    currentFamily: Object
+    currentFamily: Object,
+    bookedWithLab: { type: String, default: "" }
   },
   data: () => ({
     dialogSchedule: false,

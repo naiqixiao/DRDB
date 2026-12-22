@@ -284,6 +284,7 @@ exports.search = asyncHandler(async (req, res) => {
       { model: model.conversations, separate: true },
       familyService.childInclude(),
       familyService.scheduleInclude(true),
+      { model: model.lab, attributes: ["LabName"] },
     ],
   });
 
@@ -413,6 +414,7 @@ exports.followupSearch = asyncHandler(async (req, res) => {
         // Full history: the follow-up filter only selects which families
         // appear (familyIds), not which of their schedules are returned.
         familyService.scheduleInclude(true),
+        { model: model.lab, attributes: ["LabName"] },
       ],
       order: [[Sequelize.fn('RAND')]],
     });

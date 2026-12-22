@@ -208,6 +208,10 @@
                         @click="copyToClipboard(String(currentFamily.id))"
                       ></v-btn>
                     </div>
+                    <div v-if="bookedWithLab" class="d-flex align-start text-subtitle-2 text-error mt-1" style="gap: 4px">
+                      <v-icon size="16">mdi-lock</v-icon>
+                      <span>Booked with {{ bookedWithLab }}</span>
+                    </div>
                   </div>
                 </div>
 
@@ -900,6 +904,7 @@
               :Children="currentFamily.Children"
               :familyId="currentFamily.id ? parseInt(currentFamily.id) : null"
               :currentFamily="currentFamily"
+              :bookedWithLab="bookedWithLab"
               @newSchedule="updateFamilyAppointment"
               @childAdded="updateFamilyAppointment"
             ></ChildInfo>
@@ -2316,6 +2321,12 @@ export default {
   },
 
   computed: {
+    // Name of the other lab holding this family, or "" if ours or nobody's.
+    bookedWithLab() {
+      const { AssignedLab, Lab } = this.currentFamily || {};
+      if (!AssignedLab || Number(AssignedLab) === Number(this.store.lab)) return "";
+      return Lab?.LabName || "another lab";
+    },
     showFamilySearchPagination() {
       return this.familySearchActive && this.familySearchTotal > 0;
     },
