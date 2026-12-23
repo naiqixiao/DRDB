@@ -150,6 +150,27 @@ function buildFamilyReminderBody(schedule, timeZone, { opening: personalOpening 
 }
 
 /**
+ * Build a sample study invitation for the settings preview and test send.
+ * Staff compose real invitations in client/src/components/emailComponent.vue
+ * ("Introduction"); keep the wording here the same.
+ */
+function buildInvitationBody({ parentName, childName, study, lab, sender }, { opening: personalOpening = "" } = {}) {
+  const child = escapeHtml(childName);
+  const labName = escapeHtml(lab.LabName);
+  return {
+    subject: study.IntroductionEmailSubject?.trim() || `An eligible study for ${childName}`,
+    body: `<p>Dear ${escapeHtml(parentName)},</p>${personalOpening}`
+      + `<p>We are ${labName}. We would love to have you and ${child} to participate in our study.</p>`
+      + "<p>Here is the information about the study:</p><p><strong>Here is what this study is about:</strong></p>"
+      + (study.Description || "")
+      + (study.StudyType === "Online"
+        ? "<p>This study is an online study. You can participate at home! :)</p>" : lab.TransportationInstructions || "")
+      + (lab.EmailClosing || "")
+      + `<p>Best,<br>${escapeHtml(sender.name)}<br>${escapeHtml(sender.role)}<br>${labName}</p>`,
+  };
+}
+
+/**
  * Build the manual reminder body (sent to the lab when the family has no email).
  * Returns { to, subject, body }.
  */
@@ -501,6 +522,7 @@ function buildAvailabilityResumeBody(researcherName, scheduleList) {
 
 module.exports = {
   buildFamilyReminderBody,
+  buildInvitationBody,
   buildManualReminderBody,
   buildCompletionReminderBody,
   buildRejectionReminderBody,

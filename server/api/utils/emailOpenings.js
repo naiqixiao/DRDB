@@ -15,6 +15,8 @@ const LOYAL_FAMILY_VISITS = 3;
 
 // priority: lower wins. audience: who may receive it. needs: placeholders the variants use.
 // intent: plain-language brief for the AI variant generator (never contains personal data).
+// invitationVariants: wording for study invitations, where no visit is booked yet. Moments
+// without it use the same wording in invitations as in family reminders.
 const MOMENTS = [
   // ── Family-specific ──────────────────────────────────────────────
   {
@@ -56,12 +58,20 @@ const MOMENTS = [
       "It's lovely to welcome your family back.",
       "We're glad your family is joining us again.",
     ],
+    invitationVariants: [
+      "It's been a while, and we hope your family is doing well.",
+      "Thank you for taking part in our research before. We hope you've all been well.",
+    ],
   },
   {
     id: "familyLoyal", priority: 3.5, audience: ["family"], needs: [],
     intent: "The family has taken part many times. Thank them in general terms for being a regular part of the lab. Do not state counts.",
     variants: [
       "Thank you for taking part again.",
+      "We appreciate your family's continued support.",
+    ],
+    invitationVariants: [
+      "Thank you for taking part in our studies before.",
       "We appreciate your family's continued support.",
     ],
   },
@@ -216,6 +226,10 @@ const MOMENTS = [
       "We hope December is off to a good start.",
       "Thank you for making time for us this December.",
     ],
+    invitationVariants: [
+      "We hope December is off to a good start.",
+      "We hope your December is going well.",
+    ],
   },
   {
     id: "winterHoliday", priority: 4, audience: ["family", "student"], needs: [], window: [[12, 15, 12, 31]],
@@ -296,19 +310,27 @@ function nearestBirthday(children, today) {
 }
 
 // ── Moment selection and wording ────────────────────────────────────
+// Audiences: "family" (reminder of a booked visit), "invitation" (a family being invited
+// to a study, nothing booked) and "student". Invitations share the family moments.
+const isFamily = (audience) => audience === "family" || audience === "invitation";
+// AI pools are shared with reminders, so invitations skip lines that assume a booked visit.
+const IMPLIES_VISIT = /\b(again|join\w*|mak\w* time|tak\w* part|see(ing)? you|welcom\w*|thank\w*)\b/i;
+const wordingFor = (audience, moment) => (audience === "invitation" && moment.invitationVariants) || moment.variants;
+
 function activeMoments({ audience, facts = {}, now = new Date(), timeZone }) {
   const today = todayParts(now, timeZone);
   const active = [];
   const add = (id, vars = {}) => active.push({ moment: MOMENT_BY_ID[id], vars });
 
-  if (audience === "family") {
+  if (isFamily(audience)) {
     const birthday = nearestBirthday(facts.children, today);
     if (birthday) {
       const vars = { childName: birthday.name, childId: birthday.childId };
       add(birthday.offset === 0 ? "birthdayToday" : birthday.offset > 0 ? "birthdayUpcoming" : "birthdayRecent", vars);
     }
     const visits = facts.completedVisits;
-    if (visits === 0) add("familyFirstVisit");
+    // Being invited is not a first visit, so new families get a seasonal line instead.
+    if (visits === 0) { if (audience === "family") add("familyFirstVisit"); }
     else if (visits > 0 && facts.daysSinceLastVisit >= LONG_TIME_NO_SEE_DAYS) add("familyLongTimeNoSee");
     else if (visits >= LOYAL_FAMILY_VISITS) add("familyLoyal");
   } else if (audience === "student") {
@@ -317,12 +339,12 @@ function activeMoments({ audience, facts = {}, now = new Date(), timeZone }) {
   }
 
   for (const moment of MOMENTS) {
-    if (!moment.audience.includes(audience) || active.some((entry) => entry.moment === moment)) continue;
+    if (!moment.audience.includes(isFamily(audience) ? "family" : audience) || active.some((entry) => entry.moment === moment)) continue;
     if (moment.window ? inWindows(moment.window, today) : moment.weekday === today.weekday) add(moment.id);
   }
   return active
     .sort((a, b) => a.moment.priority - b.moment.priority)
-    .slice(0, audience === "family" ? 1 : MAX_MOMENTS);
+    .slice(0, isFamily(audience) ? 1 : MAX_MOMENTS);
 }
 
 function hashSeed(value) {
@@ -389,7 +411,7 @@ function validateVariant(text, moment) {
 }
 
 function allowGeneratedWording(audience, moment) {
-  return audience !== "family" || Object.hasOwn(SEASON_CUES, moment.id);
+  return !isFamily(audience) || Object.hasOwn(SEASON_CUES, moment.id);
 }
 
 /**
@@ -400,10 +422,11 @@ function allowGeneratedWording(audience, moment) {
 function composeOpening({ audience, facts, now = new Date(), timeZone, seed = "", pools = {} }) {
   if (!enabled()) return "";
   const sentences = activeMoments({ audience, facts, now, timeZone }).map(({ moment, vars }, index) => {
-    const handwritten = moment.variants.filter((variant) => fillable(variant, vars));
+    const handwritten = wordingFor(audience, moment).filter((variant) => fillable(variant, vars));
     // Keep claims about a particular family entirely in reviewed copy.
     const ai = !allowGeneratedWording(audience, moment)
-      ? [] : (pools[moment.id] || []).filter((variant) => validateVariant(variant, moment));
+      ? [] : (pools[moment.id] || []).filter((variant) => validateVariant(variant, moment)
+        && !(audience === "invitation" && IMPLIES_VISIT.test(variant)));
     const hash = hashSeed(`${seed}|${moment.id}|${index}`);
     // Prefer fresh AI wording when we have it; the hand-written set stays the fallback.
     const options = ai.length && hash % 10 < 7 ? ai : handwritten;

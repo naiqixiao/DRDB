@@ -230,6 +230,11 @@ export default {
       emailAddress: "",
       emailUpdate: false,
       emailBody: "",
+      // Personal opening of a study invitation: its HTML once inserted, and the pending request.
+      personalOpening: "",
+      personalOpeningPolished: false,
+      openingRequest: 0,
+      openingPending: null,
       replacedRequest: false,
       emailSubject: "",
       // What sending now would do to the schedule's conversations (see refreshConversation).
@@ -345,6 +350,7 @@ export default {
       this.resetPersonalization();
       this.resetPolish();
       this.emailBody = this.generateEmailBody();
+      this.addPersonalOpening();
       if (this.offerBlock) this.insertRescheduleBlock();
 
       switch (this.emailType) {
@@ -378,6 +384,75 @@ export default {
           break;
       }
       this.refreshConversation();
+    },
+
+    // Study invitations start with the same kind of personal line as reminders. It arrives after
+    // the draft, so it is only added while staff have not changed the text yet.
+    addPersonalOpening() {
+      const request = ++this.openingRequest;
+      this.personalOpening = "";
+      this.personalOpeningPolished = false;
+      this.openingPending = null;
+      if (this.emailType !== "Introduction" || !selectionIsSaved(this.scheduleId, this.appointments)) return Promise.resolve();
+      const draft = this.plainText(this.emailBody);
+      const scheduleId = this.scheduleId;
+      const appointmentIds = this.appointments.map(appointment => appointment.id).join(",");
+      const pending = email.invitationOpening({
+        scheduleId: this.scheduleId, appointmentIds: this.appointments.map(appointment => appointment.id),
+      }).then(({ data }) => {
+        if (request !== this.openingRequest || !data?.opening || this.plainText(this.emailBody) !== draft ||
+            this.scheduleId !== scheduleId || this.appointments.map(appointment => appointment.id).join(",") !== appointmentIds) return;
+        this.personalOpening = data.opening;
+        this.emailBody = this.insertAfterGreeting(this.emailBody, data.opening);
+      }).catch(() => {
+        // The invitation is complete without it.
+      }).finally(() => {
+        if (request === this.openingRequest) this.openingPending = null;
+      });
+      this.openingPending = pending;
+      return pending;
+    },
+
+    // Drop only an opening still in flight so a late reply cannot change the draft as shown.
+    // An opening already in the draft is left alone: sending it must still be remembered.
+    cancelPersonalOpening() {
+      if (!this.openingPending) return;
+      this.openingRequest++;
+      this.openingPending = null;
+    },
+
+    // Clear all opening state for a new draft or a closed dialog.
+    resetPersonalOpening() {
+      this.openingRequest++;
+      this.personalOpening = "";
+      this.personalOpeningPolished = false;
+      this.openingPending = null;
+    },
+
+    // Text only: the editor rewrites markup and spacing without anyone editing the draft.
+    plainText(html) {
+      return new DOMParser().parseFromString(html || "", "text/html").body.textContent.replace(/\s+/g, "");
+    },
+
+    insertAfterGreeting(body, paragraph) {
+      const end = body.indexOf("</p>");
+      return end >= 0 ? body.slice(0, end + 4) + paragraph + body.slice(end + 4) : paragraph + body;
+    },
+
+    // AI text follows the personal opening when the draft has one, else the greeting.
+    insertAfterPersonalOpening(body, paragraph) {
+      if (this.hasPersonalOpening()) {
+        const first = body.indexOf("</p>");
+        const second = first >= 0 ? body.indexOf("</p>", first + 4) : -1;
+        if (second >= 0) return body.slice(0, second + 4) + paragraph + body.slice(second + 4);
+      }
+      return this.insertAfterGreeting(body, paragraph);
+    },
+
+    // Whether the draft still carries the personal opening, so sending it can be remembered.
+    hasPersonalOpening() {
+      return Boolean(this.personalOpening) &&
+        (this.personalOpeningPolished || this.plainText(this.emailBody).includes(this.plainText(this.personalOpening)));
     },
 
     resetPersonalization() {
@@ -421,10 +496,7 @@ export default {
       if (!this.personalizationDraft?.personalizationText) return;
       const text = this.escapeHtml(this.personalizationDraft.personalizationText);
       const paragraph = "<p>" + text + "</p>";
-      const firstParagraphEnd = this.emailBody.indexOf("</p>");
-      this.emailBody = firstParagraphEnd >= 0
-        ? this.emailBody.slice(0, firstParagraphEnd + 4) + paragraph + this.emailBody.slice(firstParagraphEnd + 4)
-        : paragraph + this.emailBody;
+      this.emailBody = this.insertAfterPersonalOpening(this.emailBody, paragraph);
       this.personalizationDraft = null;
       this.personalizationError = "Personalization inserted. Please review it before sending.";
     },
@@ -469,6 +541,7 @@ export default {
 
     acceptPolish() {
       if (!this.polishDraft?.polishedBody) return;
+      this.personalOpeningPolished = this.hasPersonalOpening();
       this.emailBody = this.sanitizedPolishedBody;
       if (this.canChangeSubject && this.polishDraft.polishedSubject) {
         this.emailSubject = this.polishDraft.polishedSubject;
@@ -768,6 +841,7 @@ export default {
     async previewEmail() {
       this.emailPreviewLoading = true;
       try {
+        await this.openingPending;
         await this.conversationPending;
         const revision = ++this.revisionRequest;
         const { data } = await email.preview(this.outgoingEmail());
@@ -811,6 +885,7 @@ export default {
         emailType: this.emailType,
         conversationToken: this.conversation?.token,
         operationId: this.operationId,
+        ...(this.emailType === "Introduction" && this.hasPersonalOpening() ? { personalOpening: true } : {}),
         ...(this.restartConversation ? { restartConversation: true } : {}),
         appointmentIds: this.appointments.map(appointment => appointment.id),
         ...((this.emailType === "TimeOffer" || this.offerBlock) && this.timeOffer?.id ? {
@@ -830,6 +905,8 @@ export default {
 
     async sendEmail() {
       try {
+        // Send the draft exactly as shown: a personal opening still loading is cancelled, not awaited.
+        this.cancelPersonalOpening();
         // The conversation answer decides the subject, so wait for it rather than send without its token.
         await this.conversationPending;
         if (!this.conversation?.token) await this.refreshConversation();
@@ -978,6 +1055,7 @@ export default {
         this.needsRebuild = false;
         this.needsPreview = false;
         this.restartConversation = false;
+        this.resetPersonalOpening();
         this.resetPersonalization();
         this.resetPolish();
       }
@@ -991,6 +1069,7 @@ export default {
       } else {
         this.emailBody = "";
         this.emailSubject = "";
+        this.resetPersonalOpening();
         this.resetPersonalization();
         this.resetPolish();
       }

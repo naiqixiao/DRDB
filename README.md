@@ -851,7 +851,7 @@ These tasks are for **Admins, PIs, and lab managers**.
 **Preview and test.** **Study → Communications** previews the current snippet
 (including unsaved edits) and can send a test. **Scheduling dialog → Email →
 Preview email** shows the full message before it goes to a parent. **Settings →
-Reminder Email Tests** previews parent and staff reminders with fictional
+Email → Send a test** previews study invitations, and parent and staff reminders, with fictional
 records. Test sends use a `[TEST]` subject, go only to the address you enter, and
 do not create or update appointments. They need the lab's Google connection.
 
@@ -952,18 +952,24 @@ and migration backups. **Restore server defaults** removes overrides and uses
 the startup environment again. Set trusted endpoint hosts and ports in the server
 environment and restart before editing their paths in Settings.
 
-**Scheduled Backend Tasks → Personal openings** controls each lab separately.
-An automated family reminder can include one short line. Birthday wishes are
-limited to one per child per birthday, first greetings to one per family, and
-return greetings to one per absence of at least 180 days. General greetings
-wait at least 30 days after any opening. Repeat thanks also require three visits
-and 90 days between thanks. The two intervals are configurable. History starts
-with newly accepted messages and is separate for each lab and family.
+**Settings → Email → Appearance → Personal openings** controls each lab separately.
+Two switches, "Add a short personal opening to reminders" and "Add a short
+personal opening to study invitations", turn the lines on or off for each kind
+of email; invitations follow the reminders switch until a lab sets their own.
+An automated family reminder can include one short line. A study invitation
+draft also gets one after the greeting, where staff can edit or delete it
+before sending. Birthday wishes are limited to one per child per birthday,
+first greetings to one per family, and return greetings to one per absence of
+at least 180 days. General greetings wait at least 30 days after any opening.
+Repeat thanks also require three visits and 90 days between thanks. The two
+intervals are configurable. History starts with newly accepted messages and is
+separate for each lab and family. The "Send a test" tab shows examples for
+reminders and study invitations.
 
 Personal milestones use handwritten text. Optional AI wording for seasonal
 reminders uses generic prompts and may be inserted automatically. Set
 `AI_OPENING_PROVIDER` to override the email provider, then use **Test opening
-provider** for a synthetic example. **Reminder Email Tests** shows the full
+provider** for a synthetic example. **Settings → Email → Send a test** shows the full
 message without consuming a greeting. To render local-model samples without
 sending mail, run `node scripts/previewLocalOpenings.js samples.html` from
 `server/` with an unused output filename.

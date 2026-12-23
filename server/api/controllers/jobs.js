@@ -3,7 +3,7 @@ const { listScheduledJobs, updateScheduledJob, WEEKLY_ACTIVITY_CRON } = require(
 const { getEffectiveTimezone } = require("../services/timezoneService");
 
 const { isHolidayMode, setHolidayMode } = require("../services/holidayMode");
-const { isOpeningsEnabled, setOpeningsEnabled } = require("../services/emailOpeningSettings");
+const { isOpeningsEnabled, setOpeningsEnabled, isInvitationOpeningsEnabled, setInvitationOpeningsEnabled } = require("../services/emailOpeningSettings");
 
 const ALLOWED_ROLES = new Set(["Admin", "PI", "Lab manager"]);
 
@@ -36,8 +36,12 @@ exports.getScheduledJobs = async (req, res) => {
     console.error("Could not read holiday mode:", error.message);
   }
   let emailOpenings = null;
+  let invitationOpenings = null;
   try {
-    if (personnel.FK_Lab) emailOpenings = await isOpeningsEnabled(personnel.FK_Lab);
+    if (personnel.FK_Lab) {
+      emailOpenings = await isOpeningsEnabled(personnel.FK_Lab);
+      invitationOpenings = await isInvitationOpeningsEnabled(personnel.FK_Lab);
+    }
   } catch (error) {
     console.error("Could not read email openings setting:", error.message);
   }
@@ -48,6 +52,7 @@ exports.getScheduledJobs = async (req, res) => {
     timezone: timezone,
     holidayMode,
     emailOpenings,
+    invitationOpenings,
     count: jobs.length,
     jobs,
   });
@@ -59,8 +64,13 @@ exports.updateEmailOpenings = async (req, res) => {
     if (!personnel?.FK_Lab) return res.status(403).json({ message: "Access denied." });
     const enabled = req.body?.enabled;
     if (typeof enabled !== "boolean") return res.status(400).json({ message: "Enabled must be true or false." });
-    await setOpeningsEnabled(personnel.FK_Lab, enabled);
-    return res.json({ emailOpenings: enabled });
+    const target = req.body.target ?? "reminders";
+    if (!["reminders", "invitations"].includes(target)) return res.status(400).json({ message: "Unknown email type." });
+    await (target === "invitations" ? setInvitationOpeningsEnabled : setOpeningsEnabled)(personnel.FK_Lab, enabled);
+    return res.json({
+      emailOpenings: await isOpeningsEnabled(personnel.FK_Lab),
+      invitationOpenings: await isInvitationOpeningsEnabled(personnel.FK_Lab),
+    });
   } catch (error) {
     console.error("Could not update email openings:", error.message);
     return res.status(500).json({ message: "Could not save the email openings setting." });
