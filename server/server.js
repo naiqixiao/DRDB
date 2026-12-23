@@ -2,7 +2,9 @@ require("dotenv").config({ path: require("path").join(__dirname, ".env") });
 require("./api/services/aiSettings").initialize();
 // Must run before ./app (and therefore config/general.js) so saved database
 // overrides land in process.env before Sequelize is created.
-require("./api/services/dbSettings").initialize();
+// The demo has its own database and turns these overrides off.
+const dbSettings = require("./api/services/dbSettings");
+if (!dbSettings.isDemo()) dbSettings.initialize();
 const http = require("http");
 const app = require("./app");
 

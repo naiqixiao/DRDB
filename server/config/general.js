@@ -19,6 +19,8 @@ exports.frontendURL = (process.env.FRONTEND_URL || "http://localhost:8080")
   .map((url) => url.trim())
   .filter(Boolean);
 
+const dialect = process.env.DB_DIALECT || "mariadb";
+
 exports.sequelize = new Sequelize(
   databaseName,
   process.env.DB_USER || "drdb",
@@ -26,7 +28,10 @@ exports.sequelize = new Sequelize(
   {
     host: process.env.DB_HOST || "localhost",
     ...(process.env.DB_PORT ? { port: Number(process.env.DB_PORT) } : {}),
-    dialect: process.env.DB_DIALECT || "mariadb",
+    dialect,
+    // Sequelize parses JSON columns itself. From MariaDB 10.5 the driver also
+    // parses them by default, and the second parse fails every read.
+    ...(dialect === "mariadb" ? { dialectOptions: { autoJsonMap: false } } : {}),
     logging: false,
     // charset/collate apply to tables sync creates, whatever the database default.
     define: { freezeTableName: true, charset: "utf8mb4", collate: "utf8mb4_unicode_ci" },
