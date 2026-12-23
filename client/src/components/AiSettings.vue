@@ -94,7 +94,7 @@ const groups = computed(() => {
       title: ["Local server", "Ollama", "Groq"][i], status: d[prefix + "_MODEL"],
       keys: fields.value.filter(f => f.key.startsWith(prefix + "_")).map(f => f.key),
       help: i === 2 ? "Groq processes requests in the cloud. Existing keys are never displayed." :
-        "You can edit the endpoint path here. To change the trusted host or port, update the server environment and restart."
+        "The endpoint, including host and port, can be edited here. Requests send the API key and, when enabled, family data to this host."
     })).filter((group, i) => {
       const provider = ["local", "ollama", "groq"][i];
       return !HIDDEN_PROVIDERS.includes(provider) || inUse(provider);

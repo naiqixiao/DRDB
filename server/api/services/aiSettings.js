@@ -58,9 +58,11 @@ function createSettings(file, env) {
         if (spec.type === "url") {
           let url;
           try { url = new URL(value); } catch { fail(); }
-          // Never redirect an existing secret or family data to an arbitrary host.
-          if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash ||
-              url.origin !== new URL(base[key]).origin) throw new TypeError("Change the trusted host in the server environment for " + key);
+          // Admins may repoint an endpoint (host, port, path) from Settings; the
+          // endpoint is Admin-only, and admins already control keys and real-data
+          // toggles. Still forbid embedded credentials and query/fragment, which
+          // could smuggle secrets into the URL itself.
+          if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) fail();
         }
       }
     }
