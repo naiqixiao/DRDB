@@ -53,6 +53,7 @@ const jobsRoutes = require("./api/routes/jobs");
 const testingRoomRoutes = require("./api/routes/testingRoom");
 const systemSettingRoutes = require("./api/routes/systemSetting");
 const systemMigrationRoutes = require("./api/routes/systemMigration");
+const systemUpdateRoutes = require("./api/routes/systemUpdate");
 const { isMaintenanceMode } = require("./api/services/systemMigrationService");
 
 const emailTestRoutes = require("./api/routes/emailTest");
@@ -60,8 +61,10 @@ const calendarTestRoutes = require("./api/routes/calendarTest");
 const aiRoutes = require("./api/routes/ai");
 
 app.use((req, res, next) => {
-  if (isMaintenanceMode() && !req.path.startsWith("/api/systemMigration")) {
-    return res.status(503).json({ message: "System migration is in progress. Please try again shortly." });
+  const isUpdateStatusRead = req.method === "GET" &&
+    (req.path === "/api/systemUpdate" || req.path === "/api/systemUpdate/" || req.path === "/api/systemUpdate/version");
+  if (isMaintenanceMode() && !req.path.startsWith("/api/systemMigration") && !isUpdateStatusRead) {
+    return res.status(503).json({ message: "DRDB is being backed up or updated. Please try again shortly." });
   }
   next();
 });
@@ -101,6 +104,7 @@ app.use("/api/jobs", jobsRoutes);
 app.use("/api/TestingRoom", testingRoomRoutes);
 app.use("/api/systemSetting", systemSettingRoutes);
 app.use("/api/systemMigration", systemMigrationRoutes);
+app.use("/api/systemUpdate", systemUpdateRoutes);
 
 app.use("/api/emailTest", emailTestRoutes);
 app.use("/api/calendarTest", calendarTestRoutes);

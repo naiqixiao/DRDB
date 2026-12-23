@@ -1,0 +1,22 @@
+# Build DRDB from the code in this folder instead of using release images:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up --build -d
+# The "local" tag keeps these images apart from the official ones.
+services:
+  backend:
+    image: drdb-backend:local
+    build:
+      context: ./server
+      args:
+        DRDB_REVISION: ${DRDB_REVISION:-unknown}
+
+  frontend:
+    image: drdb-frontend:local
+    build:
+      context: ./client
+      args:
+        DRDB_REVISION: ${DRDB_REVISION:-unknown}
+
+  updater:
+    image: drdb-updater:local
+    build:
+      context: ./updater

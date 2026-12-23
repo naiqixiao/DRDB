@@ -1,0 +1,108 @@
+name: Release files
+
+# Publishes what one-click updates need: Docker images, the built website, and
+# drdb-update.json. The manifest goes last, after everything else is confirmed
+# downloadable, because DRDB offers "Update now" only once it exists.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to (re)build, such as v3.5.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.event.release.tag_name }}
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: version
+        run: |
+          node updater/tools/build-manifest.js check "${TAG#v}"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - run: node --test updater/test/*.test.js
+
+  images:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { name: backend, context: server }
+          - { name: frontend, context: client }
+          - { name: updater, context: updater }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/naiqixiao/drdb-${{ matrix.name }}:${{ needs.check.outputs.version }}
+          labels: org.opencontainers.image.source=https://github.com/naiqixiao/DRDB
+          build-args: DRDB_REVISION=${{ github.sha }}
+
+  publish:
+    needs: [check, images]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0 # earlier tags, for the list of known compose files
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build the website
+        run: |
+          npm ci --prefix client
+          npm run build --prefix client
+          tar -czf "drdb-client-$VERSION.tar.gz" -C client/dist .
+      - name: Confirm that anyone can download the images
+        run: |
+          for name in backend frontend updater; do
+            image="ghcr.io/naiqixiao/drdb-$name:$VERSION"
+            docker manifest inspect "$image" > /dev/null || {
+              echo "::error::$image is not public. Open the package on GitHub, choose Package settings, Change visibility, Public, then re-run this job."
+              exit 1
+            }
+          done
+      - name: Upload the release files, manifest last
+        run: |
+          node updater/tools/build-manifest.js build "$VERSION" "drdb-client-$VERSION.tar.gz" drdb-update.json
+          gh release upload "$TAG" "drdb-client-$VERSION.tar.gz" docker-compose.yml --clobber
+          gh release upload "$TAG" drdb-update.json --clobber

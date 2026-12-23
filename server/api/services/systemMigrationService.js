@@ -299,6 +299,31 @@ async function importArchive(archive, passphrase) {
   }
 }
 
+async function createPreUpdateBackup() {
+  if (busy) throw new Error("Another migration is already in progress.");
+  busy = true;
+  maintenanceMode = true;
+  let destination;
+  try {
+    await pauseJobsForMigration();
+    destination = path.join(runtimeSource("data"), "migration-backups", `pre-update-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+    await fsp.mkdir(destination, { recursive: true, mode: 0o700 });
+    await dumpDatabase(path.join(destination, "database.sql"));
+    await copyRuntime(destination);
+    await fsp.writeFile(path.join(destination, "README.txt"), "Pre-update backup created automatically by DRDB. Restore with administrator assistance.\n", { mode: 0o600 });
+    return destination;
+  } catch (error) {
+    // A partial folder holds participant data and looks usable; remove it
+    // so it is not mistaken for a backup or counted by pruning.
+    if (destination) await fsp.rm(destination, { recursive: true, force: true }).catch(() => {});
+    throw error;
+  } finally {
+    maintenanceMode = false;
+    busy = false;
+    await resumeJobsAfterMigration().catch((error) => console.error("Could not resume jobs after pre-update backup", error));
+  }
+}
+
 async function removeTemporaryFile(file) { await fsp.rm(file, { force: true }); }
 
-module.exports = { MAX_ARCHIVE_BYTES, createExport, importArchive, isBusy, isMaintenanceMode, isValidPassphrase, removeTemporaryFile, saveUpload };
+module.exports = { MAX_ARCHIVE_BYTES, createExport, createPreUpdateBackup, importArchive, isBusy, isMaintenanceMode, isValidPassphrase, removeTemporaryFile, saveUpload };

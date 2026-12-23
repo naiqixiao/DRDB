@@ -8,3 +8,5 @@ data
 drdb.sqlite
 server.cert
 server.key
+update-state
+.node_modules.previous

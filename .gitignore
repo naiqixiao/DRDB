@@ -111,3 +111,7 @@ server/tests/
 client/tests/
 server/test/
 server/__tests__/
+
+# One-click update state and rollback copies
+server/update-state/
+server/.node_modules.previous/

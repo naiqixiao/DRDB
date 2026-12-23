@@ -139,6 +139,7 @@
     >
       <TrainingHub v-if="!isLoginRoute && store.token && !isSetupRoute"
         :key="store.userID" ref="training" @state="trainingState" @logout="logout" />
+      <UpdateNotice v-if="!isLoginRoute && !isSetupRoute && !trainingBlocked" />
       <router-view v-if="isLoginRoute || !trainingBlocked" :training="false" />
     </v-main>
 
@@ -180,6 +181,7 @@
 <script>
 import GuideLink from "@/components/GuideLink.vue";
 import TrainingHub from "@/components/TrainingHub.vue";
+import UpdateNotice from "@/components/UpdateNotice.vue";
 import login from "@/services/login";
 import { useMainStore } from "@/stores/mainStore";
 import brandingService from "@/services/branding";
@@ -188,7 +190,7 @@ import { offerBadges, refreshOfferBadges } from "@/utils/offerBadges";
 
 export default {
   name: "App",
-  components: { GuideLink, TrainingHub, ParkingBoard: defineAsyncComponent(() => import("@/components/ParkingBoard.vue")) },
+  components: { GuideLink, TrainingHub, UpdateNotice, ParkingBoard: defineAsyncComponent(() => import("@/components/ParkingBoard.vue")) },
   setup() {
     const store = useMainStore();
     return { store, offerBadges };
