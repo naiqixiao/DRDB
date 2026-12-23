@@ -12,6 +12,10 @@ export default {
   conversation(emailInfo) {
     return api().post("gmail/conversation", { ...emailInfo, lab: emailInfo.lab ?? useMainStore().lab });
   },
+  // The personal line a new study invitation starts with ("" when none applies).
+  invitationOpening(emailInfo) {
+    return api().post("gmail/invitation-opening", { ...emailInfo, lab: useMainStore().lab });
+  },
   sendTest(emailInfo) {
     return api().post("gmail/send-test", { ...emailInfo, lab: emailInfo.lab ?? useMainStore().lab });
   },

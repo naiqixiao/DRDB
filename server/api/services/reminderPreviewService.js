@@ -3,6 +3,7 @@ const { MOCK, mockScheduleForFamily, mockScheduleList, mockExperimenter } = requ
 const templates = require('../utils/reminderTemplates');
 
 const REMINDER_SAMPLES = [
+  { id: 'invitation', label: 'Parent invitation · introducing a study' },
   { id: 'family-inperson', label: 'Parent reminder · in person' },
   { id: 'family-online', label: 'Parent reminder · online' },
   { id: 'family-siblings', label: 'Parent reminder · two children' },
@@ -16,6 +17,14 @@ const REMINDER_SAMPLES = [
 // Lab settings and an optionally selected study supply the real message content.
 function buildReminderSample({ type, lab, study, timeZone, opening = '' }) {
   if (!REMINDER_SAMPLES.some(sample => sample.id === type)) throw new Error('Unknown reminder sample.');
+  if (type === 'invitation') {
+    const message = templates.buildInvitationBody({
+      parentName: MOCK.parentName.split(' ')[0], childName: MOCK.childName.split(' ')[0], lab,
+      study: study || { Description: '<p>Your child will watch a short video while sitting on your lap. The visit takes about 30 minutes.</p>' },
+      sender: { name: MOCK.experimenterName, role: 'Research Assistant' },
+    }, { opening });
+    return { htmlBody: message.body, subject: message.subject, lab, layout: {} };
+  }
   const tomorrow = moment.tz(timeZone).add(1, 'day').hour(10).minute(30).second(0).millisecond(0).toDate();
   if (type.startsWith('family-') || type === 'manual') {
     const schedule = mockScheduleForFamily({ hasEmail: type !== 'manual', studyType: type === 'family-online' ? 'Online' : 'In-person' });

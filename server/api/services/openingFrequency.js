@@ -30,9 +30,21 @@ function nextHistory(history, event, now) {
   return next;
 }
 
+const historyKey = (labId, familyId) => `OpeningHistory_${labId}_${familyId}`;
+
+// Whether an opening may be drafted now. Reads only: a draft may never be sent.
+async function openingAllowed(labId, familyId, event) {
+  const row = await systemSetting.findOne({ where: { SettingKey: historyKey(labId, familyId) } });
+  const parsed = JSON.parse(row?.SettingValue || "{}");
+  // A reservation leased to another send already claims this opening.
+  if (parsed.pending?.until > Date.now()) return false;
+  const { pending, ...history } = parsed;
+  return Boolean(nextHistory(history, event, Date.now()));
+}
+
 // Serialize competing workers without keeping a database transaction open over Gmail.
 async function reserveOpening(labId, familyId, event) {
-  const SettingKey = `OpeningHistory_${labId}_${familyId}`;
+  const SettingKey = historyKey(labId, familyId);
   const [row] = await systemSetting.findOrCreate({ where: { SettingKey }, defaults: { SettingValue: "{}" } });
   const previous = row.SettingValue;
   const { pending, ...history } = JSON.parse(previous);
@@ -58,4 +70,4 @@ async function reserveOpening(labId, familyId, event) {
   };
 }
 
-module.exports = { nextHistory, reserveOpening };
+module.exports = { nextHistory, openingAllowed, reserveOpening };

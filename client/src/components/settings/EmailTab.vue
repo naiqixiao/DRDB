@@ -10,16 +10,14 @@
   <v-window v-model="section">
     <v-window-item v-if="canConfigure" value="appearance">
       <SettingsCard title="Personal openings" icon="mdi-hand-wave-outline" class="mb-4">
-        <template #actions>
-          <v-chip v-if="emailOpenings !== null" :color="emailOpenings ? 'success' : 'warning'" size="small" variant="tonal">{{ emailOpenings ? "On" : "Off" }}</v-chip>
-        </template>
-        <v-switch :model-value="emailOpenings === true" color="primary" hide-details density="compact"
-          label="Add a short personal opening to reminders" :loading="openingsSaving"
-          :disabled="emailOpenings === null || openingsSaving" @update:model-value="saveOpenings" />
+        <v-switch v-for="item in openingSwitches" :key="item.target" :model-value="openings[item.key] === true"
+          color="primary" hide-details density="compact" :label="item.label" :loading="openingsSaving"
+          :disabled="openings[item.key] === null || openingsSaving" @update:model-value="saveOpenings($event, item.target)" />
         <p class="text-caption text-medium-emphasis">
-          Adds a warm line after the greeting in parent reminders and researcher reminders: a welcome for
-          first visits, a birthday wish, seasonal wishes through the year, and encouragement for new
-          student researchers. See examples under Send a test.
+          Adds a warm line after the greeting: a birthday wish, a note for returning families, or a seasonal wish.
+          Reminders also welcome first visits and encourage new student researchers. In invitations the line appears
+          in the draft, where you can edit or delete it before sending. Families are not sent the same kind of line
+          too often. See examples under Send a test.
         </p>
         <v-alert v-if="openingsError" type="error" variant="tonal" density="compact" class="mt-3">
           {{ openingsError }}
@@ -84,7 +82,11 @@ export default {
       section: this.canConfigure ? "appearance" : "templates",
       draft: {},
       saving: false,
-      emailOpenings: null,
+      openings: { emailOpenings: null, invitationOpenings: null },
+      openingSwitches: [
+        { key: "emailOpenings", target: "reminders", label: "Add a short personal opening to reminders" },
+        { key: "invitationOpenings", target: "invitations", label: "Add a short personal opening to study invitations" },
+      ],
       openingsSaving: false,
       openingsError: "",
       previewVersion: 0,
@@ -130,22 +132,25 @@ export default {
       this.openingsError = "";
       try {
         const { data } = await jobsService.getScheduledJobs();
-        if (typeof data.emailOpenings !== "boolean") throw new Error("missing");
-        this.emailOpenings = data.emailOpenings;
+        this.applyOpenings(data);
       } catch {
         this.openingsError = "The openings setting is unavailable.";
       }
     },
-    async saveOpenings(enabled) {
-      if (this.openingsSaving || this.emailOpenings === null) return;
+    applyOpenings({ emailOpenings, invitationOpenings }) {
+      if (typeof emailOpenings !== "boolean" || typeof invitationOpenings !== "boolean") throw new Error("missing");
+      this.openings = { emailOpenings, invitationOpenings };
+    },
+    async saveOpenings(enabled, target) {
+      if (this.openingsSaving) return;
       this.openingsSaving = true;
       this.openingsError = "";
       try {
-        const { data } = await jobsService.updateEmailOpenings(enabled);
-        this.emailOpenings = data.emailOpenings;
+        const { data } = await jobsService.updateEmailOpenings(enabled, target);
+        this.applyOpenings(data);
         this.previewVersion++;
       } catch {
-        this.emailOpenings = null;
+        this.openings = { emailOpenings: null, invitationOpenings: null };
         this.openingsError = "Could not confirm the setting.";
       } finally {
         this.openingsSaving = false;

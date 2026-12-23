@@ -65,7 +65,12 @@ exports.send = asyncHandler(async (req, res) => {
     }
     const options = await messageOptions(emailContent, lab, context);
     const tracked = Boolean(emailContent.timeOfferId) || TRACKED_TYPES.includes(emailContent.emailType);
+    const openings = require("../services/emailOpeningService");
+    // Remember a personal opening once the family has actually been sent it.
+    const reservation = emailContent.emailType === "Introduction" && emailContent.personalOpening === true
+      ? await openings.reserveInvitationOpening(context, await labTimezone(lab.id)) : null;
     const result = await sendLabEmail(req.oAuth2Client, {
+      afterAccept: reservation?.afterAccept,
       to: emailContent.to,
       from: `${lab.LabName} <${lab.Email}>`,
       lab,
@@ -79,11 +84,27 @@ exports.send = asyncHandler(async (req, res) => {
       // Preview and delivery share one presentation, so the family sees what staff reviewed.
       layout: layoutOf(options),
       conversation: scheduleEmail.conversationFor(delivery),
-    });
+    }).finally(() => reservation?.release().catch(() => console.warn("Opening reservation will expire automatically")));
 
     res.status(200).send({ data: result.data });
   } catch (error) {
     console.error("Gmail send error:", error);
+    failure(res, error);
+  }
+});
+
+const labTimezone = labId => require("../services/timezoneService").getEffectiveTimezone(labId);
+
+// The personal line a new study invitation starts with; "" when none applies.
+exports.invitationOpening = asyncHandler(async (req, res) => {
+  const lab = await model.lab.findByPk(req.body.lab);
+  if (!lab) return res.status(404).json({ error: "Lab not found" });
+  try {
+    await scheduleEmail.authorizeRequester(req.userData, lab.id);
+    const context = await contextFor({ ...req.body, emailType: "Introduction" }, lab);
+    const { openingForInvitation } = require("../services/emailOpeningService");
+    res.json({ opening: await openingForInvitation(context, await labTimezone(lab.id)) });
+  } catch (error) {
     failure(res, error);
   }
 });
@@ -195,13 +216,13 @@ async function reminderSample(req) {
   if (!lab) { const error = new Error('Lab not found.'); error.status = 404; throw error; }
   let study;
   if (req.body.studyId) {
-    study = await model.study.findOne({ where: { id: req.body.studyId, FK_Lab: lab.id }, attributes: ['StudyName', 'ReminderTemplate'], raw: true });
+    study = await model.study.findOne({ where: { id: req.body.studyId, FK_Lab: lab.id }, attributes: ['StudyName', 'ReminderTemplate', 'Description', 'IntroductionEmailSubject', 'StudyType'], raw: true });
     if (!study) { const error = new Error('Study not found for this lab.'); error.status = 404; throw error; }
   }
   const { getEffectiveTimezone } = require('../services/timezoneService');
   const { buildReminderSample } = require('../services/reminderPreviewService');
   const timeZone = await getEffectiveTimezone(lab.id);
-  const audience = req.body.type.startsWith('family-') ? 'family' : req.body.type === 'experimenter' ? 'student' : null;
+  const audience = req.body.type.startsWith('family-') ? 'family' : req.body.type === 'invitation' ? 'invitation' : req.body.type === 'experimenter' ? 'student' : null;
   const { opening, enabled } = audience
     ? await require('../services/emailOpeningService').previewOpening({ audience, scenario: req.body.openingScenario, labId: lab.id, timeZone })
     : { opening: '', enabled: true };
@@ -223,9 +244,9 @@ exports.sendReminderTest = asyncHandler(async (req, res) => {
       from: `${sample.lab.LabName} <${sample.lab.Email}>`,
       to: req.body.to, subject: '[TEST] ' + sample.subject,
     });
-    res.json({ message: 'Test reminder sent.' });
+    res.json({ message: 'Test email sent.' });
   } catch (error) {
     console.error('Test reminder send failed:', error.message);
-    res.status(502).json({ message: 'Unable to send the test reminder. Check the lab’s Google email connection in Settings.' });
+    res.status(502).json({ message: 'Unable to send the test email. Check the lab’s Google email connection in Settings.' });
   }
 });

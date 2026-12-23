@@ -439,6 +439,7 @@ export function practiceClient(bridge) {
       locked: false
     };
     if (path === "gmail/conversation") return conversation;
+    if (path === "gmail/invitation-opening") return { opening: "" };
     if (path === "gmail/preview")
       return {
         conversation,
