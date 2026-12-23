@@ -35,6 +35,9 @@
             <v-btn color="primary" variant="tonal" size="small" prepend-icon="mdi-google" @click="$emit('connect-google')">Setup Admin</v-btn>
           </SettingsCard>
         </v-col>
+        <v-col cols="12" md="6">
+          <GoogleCredentials />
+        </v-col>
       </v-row>
       <OperationsSettings ref="operations" />
     </v-window-item>
@@ -155,6 +158,7 @@ import timezones from "@/constants/timezones";
 import SettingsCard from "@/components/settings/SettingsCard.vue";
 import AiSettings from "@/components/AiSettings.vue";
 import OperationsSettings from "./OperationsSettings.vue";
+import GoogleCredentials from "./GoogleCredentials.vue";
 import DatabaseSettings from "@/components/DatabaseSettings.vue";
 import ConfirmDlg from "@/components/ConfirmDialog.vue";
 import { useMainStore } from "@/stores/mainStore";
@@ -168,7 +172,7 @@ const emptyLab = () => ({
 
 export default {
   name: "SettingsSystemTab",
-  components: { SettingsCard, AiSettings, OperationsSettings, DatabaseSettings, ConfirmDlg },
+  components: { SettingsCard, AiSettings, OperationsSettings, DatabaseSettings, GoogleCredentials, ConfirmDlg },
   props: {
     adminEmail: { type: String, default: "" },
   },

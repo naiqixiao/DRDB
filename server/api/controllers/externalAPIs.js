@@ -86,7 +86,7 @@ exports.googleCredentialsURL = asyncHandler(async (req, res) => {
 
     if (!fs.existsSync(credentialsPath)) {
       return res.status(404).send({
-        message: "Google API credentials file is missing on the server. Please contact your administrator and ensure 'api/google/general/credentials.json' is present.",
+        message: "Google API credentials file is missing on the server. An Admin can install it in Settings > System > General.",
       });
     }
 
@@ -114,7 +114,7 @@ exports.googleCredentialsURL = asyncHandler(async (req, res) => {
     console.error("error in googleCredentialsURL:", error);
     return res.status(500).send({ 
       message: error.message || "Internal Server Error",
-      details: "Ensure api/google/general/credentials.json is correct and contains valid JSON."
+      details: "An Admin can check and install the file in Settings > System > General."
     });
   }
 });

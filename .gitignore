@@ -1,5 +1,7 @@
 node_modules/*
 server/api/google/general/credentials.json
+server/api/google/general/credentials.json.bak
+server/api/google/general/.credentials.*.tmp
 server/api/middleware/calendar.js
 server/SequelizeTest.js
 server/index.html

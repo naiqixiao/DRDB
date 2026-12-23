@@ -13,4 +13,13 @@ export default {
   getOperationsSettings() {
     return api().get("systemSetting/operations");
   },
+  getGoogleCredentialsStatus() {
+    return api().get("systemSetting/google-credentials");
+  },
+  checkGoogleCredentials(payload) {
+    return api().post("systemSetting/google-credentials/check", payload);
+  },
+  installGoogleCredentials(payload) {
+    return api().post("systemSetting/google-credentials", payload);
+  },
 };

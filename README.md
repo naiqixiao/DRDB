@@ -786,24 +786,14 @@ appointment times. Read [what DRDB uses Google for](#key-technical-points) first
 
 ### 4. Install the credentials file
 
-Rename the file to `credentials.json` and place it at
-`server/api/google/general/credentials.json`. It should have a `"web"` key:
+Log in as an Admin, open **Settings > System > General**, and install the
+JSON file in the **Google credentials** card. DRDB checks the file and
+verifies it with Google before saving it. After installing, click
+**Setup Admin** to connect the admin Google account.
 
-```json
-{
-  "web": {
-    "client_id": "xxxx.apps.googleusercontent.com",
-    "project_id": "your-project-id",
-    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-    "token_uri": "https://oauth2.googleapis.com/token",
-    "client_secret": "GOCSPX-xxxx",
-    "redirect_uris": ["https://drdb.example.edu/oauth/callback"]
-  }
-}
-```
-
-For Docker, copy it into the running backend (works in Mac Terminal and Windows
-PowerShell):
+Alternative: rename the file to `credentials.json` and place it at
+`server/api/google/general/credentials.json`. For Docker, copy it into the
+running backend:
 
 ```text
 docker compose cp server/api/google/general/credentials.json backend:/app/api/google/general/credentials.json

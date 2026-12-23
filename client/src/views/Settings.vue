@@ -305,6 +305,7 @@ export default {
         const credentialsURL = await externalAPIs.googleCredentialsURL();
         window.open(credentialsURL.data, "_blank");
       } catch (error) {
+        this.emailSetupError = error.response?.data?.message || "Could not start Google sign-in.";
         console.log(error);
       }
     },
