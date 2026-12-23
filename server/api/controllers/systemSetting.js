@@ -429,7 +429,7 @@ exports.updateSetting = asyncHandler(async (req, res) => {
 
   const approvalPrefix = "LabReengagementApproval_";
   const normalizedKey = SettingKey.normalize("NFKD").replace(/\p{Mark}/gu, "").trim().toLowerCase();
-  if (normalizedKey.startsWith("openinghistory_") || normalizedKey.startsWith("labemailopenings_")) return res.sendStatus(403);
+  if (normalizedKey.startsWith("openinghistory_") || normalizedKey.startsWith("labemailopenings_") || normalizedKey.startsWith("labinvitationopenings_")) return res.sendStatus(403);
   if (normalizedKey.startsWith("labholidaymode_")) {
     return res.status(403).json({ message: "Use the lab's scheduled task settings to change holiday mode." });
   }
@@ -509,7 +509,7 @@ exports.updateSetting = asyncHandler(async (req, res) => {
       return res.status(403).json({ message: "Use the lab’s re-engagement setting to change its policy." });
     }
     const storedKey = setting.SettingKey.normalize("NFKD").replace(/\p{Mark}/gu, "").trim().toLowerCase();
-    if (storedKey.startsWith("openinghistory_") || storedKey.startsWith("labemailopenings_")) return res.sendStatus(403);
+    if (storedKey.startsWith("openinghistory_") || storedKey.startsWith("labemailopenings_") || storedKey.startsWith("labinvitationopenings_")) return res.sendStatus(403);
     if (storedKey.startsWith("labholidaymode_")) {
       return res.status(403).json({ message: "Use the lab's scheduled task settings to change holiday mode." });
     }

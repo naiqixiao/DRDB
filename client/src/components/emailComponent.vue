@@ -232,7 +232,6 @@ export default {
       emailBody: "",
       // Personal opening of a study invitation: its HTML once inserted, and the pending request.
       personalOpening: "",
-      personalOpeningPolished: false,
       openingRequest: 0,
       openingPending: null,
       replacedRequest: false,
@@ -391,7 +390,6 @@ export default {
     addPersonalOpening() {
       const request = ++this.openingRequest;
       this.personalOpening = "";
-      this.personalOpeningPolished = false;
       this.openingPending = null;
       if (this.emailType !== "Introduction" || !selectionIsSaved(this.scheduleId, this.appointments)) return Promise.resolve();
       const draft = this.plainText(this.emailBody);
@@ -425,7 +423,6 @@ export default {
     resetPersonalOpening() {
       this.openingRequest++;
       this.personalOpening = "";
-      this.personalOpeningPolished = false;
       this.openingPending = null;
     },
 
@@ -451,8 +448,8 @@ export default {
 
     // Whether the draft still carries the personal opening, so sending it can be remembered.
     hasPersonalOpening() {
-      return Boolean(this.personalOpening) &&
-        (this.personalOpeningPolished || this.plainText(this.emailBody).includes(this.plainText(this.personalOpening)));
+      const line = this.plainText(this.personalOpening);
+      return Boolean(line) && this.plainText(this.emailBody).includes(line);
     },
 
     resetPersonalization() {
@@ -541,7 +538,6 @@ export default {
 
     acceptPolish() {
       if (!this.polishDraft?.polishedBody) return;
-      this.personalOpeningPolished = this.hasPersonalOpening();
       this.emailBody = this.sanitizedPolishedBody;
       if (this.canChangeSubject && this.polishDraft.polishedSubject) {
         this.emailSubject = this.polishDraft.polishedSubject;
@@ -914,7 +910,14 @@ export default {
           if (!this.needsRebuild) this.needsPreview = true;
           return false;
         }
-        await email.send(this.outgoingEmail());
+        const draft = this.outgoingEmail();
+        try {
+          await email.send(draft);
+        } catch (error) {
+          if (error.response?.data?.code !== "OPENING_CONFLICT") throw error;
+          if (!window.confirm(error.response.data.error)) return false;
+          await email.send({ ...draft, confirmOpeningConflict: true });
+        }
 
         if (this.emailUpdate) {
           let editedFamilyInfo = JSON.parse(JSON.stringify(this.familyInfo));

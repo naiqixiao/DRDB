@@ -145,3 +145,76 @@ test("admin policy writes are audited only after transaction success", async () 
   expect(res.sendStatus).toHaveBeenCalledWith(204);
   expect(log.createLog).toHaveBeenCalledTimes(1);
 });
+
+test("invitation preferences are protected on input and after database lookup", async () => {
+  const update = jest.fn();
+  model.systemSetting.findOrCreate.mockResolvedValue([{ SettingKey: "LabInvitationOpenings_2", update }, false]);
+  const res = { sendStatus: jest.fn() };
+  for (const SettingKey of [" LABINVITÁTIONOPENINGS_2 ", "Other"]) {
+    await controller.updateSetting({ body: { SettingKey, SettingValue: "false" } }, res, next);
+  }
+  expect(res.sendStatus.mock.calls).toEqual([[403], [403]]);
+  expect(model.systemSetting.findOrCreate).toHaveBeenCalledTimes(1);
+  expect(update).not.toHaveBeenCalled();
+});
+
+test("inactive admins cannot change lab opening preferences", async () => {
+  model.personnel.findByPk.mockResolvedValue({ Role: "Admin", Active: false, FK_Lab: 2 });
+  const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+  await require("../../controllers/jobs").updateEmailOpenings({ userData: { id: 1 }, body: { enabled: true } }, res);
+  expect(res.status).toHaveBeenCalledWith(403);
+});
+
+const ai = require("../aiSettings");
+const defaults = { LOCAL_LLM_BASE_URL: "https://old.example/v1", LOCAL_LLM_API_KEY: "private",
+  AI_EMAIL_ALLOW_REAL_DATA: "true", AI_FAMILY_SUMMARY_ALLOW_REAL_DATA: "true" };
+test("new destinations require confirmation and never inherit a key or data permissions on restart", () => {
+  const live = { ...defaults };
+  const settings = ai.createSettings(file, live);
+  settings.save({ LOCAL_LLM_BASE_URL: "https://old.example/v2" });
+  expect(live).toMatchObject({ LOCAL_LLM_API_KEY: "private", AI_EMAIL_ALLOW_REAL_DATA: "true" });
+  const patch = { LOCAL_LLM_BASE_URL: "https://new.example/v1", AI_EMAIL_ALLOW_REAL_DATA: true };
+  expect(() => settings.save(patch)).toThrow(/key/);
+  patch.LOCAL_LLM_API_KEY = "";
+  expect(() => settings.save(patch)).toThrow(/Confirm/);
+  expect(live.LOCAL_LLM_BASE_URL).toBe("https://old.example/v2");
+  settings.save(patch, false, "OpenAI-compatible base URL → https://new.example");
+  const restarted = { ...defaults };
+  const loaded = ai.createSettings(file, restarted);
+  for (const env of [live, restarted]) expect(env).toMatchObject({
+    LOCAL_LLM_API_KEY: "", AI_EMAIL_ALLOW_REAL_DATA: "false", AI_FAMILY_SUMMARY_ALLOW_REAL_DATA: "false" });
+  loaded.save({ AI_EMAIL_ALLOW_REAL_DATA: true });
+  expect(restarted.AI_EMAIL_ALLOW_REAL_DATA).toBe("true");
+  expect(() => loaded.save({}, true)).toThrow(/Confirm/);
+  loaded.save({}, true, "OpenAI-compatible base URL → https://old.example");
+  expect(restarted).toMatchObject({ LOCAL_LLM_API_KEY: "private", AI_EMAIL_ALLOW_REAL_DATA: "false" });
+});
+
+test("legacy endpoint overrides cannot inherit deployment secrets", () => {
+  fs.writeFileSync(file, JSON.stringify({ LOCAL_LLM_BASE_URL: "https://other.example", AI_EMAIL_ALLOW_REAL_DATA: true }));
+  const env = { ...defaults };
+  ai.createSettings(file, env);
+  expect(env).toMatchObject({ LOCAL_LLM_API_KEY: "", AI_EMAIL_ALLOW_REAL_DATA: "false" });
+});
+
+test("Google installation reports initial, same and confirmed replacement without exposing secrets", async () => {
+  const install = (id, confirm = false) => require("../googleCredentials").installCredentials(JSON.stringify({
+    web: { client_id: id + ".apps.googleusercontent.com", client_secret: "private", redirect_uris: ["https://example.org/oauth/callback"] },
+  }), { filePath: file, confirm, fetchImpl: async () => ({ json: async () => ({ error: "invalid_grant" }) }) });
+  expect((await install("a")).installation).toBe("initial");
+  expect((await install("a")).installation).toBe("same");
+  await expect(install("b")).rejects.toMatchObject({ status: 409 });
+  const result = await install("b", true);
+  expect(result.installation).toBe("replaced");
+  expect(JSON.stringify(result)).not.toContain("private");
+});
+
+test("Ollama port changes reset both permissions without removing the unrelated local key", () => {
+  const env = { ...defaults, OLLAMA_URL: "http://localhost:1000/api/chat" };
+  const settings = ai.createSettings(file, env);
+  const patch = { OLLAMA_URL: "http://localhost:2000/api/chat" };
+  expect(() => settings.save(patch, false, "Chat endpoint → http://localhost:3000")).toThrow(/Confirm/);
+  settings.save(patch, false, "Chat endpoint → http://localhost:2000");
+  expect(env).toMatchObject({ LOCAL_LLM_API_KEY: "private", AI_EMAIL_ALLOW_REAL_DATA: "false",
+    AI_FAMILY_SUMMARY_ALLOW_REAL_DATA: "false", ...patch });
+});

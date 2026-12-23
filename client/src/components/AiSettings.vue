@@ -94,7 +94,7 @@ const groups = computed(() => {
       title: ["Local server", "Ollama", "Groq"][i], status: d[prefix + "_MODEL"],
       keys: fields.value.filter(f => f.key.startsWith(prefix + "_")).map(f => f.key),
       help: i === 2 ? "Groq processes requests in the cloud. Existing keys are never displayed." :
-        "The endpoint, including host and port, can be edited here. Requests send the API key and, when enabled, family data to this host."
+        "The endpoint, including host and port, can be edited here. Verify the destination before saving. Changing host, scheme or port disables both real-data permissions. Replace or disable any existing local key when moving the local endpoint."
     })).filter((group, i) => {
       const provider = ["local", "ollama", "groq"][i];
       return !HIDDEN_PROVIDERS.includes(provider) || inUse(provider);
@@ -112,7 +112,7 @@ const changes = computed(() => {
   return result;
 });
 const dirty = computed(() => Object.keys(changes.value).length > 0);
-async function run(action) {
+async function run(action, confirmDestinations = "") {
   busy.value = action;
   message.value = "";
   failed.value = false;
@@ -123,12 +123,20 @@ async function run(action) {
       return;
     }
     const { data } = action === "load" ? await api().get(endpoint)
-      : await api().put(endpoint, { changes: action === "reset" ? {} : changes.value, reset: action === "reset" });
+      : await api().put(endpoint, { changes: action === "reset" ? {} : changes.value, reset: action === "reset", confirmDestinations });
     fields.value = data;
     draft.value = Object.fromEntries(data.map(f => [f.key, f.type === "secret" ? "" : f.value]));
     remove.value = {};
-    if (action !== "load") message.value = action === "reset" ? "Server defaults restored." : "AI settings saved.";
+    if (confirmDestinations) message.value = "Destination saved. Real family data is disabled for email and summaries. Verify the provider before enabling either permission.";
+    else if (action !== "load") message.value = action === "reset" ? "Server defaults restored." : "AI settings saved.";
   } catch (error) {
+    const response = error.response?.data;
+    if (error.response?.status === 409 && response?.destinations && !confirmDestinations) {
+      if (window.confirm(response.message + "\n\n" + response.destinations)) {
+        await run(action, response.destinations);
+      }
+      return;
+    }
     failed.value = true;
     message.value = error.response?.data?.message || "Unable to complete the request. Check the server and retry.";
   } finally { busy.value = ""; }

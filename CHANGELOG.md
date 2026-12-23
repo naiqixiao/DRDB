@@ -2,6 +2,22 @@
 
 Use this page to check which workflows your team can try. Ask your administrator which version and optional features your lab runs. Dates and versions below refer to the repository, so individual installations may differ.
 
+## [v3.4.2](https://github.com/naiqixiao/DRDB/tree/v3.4.2)
+
+#### Study invitations
+* Labs can manage personal greetings for invitations separately from reminders. Staff can edit or remove the greeting before sending.
+* When another draft has claimed a greeting, staff can review the invitation before sending it again. Polishing or deleting the line no longer records a greeting that was removed.
+
+#### Administration
+* Admins can test database connections and save changes for the next server restart. Operations settings cover family reply tracking, parking exclusions and automatic retirement.
+* Admins can check and install Google OAuth client files in Settings. After replacing a client, reconnect the admin, lab and training accounts.
+* Changing an AI endpoint's protocol, host or port requires confirmation and turns off both real-data permissions. Review existing custom destinations after upgrading and re-enter the local key if needed.
+
+#### Compatibility
+* Fixed JSON handling on MariaDB 10.5 and later and corrected demo startup.
+
+[Review changes since v3.4.1](https://github.com/naiqixiao/DRDB/compare/v3.4.1...v3.4.2)
+
 ## [v3.4.1](https://github.com/naiqixiao/DRDB/tree/v3.4.1)
 
 #### Training mode

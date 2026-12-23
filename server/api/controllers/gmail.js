@@ -67,8 +67,14 @@ exports.send = asyncHandler(async (req, res) => {
     const tracked = Boolean(emailContent.timeOfferId) || TRACKED_TYPES.includes(emailContent.emailType);
     const openings = require("../services/emailOpeningService");
     // Remember a personal opening once the family has actually been sent it.
-    const reservation = emailContent.emailType === "Introduction" && emailContent.personalOpening === true
-      ? await openings.reserveInvitationOpening(context, await labTimezone(lab.id)) : null;
+    const { reservation, conflict } = emailContent.emailType === "Introduction" && emailContent.personalOpening === true
+      ? await openings.claimInvitationOpening(context, await labTimezone(lab.id)) : {};
+    if (conflict && emailContent.confirmOpeningConflict !== true) {
+      return res.status(409).json({
+        code: "OPENING_CONFLICT",
+        error: "This greeting may already have been sent or could not be reserved. Send it anyway? Cancel to review or remove it.",
+      });
+    }
     const result = await sendLabEmail(req.oAuth2Client, {
       afterAccept: reservation?.afterAccept,
       to: emailContent.to,

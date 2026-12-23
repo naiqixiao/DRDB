@@ -1,6 +1,6 @@
 FROM node:24-bookworm-slim
 ARG DRDB_REVISION=unknown
-LABEL org.opencontainers.image.version="3.4.1" \
+LABEL org.opencontainers.image.version="3.4.2" \
       org.opencontainers.image.revision="${DRDB_REVISION}"
 
 WORKDIR /app

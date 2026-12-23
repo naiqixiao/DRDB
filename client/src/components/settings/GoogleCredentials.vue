@@ -11,7 +11,7 @@
     </v-alert>
     <div v-else-if="status.installed" class="mb-3">
       <v-chip size="x-small" variant="tonal" color="success" class="mb-2">
-        <v-icon start size="12">mdi-check-circle</v-icon>Installed
+        <v-icon start size="12">mdi-check-circle</v-icon>File installed
       </v-chip>
       <p class="text-caption text-medium-emphasis mb-1">Type: {{ status.type }}</p>
       <p v-if="status.projectId" class="text-caption text-medium-emphasis mb-1">Project: {{ status.projectId }}</p>
@@ -20,6 +20,9 @@
       <p v-if="status.installedAt" class="text-caption text-medium-emphasis">Installed: {{ new Date(status.installedAt).toLocaleString() }}</p>
     </div>
     <p v-else class="text-body-2 mb-3">No Google credentials file is installed yet.</p>
+    <p class="text-body-2 mb-3">The file check does not verify sign-in, account permissions or enabled APIs.
+      After changing clients, reconnect the admin, each lab and any training accounts.
+      Verify Gmail and Calendar with a test account, and Forms and Drive if using time offers.</p>
 
     <v-file-input :model-value="file" :disabled="busy" accept=".json,application/json" label="OAuth client JSON file"
       variant="outlined" density="compact" prepend-icon="" hide-details class="mb-3"
@@ -60,7 +63,9 @@
 import SettingsCard from "@/components/settings/SettingsCard.vue";
 import systemSetting from "@/services/systemSetting";
 
-export function nextStepMessage() {
+export function nextStepMessage(installation) {
+  if (installation === "replaced") return "Google client replaced. Use Setup Admin again, then reconnect every lab and any training accounts before resuming Google tasks.";
+  if (installation === "same") return "Credentials updated for the same Google client. Verify existing connections and reconnect any that fail.";
   return "Google credentials installed. Next step: click Setup Admin to connect the admin Google account.";
 }
 
@@ -148,7 +153,7 @@ export default {
         this.status = data;
         this.pendingText = "";
         this.file = null;
-        this.success = nextStepMessage();
+        this.success = nextStepMessage(data.installation);
         this.showReplace = false;
       } catch (e) {
         const response = e?.response;

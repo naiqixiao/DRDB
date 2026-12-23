@@ -556,7 +556,7 @@ learn the system. To move an existing lab database, use
    `server`. This is the **DRDB folder** used below. Do not work inside the ZIP.
 
 If you use Git, clone the tag shown on the release page, replacing
-`<release-tag>` (for example, `v3.4.1`):
+`<release-tag>` (for example, `v3.4.2`):
 
 ```bash
 git clone --branch "<release-tag>" --single-branch https://github.com/naiqixiao/DRDB.git
@@ -787,9 +787,16 @@ appointment times. Read [what DRDB uses Google for](#key-technical-points) first
 ### 4. Install the credentials file
 
 Log in as an Admin, open **Settings > System > General**, and install the
-JSON file in the **Google credentials** card. DRDB checks the file and
-verifies it with Google before saving it. After installing, click
-**Setup Admin** to connect the admin Google account.
+JSON file in the **Google credentials** card. The file check probes Google's
+token endpoint with an invalid code. It cannot establish that sign-in works
+or that the project has the necessary APIs and account permissions.
+
+- On first install, use **Setup Admin**, then connect lab accounts.
+- Updating the same client usually preserves connections. Verify each one.
+- After replacing a client, use **Setup Admin** again and reconnect every lab
+  and any training accounts before resuming Google tasks. Old token files
+  may still exist. Verify Gmail and Calendar with test accounts and check
+  Forms and Drive if using time offers.
 
 Alternative: rename the file to `credentials.json` and place it at
 `server/api/google/general/credentials.json`. For Docker, copy it into the
@@ -938,9 +945,15 @@ providers, models, timeouts, feature switches and real-data permissions for all 
 Changes apply immediately on the running server. Overrides persist in
 `server/data/ai-settings.json` (Docker uses `/app/data`). API keys are write-only
 in the UI and stored in plaintext in this owner-only file. Protect the data volume
-and migration backups. **Restore server defaults** removes overrides and uses
-the startup environment again. Set trusted endpoint hosts and ports in the server
-environment and restart before editing their paths in Settings.
+and migration backups. Admins can change endpoint URLs directly.
+A change of protocol, host or port requires confirmation. Replace or explicitly
+disable the existing local key when moving the OpenAI-compatible endpoint.
+Both real-data permissions turn off across all labs on a destination change,
+including when **Restore server defaults** returns to the startup destination
+and its configured key. Path-only edits preserve permissions. Older overrides
+that point away from the startup origin require a fresh review of permissions
+and re-entry of the local key if its destination changed. Verify the destination
+with fictional data and re-enable each approved permission in a separate save.
 
 **Settings → Email → Appearance → Personal openings** controls each lab separately.
 Two switches, "Add a short personal opening to reminders" and "Add a short
@@ -948,7 +961,11 @@ personal opening to study invitations", turn the lines on or off for each kind
 of email; invitations follow the reminders switch until a lab sets their own.
 An automated family reminder can include one short line. A study invitation
 draft also gets one after the greeting, where staff can edit or delete it
-before sending. Birthday wishes are limited to one per child per birthday,
+before sending. Only a line still present in the final text counts, ignoring
+formatting and whitespace. Removing or rewriting it during polishing or manual
+editing leaves history unchanged. If another draft claimed the greeting,
+cancel to edit it or explicitly confirm sending the reviewed text again.
+History lookup outages do not block delivery. Birthday wishes are limited to one per child per birthday,
 first greetings to one per family, and return greetings to one per absence of
 at least 180 days. General greetings wait at least 30 days after any opening.
 Repeat thanks also require three visits and 90 days between thanks. The two
@@ -1247,7 +1264,7 @@ deploy the client.
 If DRDB supports research you publish, please cite the software. A methods paper
 is in preparation.
 
-> Xiao, N. (2026). *DRDB: Developmental Research Database* (Version 3.4.1)
+> Xiao, N. (2026). *DRDB: Developmental Research Database* (Version 3.4.2)
 > [Computer software]. https://github.com/naiqixiao/DRDB
 
 ```bibtex
@@ -1255,7 +1272,7 @@ is in preparation.
   author  = {Xiao, Naiqi},
   title   = {{DRDB}: Developmental Research Database},
   year    = {2026},
-  version = {3.4.1},
+  version = {3.4.2},
   url     = {https://github.com/naiqixiao/DRDB}
 }
 ```
@@ -1273,3 +1290,12 @@ software under the [MIT License](LICENSE), with no warranty.
 - Peeler, A., et al. (2021). Centralized registry for COVID-19 research recruitment: Design, development, implementation, and preliminary results. *Journal of Clinical and Translational Science, 5*(1), e152. https://doi.org/10.1017/cts.2021.819
 - Sheskin, M., et al. (2020). Online developmental science to foster innovation, access, and impact. *Trends in Cognitive Sciences, 24*(9), 675–678. https://doi.org/10.1016/j.tics.2020.06.004
 - Sugden, N. A., & Moulson, M. C. (2015). Recruitment strategies should not be randomly selected: Empirically improving recruitment success and diversity in developmental psychology research. *Frontiers in Psychology, 6*, 523. https://doi.org/10.3389/fpsyg.2015.00523
+
+
+### Maintainer checks
+
+Run `npm test -- --runInBand "settings|invitation|credential"` in `server/`
+and `node --test invitationReview.test.js` in `client/`. In a disposable
+installation, verify that changing AI destinations clears both permissions
+after restart and that replacing the Google client prompts for reconnection.
+Keep published release tags immutable. Publish corrections under a new version.

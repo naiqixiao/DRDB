@@ -8,7 +8,7 @@ RUN npm run build
 
 FROM nginx:1.27-alpine
 ARG DRDB_REVISION=unknown
-LABEL org.opencontainers.image.version="3.4.1" \
+LABEL org.opencontainers.image.version="3.4.2" \
       org.opencontainers.image.revision="${DRDB_REVISION}"
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf

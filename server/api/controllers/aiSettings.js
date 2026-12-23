@@ -12,12 +12,16 @@ exports.admin = asyncHandler(async (req, res, next) => {
 });
 
 exports.read = (req, res) => res.json(initialize().read());
-exports.save = (req, res) => {
+exports.save = async (req, res) => {
   try {
-    const result = initialize().save(req.body.changes, req.body.reset === true);
+    const reset = req.body.reset === true;
+    const result = initialize().save(req.body.changes, reset, req.body.confirmDestinations);
     clearCache();
+    await require("../services/settingsAudit")(req.userData.id, reset ? "restored AI defaults" : "updated AI settings",
+      reset ? ["AI settings"] : Object.keys(req.body.changes));
     res.json(result);
   } catch (error) {
+    if (error.destinations) return res.status(409).json({ message: error.message, destinations: error.destinations });
     if (error instanceof TypeError) return res.status(400).json({ message: error.message });
     res.status(500).json({ message: "Could not save AI settings. Check the server data directory." });
   }

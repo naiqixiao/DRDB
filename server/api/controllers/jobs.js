@@ -10,10 +10,10 @@ const ALLOWED_ROLES = new Set(["Admin", "PI", "Lab manager"]);
 async function hasAccess(req) {
   const userId = req.userData?.id;
   const personnel = await model.personnel.findByPk(userId, {
-    attributes: ["Role", "Retired", "FK_Lab"],
+    attributes: ["Role", "Active", "Retired", "FK_Lab"],
   });
 
-  if (!personnel || personnel.Retired || !ALLOWED_ROLES.has(personnel.Role)) {
+  if (!personnel?.Active || personnel.Retired || !ALLOWED_ROLES.has(personnel.Role)) {
     return null;
   }
 

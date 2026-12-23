@@ -90,20 +90,24 @@ async function openingForInvitation(context, timeZone) {
   }
 }
 
-// Reserve the history entry for a reviewed invitation that contains an opening. Never blocks
-// the send: null means nothing is recorded, and the reviewed text still goes out. The switch
-// is not checked: a line drafted before it was turned off is still sent, so it still counts.
-async function reserveInvitationOpening(context, timeZone) {
+// A competing send needs review. A lookup outage remains best-effort.
+// Count a reviewed line even if the lab disabled openings after drafting.
+async function claimInvitationOpening(context, timeZone) {
   try {
     const { labId, schedule } = context;
-    if (!Number.isInteger(labId) || !schedule?.FK_Family) return null;
+    if (!Number.isInteger(labId) || !schedule?.FK_Family) return { reservation: null };
     const { facts, lastVisit } = await invitationFacts(context);
     const event = openingEvent({ audience: "invitation", facts, lastVisit, now: new Date(), timeZone });
-    return event ? await reserveOpening(context.labId, context.schedule.FK_Family, event) : null;
+    const reservation = event ? await reserveOpening(labId, schedule.FK_Family, event) : null;
+    return { reservation, conflict: !reservation };
   } catch (error) {
     console.warn("Invitation opening was not recorded:", error.message);
-    return null;
+    return { reservation: null };
   }
+}
+
+async function reserveInvitationOpening(context, timeZone) {
+  return (await claimInvitationOpening(context, timeZone)).reservation;
 }
 
 async function openingForExperimenter(experimenter, timeZone) {
@@ -167,4 +171,4 @@ async function previewOpening({ audience, scenario = "auto", labId, timeZone }) 
   }
 }
 
-module.exports = { openingForFamilyReminder, openingForInvitation, reserveInvitationOpening, openingForExperimenter, previewOpening, PREVIEW_SCENARIOS };
+module.exports = { claimInvitationOpening, openingForFamilyReminder, openingForInvitation, reserveInvitationOpening, openingForExperimenter, previewOpening, PREVIEW_SCENARIOS };

@@ -265,7 +265,8 @@ async function installCredentials(rawText, { origin = "", filePath = DEFAULT_PAT
     throw error;
   }
   saveCredentials(filePath, config);
-  return { ok: true, ...readInstalledStatus(filePath), warnings: redirectWarnings(config, origin) };
+  const installation = !current.installed ? "initial" : current.clientId === config.client_id ? "same" : "replaced";
+  return { ok: true, installation, ...readInstalledStatus(filePath), warnings: redirectWarnings(config, origin) };
 }
 
 module.exports = {

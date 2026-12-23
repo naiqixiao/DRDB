@@ -84,15 +84,42 @@ function createSettings(file, env) {
         value: spec.type === "secret" ? Boolean(value) : value };
     });
   }
-  function save(patch, reset = false) {
+  const permissions = ["AI_EMAIL_ALLOW_REAL_DATA", "AI_FAMILY_SUMMARY_ALLOW_REAL_DATA"];
+  const endpoints = ["LOCAL_LLM_BASE_URL", "OLLAMA_URL"];
+  const origins = values => endpoints.map(key => {
+    try { return new URL(values[key] ?? base[key]).origin; } catch { return "invalid"; }
+  });
+  function save(patch, reset = false, confirmation = "") {
     if (recovery && !reset) throw new TypeError("Restore server defaults to clear invalid overrides.");
     validate(patch);
     const next = reset ? {} : { ...overrides, ...patch };
-    for (const key of Object.keys(next)) if (next[key] === base[key]) delete next[key];
+    const before = origins(overrides);
+    const after = origins(next);
+    const localChanged = before[0] !== after[0];
+    const changed = localChanged || before[1] !== after[1];
+    if (changed) {
+      if (localChanged && !reset && (overrides.LOCAL_LLM_API_KEY ?? base.LOCAL_LLM_API_KEY) &&
+          !Object.hasOwn(patch, "LOCAL_LLM_API_KEY")) {
+        throw new TypeError("Enter a replacement API key or select Disable this key before changing the local destination.");
+      }
+      const destinations = endpoints.flatMap((key, i) => before[i] === after[i] ? [] :
+        [fields[key].label + " → " + after[i]]).join("\n");
+      if (confirmation !== destinations) {
+        throw Object.assign(new TypeError("Confirm these AI destinations. Real family data will be disabled for email and summaries until you re-enable it separately."), { destinations });
+      }
+      for (const key of permissions) next[key] = false;
+      if (localChanged && !reset) next.LOCAL_LLM_API_KEY = patch.LOCAL_LLM_API_KEY ?? "";
+    }
+    for (const key of Object.keys(next)) {
+      if (permissions.includes(key) || key === "LOCAL_LLM_API_KEY") continue;
+      if (next[key] === base[key]) delete next[key];
+    }
+    const persisted = { ...next };
+    if (Object.keys(next).length) persisted._origins = after;
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     const temp = file + "." + randomUUID();
     try {
-      fs.writeFileSync(temp, JSON.stringify(next), { mode: 0o600, flag: "wx" });
+      fs.writeFileSync(temp, JSON.stringify(persisted), { mode: 0o600, flag: "wx" });
       fs.renameSync(temp, file);
     } finally {
       if (fs.existsSync(temp)) fs.unlinkSync(temp);
@@ -104,7 +131,19 @@ function createSettings(file, env) {
   if (fs.existsSync(file)) {
     try {
       const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+      const binding = saved?._origins;
+      if (binding !== undefined) delete saved._origins;
       validate(saved);
+      // Older files did not bind keys or consent to a destination.
+      const actual = origins(saved);
+      const previous = binding ?? origins({});
+      if (!Array.isArray(previous) || previous.length !== 2) throw new TypeError("Invalid destinations");
+      if (previous[0] !== actual[0]) {
+        saved.LOCAL_LLM_API_KEY = "";
+      }
+      if (actual.some((origin, i) => origin !== previous[i])) {
+        for (const key of permissions) saved[key] = false;
+      }
       apply(saved);
     } catch {
       // Keep unrelated scheduling and email delivery available without sending requests.
