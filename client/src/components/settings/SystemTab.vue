@@ -7,6 +7,7 @@
     <v-chip value="ai" filter>AI</v-chip>
     <v-chip value="database" filter>Database</v-chip>
     <v-chip value="migration" filter>Migration</v-chip>
+    <v-chip value="updates" filter>Updates</v-chip>
   </v-chip-group>
 
   <v-window v-model="section">
@@ -76,6 +77,10 @@
 
     <v-window-item value="database">
       <DatabaseSettings />
+    </v-window-item>
+
+    <v-window-item value="updates">
+      <SystemUpdate />
     </v-window-item>
 
     <v-window-item value="migration">
@@ -156,6 +161,7 @@ import SettingsCard from "@/components/settings/SettingsCard.vue";
 import AiSettings from "@/components/AiSettings.vue";
 import OperationsSettings from "./OperationsSettings.vue";
 import DatabaseSettings from "@/components/DatabaseSettings.vue";
+import SystemUpdate from "@/components/settings/SystemUpdate.vue";
 import ConfirmDlg from "@/components/ConfirmDialog.vue";
 import { useMainStore } from "@/stores/mainStore";
 
@@ -168,7 +174,7 @@ const emptyLab = () => ({
 
 export default {
   name: "SettingsSystemTab",
-  components: { SettingsCard, AiSettings, OperationsSettings, DatabaseSettings, ConfirmDlg },
+  components: { SettingsCard, AiSettings, OperationsSettings, DatabaseSettings, SystemUpdate, ConfirmDlg },
   props: {
     adminEmail: { type: String, default: "" },
   },
@@ -212,10 +218,26 @@ export default {
     },
   },
   mounted() {
+    this.applySectionFromQuery();
     this.loadBrandingSettings();
     this.loadGeneralTimezone();
   },
+  watch: {
+    "$route.query.section"() {
+      this.applySectionFromQuery();
+    },
+    // Drop the link's section once the Admin moves on, so the same link works again.
+    section(section) {
+      const query = { ...this.$route.query };
+      if (section === "updates" || !query.section) return;
+      delete query.section;
+      this.$router.replace({ query });
+    },
+  },
   methods: {
+    applySectionFromQuery() {
+      if (this.$route.query.section === "updates") this.section = "updates";
+    },
     async exportSystemMigration() {
       if (this.store.role !== "Admin" || this.migrationExportPassphrase.length < 12) return;
       this.migrationExportLoading = true;

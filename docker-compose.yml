@@ -24,11 +24,10 @@ services:
       retries: 12
       start_period: 20s
 
+  # Ready-built release images. To run your own code instead, add
+  # docker-compose.build.yml (see "Running your own code in Docker" in README.md).
   backend:
-    build:
-      context: ./server
-      args:
-        DRDB_REVISION: ${DRDB_REVISION:-unknown}
+    image: ghcr.io/naiqixiao/drdb-backend:${DRDB_VERSION:-3.4.1}
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -45,6 +44,7 @@ services:
       TIMEZONE: ${TIMEZONE:-America/Toronto}
       TZ: ${TIMEZONE:-America/Toronto}
       STATS_OUTPUT_PATH: /app/data/stats
+      UPDATE_CHECK_ENABLED: ${UPDATE_CHECK_ENABLED:-true}
       PARKING_EXCLUDED_LABS: ${PARKING_EXCLUDED_LABS:-}
       # Shared AI provider config (used by every AI feature unless a
       # feature-level *_PROVIDER override is set below). Defaults point at
@@ -81,20 +81,38 @@ services:
       - drdb_uploads:/app/api/uploads
       - drdb_activity_logs:/app/api/logs
       - drdb_app_data:/app/data
+      - drdb_update_state:/app/update-state
     depends_on:
       database:
         condition: service_healthy
 
   frontend:
-    build:
-      context: ./client
-      args:
-        DRDB_REVISION: ${DRDB_REVISION:-unknown}
+    image: ghcr.io/naiqixiao/drdb-frontend:${DRDB_VERSION:-3.4.1}
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-8080}:80"
     depends_on:
       - backend
+
+  # Optional one-click updates: set COMPOSE_PROFILES=updater in .env to turn on.
+  # The Docker socket gives this container full control of Docker on this
+  # computer, so it opens no port and shares only drdb_update_state with DRDB.
+  updater:
+    profiles: ["updater"]
+    image: ghcr.io/naiqixiao/drdb-updater:${DRDB_VERSION:-3.4.1}
+    restart: unless-stopped
+    environment:
+      UPDATER_MODE: docker
+      UPDATE_STATE_DIR: /state
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/project
+      - drdb_update_state:/state
+    networks:
+      - updater
+
+networks:
+  updater:
 
 volumes:
   drdb_database:
@@ -109,3 +127,5 @@ volumes:
     name: ${COMPOSE_PROJECT_NAME:-drdb}_google_labs
   drdb_uploads:
     name: ${COMPOSE_PROJECT_NAME:-drdb}_uploads
+  drdb_update_state:
+    name: ${COMPOSE_PROJECT_NAME:-drdb}_update_state

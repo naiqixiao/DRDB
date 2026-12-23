@@ -85,6 +85,7 @@ Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `p
 /api/TestingRoom       — testing room config + calendar links
 /api/systemSetting     — system-wide settings
 /api/systemMigration   — database export/import
+/api/systemUpdate      — release check, version, one-click update requests
 /api/emailTest         — email diagnostic tool
 /api/calendarTest      — calendar diagnostic tool
 /api/ai                — AI-assisted email personalization + family participation summary
@@ -105,6 +106,8 @@ Timezone resolution order: `Lab.Timezone` > `SystemSetting.GeneralTimezone` > `p
 - **Locking:** When a family is scheduled for a study, they are locked to that lab to prevent double-booking across labs.
 - **Auto-Release:** Families are automatically released when their confirmed appointment has passed and is marked completed, or when a tentative schedule has no update for 2 weeks (auto-rejected).
 - **Completion:** Schedules move to "Completed" status automatically based on appointment time and confirmation status.
+
+**One-click updates:** `server/api/services/systemUpdateService.js` checks GitHub releases, backs up, and writes a request file. The separate `updater/` program (Docker or PM2 mode) installs the release and rolls back on failure. The contract is `updater/README.md`; tests run with `node --test updater/test/*.test.js`. `docker-compose.yml` uses published images; add `docker-compose.build.yml` to build local code.
 
 ## Frontend Architecture
 

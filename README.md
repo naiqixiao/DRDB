@@ -658,10 +658,10 @@ not `server/.env`. Keep this file private and never upload it to GitHub.
 With Docker Desktop running:
 
 ```text
-docker compose up --build -d
+docker compose up -d
 ```
 
-The first run downloads and builds everything, which may take several minutes.
+The first run downloads everything, which may take several minutes.
 When the prompt returns, check the services:
 
 ```text
@@ -1059,14 +1059,18 @@ on unauthenticated requests. The internal scheduler calls the services directly.
 
 ### Upgrades and database safety
 
-MariaDB data lives in the named volume `drdb_database`, separate from the
-application images. Update the application without touching the database
-service:
+Admins see a notice in DRDB when a new release is available, with its release
+notes under **Settings → System → Updates**. To install it from there, turn on
+[one-click updates](#one-click-updates). To update by hand:
 
-```bash
-docker compose build frontend backend
-docker compose up -d --no-deps frontend backend
-```
+1. [Back up the database](#upgrades-and-database-safety) with the command below.
+2. In the old DRDB folder, run `docker compose down` (never with `-v`).
+3. [Download the new release](#1-download-drdb) into a new folder. Copy `.env`
+   from the old folder into it, and delete the `DRDB_VERSION` line if there is one.
+4. In the new folder, run `docker compose up -d`.
+
+MariaDB data lives in the named volume `drdb_database`, separate from the
+application images, so the new folder uses the same records.
 
 Do not use `docker compose pull` as the routine upgrade: it can also pull a newer
 MariaDB image, and a database-engine upgrade can migrate system tables or storage
@@ -1113,7 +1117,6 @@ reports that `/app/api/logs` does not exist, there are no logs to preserve; skip
 the restore command below. Resolve any other copy error before continuing.
 
 ```bash
-docker compose build backend
 docker compose up --no-start --no-deps backend
 docker compose cp ./drdb-activity-logs-backup/. backend:/app/api/logs/
 docker compose start backend
@@ -1124,6 +1127,64 @@ email addresses. If the old container has already been removed, its logs can
 only come from a prior backup.
 
 </details>
+
+### One-click updates
+
+An optional helper, the **updater**, lets an Admin install a new release by
+clicking **Settings → System → Updates → Update now**. It is off until you turn
+it on, and needs one last manual update to the first release that includes it.
+
+**What happens when you click.** DRDB backs up the database, uploads and Google
+credentials to `data/migration-backups/` (the newest five update backups are
+kept). The updater installs the latest official release from this repository,
+restarts DRDB, and checks that the new version answers. If it does not, the
+previous version is restored. Expect a few minutes of downtime.
+
+**What it does not do.** It never updates MariaDB and never changes the database
+itself. New versions may add columns when they start; going back to the previous
+version leaves those in place. Restoring data from a backup is a manual step, and
+the backup is on the same computer, so keep making your own copies elsewhere.
+
+**Before you turn it on (Docker).** The updater needs control of Docker, which in
+practice is full control of that computer. It opens no network port and installs
+only the latest official release, but ask IT first if the server is not yours.
+
+*Docker:* add this line to `.env` in the DRDB folder, then run
+`docker compose up -d`:
+
+```env
+COMPOSE_PROFILES=updater
+```
+
+*PM2:* DRDB must be a Git clone without code changes of its own, and the updater
+must run as the same user as DRDB, with permission to write to the website folder.
+From the DRDB folder, replace the two example values and run:
+
+```bash
+UPDATER_MODE=pm2 DRDB_PM2_NAME=DRDB DRDB_WEB_ROOT=/var/www/drdb \
+  pm2 start updater/updater.js --name drdb-updater
+pm2 save
+```
+
+`DRDB_PM2_NAME` is the backend's name in `pm2 list`, and `DRDB_WEB_ROOT` is the
+folder your web server serves, which contains `index.html`. If the backend does
+not use port 3000, also set
+`DRDB_HEALTH_URL=http://127.0.0.1:<port>/api/systemUpdate/version`. The website is
+downloaded ready-built, so the server never runs `npm run build`.
+
+| Message | What to do |
+|---|---|
+| One-click updates are not set up on this server | Turn the updater on as above. If it was on, check `docker compose ps` or `pm2 list`. |
+| The compose file has been customized | Move your changes to `docker-compose.override.yml` and restore the original file, or update by hand. |
+| This server has its own code changes | Update by hand. The updater never overwrites your code. |
+| Not ready yet | The release was just published. Try again in about half an hour. |
+| Please ask an administrator to check DRDB | Run `docker compose logs --tail=50 updater backend` or `pm2 logs drdb-updater`. |
+
+The ready-built website uses DRDB's standard colours and fonts. A logo and name set
+in **Settings → System → Branding** are kept; changes made in the source code are not.
+
+To stop DRDB asking GitHub about new releases, set `UPDATE_CHECK_ENABLED=false`.
+The check sends nothing about your lab.
 
 ### Full system migration
 
@@ -1154,6 +1215,33 @@ For documentation changes, use the [researcher walkthrough check](site-src/USABI
 
 [`CLAUDE.md`](CLAUDE.md) has the full architecture notes (route → controller →
 model layout, auth, data model, API route list).
+
+### Running your own code in Docker
+
+`docker-compose.yml` runs the published release images. To build from this folder:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.build.yml up --build -d
+```
+
+Do not combine this with one-click updates, which install the official release.
+
+### Publishing a release
+
+1. Set the new version everywhere it appears, including the three image versions
+   in `docker-compose.yml`. `node updater/tools/build-manifest.js check 3.5.0`
+   checks the ones that updates depend on.
+2. If the release needs manual steps, set `automatic` to `false` and give a
+   `reason` in `updater/release-policy.json`. Admins see the reason instead of the
+   button. Set it back afterwards.
+3. Publish the release on GitHub. The **Release files** workflow builds the Docker
+   images and website, and turns on **Update now** by uploading `drdb-update.json`
+   last.
+
+The first time only, the workflow stops because new GitHub packages are private.
+Make `drdb-backend`, `drdb-frontend` and `drdb-updater` public in their package
+settings, then re-run the failed job. How the parts work together is described in
+[`updater/README.md`](updater/README.md).
 
 ### Running without Docker
 
@@ -1228,7 +1316,7 @@ The renderer uses `#245c54`, `#eef4f1`, and `#d5e2dc` as base accent, tint, and
 border, which `prepareEmail()` replaces with the theme's colors. Keep those tokens
 (or update the replacement logic), keep styles inline, use presentation tables for
 layout, and keep the `<!--drdb-email-logo-->` footer placeholder. After changes,
-restart the backend; for Docker run `docker compose up -d --build backend frontend`.
+restart the backend; for Docker, [build your own code](#running-your-own-code-in-docker).
 
 ### Database migrations
 
