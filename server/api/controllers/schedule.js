@@ -8,6 +8,7 @@ const scheduleService = require("../services/scheduleService");
 const { releaseFamilyLock } = require("../utils/familyLock");
 const momentTz = require("moment-timezone");
 const { getEffectiveTimezone, getGeneralTimezone } = require("../services/timezoneService");
+const operationsSettings = require("../services/operationsSettings");
 const model = require("../models/DRDB");
 
 async function getLabSettings(labId) {
@@ -488,21 +489,14 @@ function toParkingVisits(schedules) {
     .filter((visit) => visit.studies.length > 0);
 }
 
-// PARKING_EXCLUDED_LABS: comma-separated lab names whose visits are shown on the
-// board but don't use the shared participant parking (matched case-insensitively).
-function parkingExcludedLabNames() {
-  return (process.env.PARKING_EXCLUDED_LABS || "")
-    .split(",")
-    .map((name) => name.trim().toLowerCase())
-    .filter(Boolean);
-}
-
-function toParkingLabs(labs) {
-  const excluded = parkingExcludedLabNames();
+// Excluded labs come from Settings (SystemSetting) when saved, otherwise
+// from the PARKING_EXCLUDED_LABS environment variable (lab names).
+async function toParkingLabs(labs) {
+  const excluded = new Set(await operationsSettings.getParkingExcludedLabIds(labs));
   return labs.map((lab) => ({
     id: lab.id,
     name: lab.LabName,
-    countsForParking: !excluded.includes(String(lab.LabName || "").trim().toLowerCase()),
+    countsForParking: !excluded.has(lab.id),
   }));
 }
 
@@ -548,7 +542,7 @@ exports.parkingBoard = asyncHandler(async (req, res) => {
 
   const labs = await model.lab.findAll({ attributes: ["id", "LabName"], order: [["id", "ASC"]] });
 
-  res.status(200).send({ timeZone, labs: toParkingLabs(labs), visits: toParkingVisits(schedules) });
+  res.status(200).send({ timeZone, labs: await toParkingLabs(labs), visits: toParkingVisits(schedules) });
 });
 
 // One chronological email history per schedule, across all of its conversations.

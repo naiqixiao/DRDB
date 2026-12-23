@@ -25,6 +25,7 @@ exports.sequelize = new Sequelize(
   process.env.DB_PASS || "",
   {
     host: process.env.DB_HOST || "localhost",
+    ...(process.env.DB_PORT ? { port: Number(process.env.DB_PORT) } : {}),
     dialect: process.env.DB_DIALECT || "mariadb",
     logging: false,
     // charset/collate apply to tables sync creates, whatever the database default.

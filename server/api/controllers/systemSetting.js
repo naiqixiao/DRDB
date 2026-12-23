@@ -8,6 +8,7 @@ const crypto = require("crypto");
 const reengagement = require("../services/reengagementService");
 const { isLoginOnBreak } = require("../services/holidayMode");
 const emailBranding = require("../services/emailBrandingService");
+const operationsSettings = require("../services/operationsSettings");
 
 const BRANDING_DEFAULTS = {
   appTitle: "DRDB - Developmental Research Database",
@@ -267,7 +268,8 @@ exports.getSettings = asyncHandler(async (req, res) => {
   const { key } = req.query;
   const where = { SettingKey: { [Op.notLike]: "OpeningHistory_%", ...(key ? { [Op.eq]: key } : {}) } };
   
-  const settings = await model.systemSetting.findAll({ where });
+  const rows = await model.systemSetting.findAll({ where });
+  const settings = rows.filter(row => !operationsSettings.isReserved(row.SettingKey));
   
   if (key && settings.length === 0) {
     return res.status(200).json(null);
@@ -391,14 +393,39 @@ exports.uploadBrandingAsset = asyncHandler(async (req, res) => {
   return res.status(200).json({ assetUrl });
 });
 
-// Upsert a system setting
+const audit = require("../services/settingsAudit");
+
+async function isAdminRequester(req) {
+  const user = await model.personnel.findByPk(req.userData?.id, { attributes: ["Role", "Active", "Retired"] });
+  return Boolean(user?.Active && !user.Retired && user.Role === "Admin");
+}
+
+exports.getOperationsSettings = asyncHandler(async (req, res) => {
+  if (!await isAdminRequester(req)) return res.sendStatus(403);
+  res.json(await operationsSettings.getEffective());
+});
+
+exports.saveOperationsSettings = asyncHandler(async (req, res) => {
+  if (!await isAdminRequester(req)) return res.sendStatus(403);
+  try {
+    await operationsSettings.save(req.body);
+  } catch (error) {
+    if (error.status === 400) return res.status(400).json({ message: "Check the lab selections and retirement period." });
+    throw error;
+  }
+  await audit(req.userData.id, "updated operations", Object.keys(req.body));
+  res.sendStatus(204);
+});
+
 exports.updateSetting = asyncHandler(async (req, res) => {
   const { SettingKey } = req.body;
   let { SettingValue } = req.body;
-  
+
   if (typeof SettingKey !== "string" || !SettingKey) {
     return res.status(400).json({ message: "SettingKey is required." });
   }
+
+  if (operationsSettings.isReserved(SettingKey)) return res.sendStatus(403);
 
   const approvalPrefix = "LabReengagementApproval_";
   const normalizedKey = SettingKey.normalize("NFKD").replace(/\p{Mark}/gu, "").trim().toLowerCase();
@@ -477,6 +504,7 @@ exports.updateSetting = asyncHandler(async (req, res) => {
   if (!created) {
     // Compare the stored key as well. A case- or accent-insensitive database
     // collation can match the protected setting under an alternate spelling.
+    if (operationsSettings.isReserved(setting.SettingKey)) return res.sendStatus(403);
     if (setting.SettingKey.startsWith(approvalPrefix)) {
       return res.status(403).json({ message: "Use the lab’s re-engagement setting to change its policy." });
     }

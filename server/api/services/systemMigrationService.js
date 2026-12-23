@@ -62,8 +62,9 @@ function databaseClient(dump) {
   // Both client families read MYSQL_PWD. Keep credentials out of argv.
   const env = { ...process.env, MYSQL_PWD: process.env.DB_PASS || "" };
 
-  const args = ["-h", process.env.DB_HOST || "localhost", "-u", process.env.DB_USER || "drdb"];
-  if (process.env.DB_PORT) args.push("-P", process.env.DB_PORT);
+  // Match Sequelize's TCP connection even when the host is localhost.
+  const args = ["--protocol=TCP", "-h", process.env.DB_HOST || "localhost",
+    "-P", process.env.DB_PORT || "3306", "-u", process.env.DB_USER || "drdb"];
   args.push(config.DBName);
   if (dump && mysql) args.unshift("--no-tablespaces", "--set-gtid-purged=OFF");
   return { command, args, env };
@@ -120,10 +121,13 @@ async function fileIndex(root) {
   return entries.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-function runtimeEntries(directory, relative) {
-  return fsp.readdir(directory).then(entries =>
-    entries.filter(entry => relative !== "data" || entry !== "migration-backups")
-  );
+async function runtimeEntries(directory, relative) {
+  const entries = await fsp.readdir(directory);
+  if (relative !== "data") return entries;
+  // Deployment-local files must neither travel in exports nor be removed or
+  // overwritten by imports, including archives made before this exclusion.
+  return entries.filter(entry => entry !== "migration-backups" &&
+    entry !== "db-settings.json" && !entry.startsWith("db-settings.json."));
 }
 
 async function copyRuntimeContents(source, target, relative) {

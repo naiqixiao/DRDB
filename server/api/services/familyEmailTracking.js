@@ -2,17 +2,16 @@ const { randomUUID } = require("crypto");
 const { Op, UniqueConstraintError } = require("sequelize");
 const { google } = require("googleapis");
 const model = require("../models/DRDB");
+const operationsSettings = require("./operationsSettings");
 
 const RESCAN_DAYS = 60;
 const UNCERTAIN_AFTER_MS = 60 * 60 * 1000;
 const LEASE_MS = 15 * 60 * 1000;
 
-function enabledLabs() {
-  return (process.env.FAMILY_EMAIL_TRACKING_LABS || "").split(",")
-    .map(Number).filter(id => Number.isSafeInteger(id) && id > 0);
-}
-
-const enabled = labId => enabledLabs().includes(Number(labId));
+// Opted-in labs come from Settings (SystemSetting) when saved, otherwise
+// from the FAMILY_EMAIL_TRACKING_LABS environment variable.
+const enabledLabs = () => operationsSettings.getFamilyEmailTrackingLabIds();
+const enabled = async labId => (await enabledLabs()).includes(Number(labId));
 const address = value => (value?.match(/<([^<>]+)>\s*$/)?.[1] || value || "").trim().toLowerCase();
 const headers = message => Object.fromEntries(
   (message.payload?.headers || []).map(({ name, value }) => [name.toLowerCase(), value])
@@ -24,7 +23,7 @@ const gmailFor = labId => {
 };
 
 async function prepareSend(gmail, labId, { recipient, appointmentIds, actorId, reminderTime, bookingGeneration, timeOfferId, reference: presetReference }) {
-  if (!enabled(labId) || !appointmentIds?.length) return null;
+  if (!(await enabled(labId)) || !appointmentIds?.length) return null;
   const appointments = await model.appointment.findAll({
     where: { id: appointmentIds },
     include: [{ model: model.study, required: true, where: { FK_Lab: labId } },
@@ -352,9 +351,9 @@ async function recordSyncError(labId, error) {
 // Page refreshes and the scheduler share the same mailbox scan. The database
 // lease in syncLab still protects against workers in other processes.
 const activeChecks = new Map();
-function checkReplies(labId) {
+async function checkReplies(labId) {
   const id = Number(labId);
-  if (!enabled(id)) return Promise.resolve(false);
+  if (!(await enabled(id))) return false;
   if (!activeChecks.has(id)) {
     const check = syncLab(id).catch(async error => {
       try {
@@ -371,7 +370,7 @@ function checkReplies(labId) {
 }
 
 async function syncEnabledLabs() {
-  for (const labId of enabledLabs()) await checkReplies(labId);
+  for (const labId of await enabledLabs()) await checkReplies(labId);
 }
 
 module.exports = {

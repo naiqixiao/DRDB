@@ -5,6 +5,7 @@
     <v-chip value="general" filter>General</v-chip>
     <v-chip value="branding" filter>Branding</v-chip>
     <v-chip value="ai" filter>AI</v-chip>
+    <v-chip value="database" filter>Database</v-chip>
     <v-chip value="migration" filter>Migration</v-chip>
   </v-chip-group>
 
@@ -35,6 +36,7 @@
           </SettingsCard>
         </v-col>
       </v-row>
+      <OperationsSettings ref="operations" />
     </v-window-item>
 
     <v-window-item value="branding">
@@ -70,6 +72,10 @@
 
     <v-window-item value="ai">
       <AiSettings />
+    </v-window-item>
+
+    <v-window-item value="database">
+      <DatabaseSettings />
     </v-window-item>
 
     <v-window-item value="migration">
@@ -148,6 +154,8 @@ import brandingService, { DEFAULT_BRANDING } from "@/services/branding";
 import timezones from "@/constants/timezones";
 import SettingsCard from "@/components/settings/SettingsCard.vue";
 import AiSettings from "@/components/AiSettings.vue";
+import OperationsSettings from "./OperationsSettings.vue";
+import DatabaseSettings from "@/components/DatabaseSettings.vue";
 import ConfirmDlg from "@/components/ConfirmDialog.vue";
 import { useMainStore } from "@/stores/mainStore";
 
@@ -160,7 +168,7 @@ const emptyLab = () => ({
 
 export default {
   name: "SettingsSystemTab",
-  components: { SettingsCard, AiSettings, ConfirmDlg },
+  components: { SettingsCard, AiSettings, OperationsSettings, DatabaseSettings, ConfirmDlg },
   props: {
     adminEmail: { type: String, default: "" },
   },
@@ -258,6 +266,7 @@ export default {
       try {
         this.currentLab.PI = this.currentLab.Personnels[0].Initial;
         await lab.create(this.currentLab);
+        this.$refs.operations?.refreshLabs();
         this.$refs.confirmD.open("Lab Created", "A new lab is created!<br>PI's account is created!<br>A sample study is created!", { color: "success", noconfirm: true });
         this.closeNewLab();
       } catch (error) {

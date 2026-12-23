@@ -7,6 +7,11 @@ router.get("/ai-settings", checkAuth, ai.admin, ai.read);
 router.put("/ai-settings", checkAuth, ai.admin, ai.save);
 router.post("/ai-settings/test", checkAuth, ai.admin, ai.test);
 
+const dbSettings = require("../controllers/dbSettings");
+router.get("/db-settings", checkAuth, dbSettings.admin, dbSettings.read);
+router.put("/db-settings", checkAuth, dbSettings.admin, dbSettings.save);
+router.post("/db-settings/test", checkAuth, dbSettings.admin, dbSettings.test);
+
 const JobsController = require("../controllers/jobs");
 
 router.put('/holiday-mode', checkAuth, JobsController.updateHolidayMode);

@@ -22,7 +22,7 @@ router.use(checkAuth, asyncHandler(async (req, res, next) => {
   if (!user || (Number(user.FK_Lab) !== labId && user.Role !== "Admin")) {
     return res.status(403).json({ message: "An active member of this lab is required." });
   }
-  if (!enabled(labId)) {
+  if (!(await enabled(labId))) {
     return req.method === "GET" && req.path === "/" ? res.json({ enabled: false }) : res.status(404).json({ enabled: false });
   }
   req.replyUser = user;

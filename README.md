@@ -864,12 +864,38 @@ suggestions follow the same rule. In family search, the **Participation
 availability** filter finds **In person** families, **Online studies only**
 families, or (left blank) all families. Existing families start unflagged.
 
+### Operations and database settings
+
+Active Admins can edit parking exclusions, family email tracking and the
+inactivity threshold under **Settings → System → General → Operations**.
+Only changed settings are saved, together in one transaction. Each takes
+effect immediately and supersedes its environment default. Parking defaults
+to `PARKING_EXCLUDED_LABS` (comma-separated names). Retirement defaults to
+`PERSONNEL_AUTO_RETIRE_INACTIVE_DAYS` or 180 days. Existing longer periods
+are preserved. New thresholds must be 1–3650 days. If settings cannot be read,
+parking counts every lab, tracking pauses and automatic retirement skips the run.
+
+**Settings → System → Database** compares the running connection with the next
+startup settings. Back up first. Test the intended destination, check that the
+database contains the expected DRDB data and administrator account, then save.
+A successful test checks connectivity only. Changing host or port requires an
+explicit password choice. Saving retests the connection. The running app and
+migration tools keep their current settings until restart. Demo servers ignore
+overrides and disable these controls.
+
+Protect `server/data/db-settings.json` (Docker uses `/app/data/db-settings.json`).
+This owner-only file can contain a plaintext password. **Restore environment
+defaults** previews the startup environment. Test and save to remove overrides.
+If startup or login fails, stop the backend, move the file to a secure backup
+location, verify the deployment environment and restart the backend. An invalid
+override file blocks startup to prevent silently switching databases.
+
 ### Family reply tracking (pilot)
 
 Researchers can use the queue once their lab is enabled. A lab administrator
-coordinates mailbox access. The system administrator should set
-`FAMILY_EMAIL_TRACKING_LABS` to a lab’s numeric ID (or a comma-separated
-list) and restart the backend. Tracking starts on that date and covers
+coordinates mailbox access. An Admin selects **Family email tracking labs**
+under **Settings → System → General → Operations** and saves the changes.
+Until saved, the backend uses `FAMILY_EMAIL_TRACKING_LABS` (comma-separated lab IDs). Tracking starts on that date and covers
 confirmations, schedule updates, and reminders sent afterwards. Every five
 minutes DRDB checks each enabled lab's Gmail mailbox.
 
@@ -1106,6 +1132,12 @@ encrypted `.drdb-migration` archive or import one into a new deployment. The
 archive contains the full database, branding uploads, and Google OAuth
 credentials and tokens, so it holds participant data and secrets: store the
 archive and its passphrase separately in approved secure storage.
+
+Database connection settings stay local to each deployment. Export excludes
+`data/db-settings.json`, and import preserves the destination's running and
+saved connection settings. Check for pending changes before importing.
+The import writes to the running database. Restarting still applies any
+pending destination change.
 
 Importing replaces the current system. It requires typing `REPLACE THIS SYSTEM`,
 puts DRDB in maintenance mode, and saves a pre-import backup in the backend's

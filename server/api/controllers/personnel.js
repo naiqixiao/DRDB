@@ -3,6 +3,7 @@ const { Op } = require("sequelize");
 const asyncHandler = require("express-async-handler");
 const fs = require("fs");
 const { retirePersonnel, AUTO_RETIRE_EXEMPT_ROLES } = require("../services/personnelRetirement");
+const operationsSettings = require("../services/operationsSettings");
 const log = require("../controllers/log");
 const {
   EVENT_TYPES,
@@ -307,20 +308,12 @@ exports.delete = asyncHandler(async (req, res) => {
 // since the LastLogin column existed stay a manual decision: their true
 // activity is unknown, and retiring them would sweep out active staff whose
 // credentials simply predate the column.
-const AUTO_RETIRE_DEFAULT_INACTIVE_DAYS = 180;
-
-function getAutoRetireInactiveDays() {
-  const configured = Number(process.env.PERSONNEL_AUTO_RETIRE_INACTIVE_DAYS);
-  return Number.isInteger(configured) && configured > 0
-    ? configured
-    : AUTO_RETIRE_DEFAULT_INACTIVE_DAYS;
-}
 
 // Called nightly from jobs/scheduler.js with no req/res. Failures throw so
 // the cron runner records them in the automatic activity log; already-retired
 // rows stay retired, so the next run picks up where this one stopped.
 exports.autoRetireInactive = async () => {
-  const inactiveDays = getAutoRetireInactiveDays();
+  const inactiveDays = await operationsSettings.getAutoRetireInactiveDays();
   const cutoff = new Date(Date.now() - inactiveDays * 24 * 60 * 60 * 1000);
 
   const eligibility = {
