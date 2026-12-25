@@ -135,23 +135,23 @@
           </v-list-item>
         </v-list>
 
-        <v-divider class="my-4"></v-divider>
-
-        <!-- AI participation summary trigger -->
-        <div class="d-flex align-center justify-space-between">
-          <span class="text-caption text-muted font-weight-medium">AI PARTICIPATION SUMMARY</span>
-          <v-btn
-            size="small"
-            variant="tonal"
-            color="primary"
-            prepend-icon="mdi-auto-fix"
-            :loading="summaryLoading"
-            :disabled="!family?.id"
-            @click="openSummaryDialog"
-          >
-            Generate summary
-          </v-btn>
-        </div>
+        <!-- AI participation summary trigger, hidden unless AI is available -->
+        <template v-if="showAi">
+          <v-divider class="my-4"></v-divider>
+          <div class="d-flex align-center justify-space-between">
+            <span class="text-caption text-muted font-weight-medium">AI PARTICIPATION SUMMARY</span>
+            <v-btn
+              size="small"
+              variant="tonal"
+              color="primary"
+              prepend-icon="mdi-auto-fix"
+              :loading="summaryLoading"
+              @click="openSummaryDialog"
+            >
+              Generate summary
+            </v-btn>
+          </div>
+        </template>
       </v-card-text>
     </v-card>
 
@@ -224,6 +224,7 @@
 
 <script>
 import ai from "@/services/ai";
+import { canUseAi, refreshAiStatus } from "@/utils/aiStatus";
 
 export default {
   name: "FamilyDetailsDialog",
@@ -246,8 +247,14 @@ export default {
       summaryResult: null,
     };
   },
+  computed: {
+    showAi() {
+      return canUseAi("familySummary", this.family);
+    },
+  },
   watch: {
     modelValue(val) {
+      if (val) refreshAiStatus();
       if (!val) {
         this.summaryDialog = false;
         this.summaryLoading = false;

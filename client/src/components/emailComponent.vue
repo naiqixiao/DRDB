@@ -177,6 +177,7 @@ import { availabilityRequest, insertOfferMarker, offerMarker } from '@/utils/off
 import email from "@/services/email";
 import family from "@/services/family";
 import ai from "@/services/ai";
+import { canUseAi, refreshAiStatus } from "@/utils/aiStatus";
 import moment from "moment-timezone";
 import { canSuggestSubject, requiresRebuild, visitEmail, visitTime } from "@/utils/emailConversation";
 import { buildConfirmationOpening } from "@/assets/JS/emailOpenings";
@@ -1004,9 +1005,9 @@ export default {
       return choices;
     },
     canPersonalize() {
-      return ["Introduction", "Follow-up", "ThankYou"].includes(this.emailType) &&
-        this.appointments.length > 0 &&
-        Boolean(this.familyInfo.id);
+      return canUseAi("email", this.familyInfo) &&
+        ["Introduction", "Follow-up", "ThankYou"].includes(this.emailType) &&
+        this.appointments.length > 0;
     },
     offerBlock() {
       if (!["Reschedule", "noShowReminder", "TimeOffer"].includes(this.emailType) || !this.timeOffer?.replyHtml) return "";
@@ -1015,8 +1016,8 @@ export default {
       });
     },
     canPolish() {
-      return !this.offerBlock && this.appointments.length > 0 &&
-        Boolean(this.familyInfo.id) &&
+      return canUseAi("email", this.familyInfo) &&
+        !this.offerBlock && this.appointments.length > 0 &&
         Boolean(this.emailBody && this.emailBody.trim());
     },
     hasAiResults() {
@@ -1045,6 +1046,7 @@ export default {
     },
     dialog(val) {
       if (val) {
+        refreshAiStatus();
         this.initializeEmail();
       } else {
         this.emailBody = "";
@@ -1088,6 +1090,7 @@ export default {
     }
   },
   mounted() {
+    refreshAiStatus();
     // The recipient decides whether the conversation continues, so set it before asking.
     if (this.familyInfo && this.familyInfo.Email) {
       this.emailAddress = this.familyInfo.Email;

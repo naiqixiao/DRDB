@@ -195,7 +195,7 @@
           }}</v-alert>
           <template v-else-if="preview">
             <section
-              v-if="preview.aiProvider"
+              v-if="preview.aiProvider && (guidance || aiStatus.email.available)"
               class="bg-blue-lighten-5 rounded pa-4 mb-4"
               aria-live="polite"
             >
@@ -703,6 +703,7 @@ import OfferResponseStatus from "./OfferResponseStatus.vue";
 import ReplyAssignmentActions from "./ReplyAssignmentActions.vue";
 import TablePager, { PAGE_ROWS } from "./TablePager.vue";
 import { hasDifferentSender, splitReply } from "@/utils/familyReplyDisplay";
+import { aiStatus, refreshAiStatus } from "@/utils/aiStatus";
 import { startReplyChecks } from "@/utils/replyChecks";
 import api from "@/services/api";
 import { useMainStore } from "@/stores/mainStore";
@@ -952,6 +953,7 @@ async function previewEmail(booking) {
   if (practice) practice.selectTask(booking.task);
   const requestId = previewRequest;
   previewBooking.value = booking;
+  refreshAiStatus();
   try {
     const { data } = await api().get(`family-email-replies/${booking.id}/preview`, {
       params: { lab: store.lab },

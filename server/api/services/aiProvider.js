@@ -7,6 +7,7 @@ class AiServiceError extends Error {
   }
 }
 
+const DEFAULT_LOCAL_BASE_URL = "http://130.113.218.247:8080/v1";
 const DEFAULT_LOCAL_MODEL = "qwen3.8-flash-next";
 // Reasoning tokens count against max_tokens, so thinking needs room beyond the reply.
 const THINKING_TOKEN_HEADROOM = 4000;
@@ -164,7 +165,7 @@ async function callProvider(messages, fieldSpecs, explicitProvider, options = {}
   if (provider === "local") {
     const thinking = process.env.LOCAL_LLM_ENABLE_THINKING === "true";
     return callOpenAICompatibleProvider({
-      baseUrl: process.env.LOCAL_LLM_BASE_URL || "http://130.113.218.247:8080/v1",
+      baseUrl: process.env.LOCAL_LLM_BASE_URL || DEFAULT_LOCAL_BASE_URL,
       apiKey: process.env.LOCAL_LLM_API_KEY,
       modelName: process.env.LOCAL_LLM_MODEL || DEFAULT_LOCAL_MODEL,
       messages,
@@ -237,6 +238,7 @@ function currentProviderInfo(explicitProvider) {
 }
 
 module.exports = {
+  DEFAULT_LOCAL_BASE_URL,
   AiServiceError,
   stripHtml,
   limitText,

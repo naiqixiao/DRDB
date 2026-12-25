@@ -65,6 +65,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import api from "@/services/api";
+import { refreshAiStatus } from "@/utils/aiStatus";
 
 const fields = ref([]), draft = ref({}), remove = ref({});
 const busy = ref(""), message = ref(""), failed = ref(false);
@@ -125,6 +126,7 @@ async function run(action, confirmDestinations = "") {
     const { data } = action === "load" ? await api().get(endpoint)
       : await api().put(endpoint, { changes: action === "reset" ? {} : changes.value, reset: action === "reset", confirmDestinations });
     fields.value = data;
+    if (action !== "load") refreshAiStatus(true);
     draft.value = Object.fromEntries(data.map(f => [f.key, f.type === "secret" ? "" : f.value]));
     remove.value = {};
     if (confirmDestinations) message.value = "Destination saved. Real family data is disabled for email and summaries. Verify the provider before enabling either permission.";

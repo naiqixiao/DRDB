@@ -5,6 +5,19 @@ const AiController = require("../controllers/ai");
 
 /**
  * @swagger
+ * /api/ai/status:
+ *   get:
+ *     summary: Report which AI features are enabled, configured and reachable
+ *     tags: [AI]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200: { description: Availability of email assistance and family summaries }
+ */
+router.get("/status", checkAuth, AiController.status);
+
+/**
+ * @swagger
  * /api/ai/email-personalization:
  *   post:
  *     summary: Generate a reviewed personalization suggestion for a study email

@@ -1,6 +1,9 @@
 import api from "./api";
 
 export default {
+  status() {
+    return api().get("ai/status");
+  },
   emailPersonalization({ familyId, appointmentIds, emailType }) {
     return api().post("ai/email-personalization", {
       familyId,

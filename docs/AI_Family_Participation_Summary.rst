@@ -56,6 +56,11 @@ different timelines.
 User workflow
 -------------
 
+AI controls appear only when the feature is enabled, its provider is
+configured and the server can reach it (GET /api/ai/status). They are also
+hidden for real families while AI_FAMILY_SUMMARY_ALLOW_REAL_DATA is false. Availability is
+rechecked about once a minute, so controls return on their own after an outage.
+
 1. Open a family's details (currently available from the Appointment view's
    family details dialog).
 2. Select Generate summary. This opens a separate popup dialog and

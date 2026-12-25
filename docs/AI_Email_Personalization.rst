@@ -122,6 +122,11 @@ unconfigured, rate-limited, unreachable, times out, or returns invalid JSON,
 and in every case the user must explicitly accept the suggestion before it
 touches the draft.
 
+AI controls appear only when the feature is enabled, its provider is
+configured and the server can reach it (GET /api/ai/status). They are also
+hidden for real families while AI_EMAIL_ALLOW_REAL_DATA is false. Availability is
+rechecked about once a minute, so controls return on their own after an outage.
+
 API
 ---
 

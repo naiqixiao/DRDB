@@ -1,12 +1,12 @@
 <template>
   <v-btn
+    v-if="showAi"
     :color="color"
     :variant="variant"
     :size="size"
     :width="width"
     prepend-icon="mdi-auto-fix"
     :loading="summaryLoading"
-    :disabled="!family?.id"
     @click="openSummaryDialog"
   >
     {{ label }}
@@ -79,6 +79,7 @@
 
 <script>
 import ai from "@/services/ai";
+import { canUseAi, refreshAiStatus } from "@/utils/aiStatus";
 
 export default {
   name: "AIFamilySummaryButton",
@@ -116,8 +117,17 @@ export default {
       summaryResult: null,
     };
   },
+  computed: {
+    showAi() {
+      return canUseAi("familySummary", this.family);
+    },
+  },
+  created() {
+    refreshAiStatus();
+  },
   watch: {
     "family.id"() {
+      refreshAiStatus();
       this.summaryDialog = false;
       this.summaryError = "";
       this.summaryResult = null;

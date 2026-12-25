@@ -9,6 +9,12 @@ const {
   AiFamilySummaryError,
   generateFamilySummary,
 } = require("../services/aiFamilySummaryService");
+const { getAiStatus } = require("../services/aiStatus");
+
+exports.status = expressAsyncHandler(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(await getAiStatus());
+});
 
 exports.emailPersonalization = expressAsyncHandler(async (req, res) => {
   const { familyId, appointmentIds, emailType } = req.body || {};
