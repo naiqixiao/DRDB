@@ -590,25 +590,39 @@ exports.updateExperimenters = asyncHandler(async (req, res) => {
 // delete an appointment by the id in the request
 exports.delete = asyncHandler(async (req, res) => {
   try {
+    const appointment = await reengagement.appointmentTransaction(async (transaction) => {
+      const row = await model.appointment.findByPk(req.query.id, {
+        attributes: ["id", "FK_Schedule", "FK_Child", "FK_Study"],
+        transaction, lock: true,
+      });
+      if (!row) return null;
 
-    await model.appointment.destroy({
-      where: { id: req.query.id },
+      if (row.FK_Schedule) {
+        // Serialize deletions on the same schedule before counting its appointments.
+        await model.schedule.findByPk(row.FK_Schedule, { attributes: ["id"], transaction, lock: true });
+        const remaining = await model.appointment.count({ where: { FK_Schedule: row.FK_Schedule }, transaction });
+        if (remaining === 1) {
+          await model.schedule.update(
+            { SnapshotStudyId: row.FK_Study, SnapshotChildId: row.FK_Child },
+            { where: { id: row.FK_Schedule, SnapshotStudyId: null }, transaction }
+          );
+        }
+      }
+
+      const assignments = { where: { FK_Appointment: row.id }, transaction };
+      await model.experimenterAssignment.destroy(assignments);
+      await model.experimenterAssignment_2nd.destroy(assignments);
+      await model.appointment.destroy({ where: { id: row.id }, transaction });
+      return row;
     });
 
-    // remove exist experimenter assignment
-    await model.experimenterAssignment.destroy({
-      where: { FK_Appointment: req.query.id },
-    });
-
-    await model.experimenterAssignment_2nd.destroy({
-      where: { FK_Appointment: req.query.id },
-    });
-
-    await log.createLog(
-      "Appointment Delete",
-      User,
-      "delelete a study appointment from a schedule (" + Schedule.id + ")"
-    );
+    if (appointment) {
+      await log.createLog(
+        "Appointment Delete",
+        req.body?.User ?? req.userData,
+        `Deleted appointment ${appointment.id} from schedule (${appointment.FK_Schedule})`
+      );
+    }
 
     res.status(200).send("appointment deleted");
   } catch (error) {

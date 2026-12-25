@@ -47,6 +47,7 @@
 </template>
 
 <script>
+import { timelineChildNames } from "@/utils/familyTimeline.js";
 import moment from "moment-timezone";
 import { useMainStore } from "@/stores/mainStore";
 
@@ -63,7 +64,33 @@ export default {
   emits: ["delete"],
   computed: {
     studyName() {
-      return this.schedule.Appointments?.[0]?.Study?.StudyName || "Unknown Study";
+      // Not every appointment in the payload carries a joined Study (e.g.
+      // slim / attribute-restricted queries return only FK_Study), and a
+      // multi-appointment schedule may have a nameless first appointment.
+      // Scan all appointments, falling back to the login-time study list
+      // keyed by FK_Study / Study.id.
+      const names = [];
+      for (const app of this.schedule.Appointments || []) {
+        const studyId = app.FK_Study ?? app.Study?.id;
+        const name = app.Study?.StudyName
+          || (studyId != null && this.store.studies?.find(
+            (s) => String(s.id) === String(studyId)
+          )?.StudyName);
+        if (name && !names.includes(name)) names.push(name);
+      }
+      if (names.length === 0 && this.schedule.SnapshotStudyId != null) {
+        // Appointment was moved to a rescheduled schedule; the old schedule
+        // carries only a snapshot of its study (see scheduleService).
+        const snapshot = this.store.studies?.find(
+          (s) => String(s.id) === String(this.schedule.SnapshotStudyId)
+        )?.StudyName;
+        if (snapshot) names.push(snapshot);
+      }
+      // No appointment (and no snapshot) survived for this schedule — e.g. its
+      // appointment was moved to a reschedule or deleted before snapshots
+      // existed. The study is unrecoverable, so identify the card by schedule
+      // ID rather than implying a study name is missing from the data.
+      return names.length > 0 ? names.join(", ") : (this.schedule.id != null ? `Schedule #${this.schedule.id}` : "Unknown Study");
     },
     statusLabel() {
       return this.schedule.Status === "Confirmed" && this.schedule.Completed
@@ -78,16 +105,7 @@ export default {
       return moment(this.schedule.AppointmentTime).tz(this.store.timeZone || "America/Toronto").format("YYYY-MM-DD HH:mm");
     },
     childNames() {
-      if (!this.schedule.Appointments || this.schedule.Appointments.length === 0) return "";
-      const names = this.schedule.Appointments
-        .map(app => app.Child)
-        .filter(child => child?.Name)
-        .map(child => {
-          const firstName = child.Name.split(" ")[0];
-          return child.IdWithinFamily ? `${firstName} (${child.IdWithinFamily})` : firstName;
-        });
-      const unique = [...new Set(names)];
-      return unique.length > 0 ? unique.join(", ") : "";
+      return timelineChildNames(this.schedule);
     }
   },
   methods: {

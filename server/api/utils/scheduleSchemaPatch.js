@@ -17,6 +17,8 @@ const COLUMNS = [
   { name: "FollowUpAttemptedBy", options: { type: DataTypes.INTEGER, allowNull: true }, sqlFile: "MySQL/migrate_schedule_deferred.sql" },
   { name: "AvailabilityPromptedAt", options: { type: DataTypes.DATE, allowNull: true }, sqlFile: "MySQL/migrate_schedule_deferred.sql" },
   { name: "BookingGeneration", options: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }, sqlFile: "MySQL/migrate_schedule_email_conversations.sql" },
+  { name: "SnapshotStudyId", options: { type: DataTypes.INTEGER, allowNull: true }, sqlFile: "MySQL/migrate_schedule_snapshot.sql" },
+  { name: "SnapshotChildId", options: { type: DataTypes.INTEGER, allowNull: true }, sqlFile: "MySQL/migrate_schedule_snapshot.sql" },
 ];
 
 async function addScheduleColumn(queryInterface, { name, options, sqlFile }) {

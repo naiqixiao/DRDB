@@ -352,6 +352,14 @@ exports.createSchedule = async (newScheduleInfo, oAuth2Client, labId, timeZone, 
         continue;
       }
       await model.appointment.update({ FK_Schedule: schedule.id }, { where: { id: app.id }, transaction });
+      // The old schedule is left with no appointments; snapshot its study/child
+      // so history views (TimelineCard) can still name it. First move wins.
+      if (app.FK_Schedule && app.FK_Schedule !== schedule.id) {
+        await model.schedule.update(
+          { SnapshotStudyId: app.FK_Study, SnapshotChildId: app.FK_Child },
+          { where: { id: app.FK_Schedule, SnapshotStudyId: null }, transaction }
+        );
+      }
       await model.experimenterAssignment.destroy({ where: { FK_Appointment: app.id }, transaction });
       await model.experimenterAssignment_2nd.destroy({ where: { FK_Appointment: app.id }, transaction });
       savedAppointments.push({ id: app.id, FK_Schedule: schedule.id, FK_Child: app.FK_Child,

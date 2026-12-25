@@ -114,7 +114,12 @@ module.exports = function(sequelize, DataTypes) {
 			type: DataTypes.INTEGER,
 			allowNull: false,
 			defaultValue: 0
-		}
+		},
+		// Set when an appointment is moved to a rescheduled schedule, so this
+		// superseded schedule still names its study/child in history views.
+		// Added by api/utils/scheduleSchemaPatch.js on startup.
+		SnapshotStudyId: { type: DataTypes.INTEGER, allowNull: true },
+		SnapshotChildId: { type: DataTypes.INTEGER, allowNull: true }
 	}, {
 		sequelize,
 		tableName: 'Schedule',

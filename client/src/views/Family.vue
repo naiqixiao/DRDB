@@ -1381,6 +1381,7 @@ import AlertBanner from "@/components/AlertBanner.vue";
 import InfoField from "@/components/InfoField.vue";
 import SectionHeader from "@/components/SectionHeader.vue";
 import AppointmentTableBrief from "@/components/AppointmentTableBrief.vue";
+import { visibleSchedules, participationStats } from "@/utils/familyTimeline.js";
 import TimelineCard from "@/components/TimelineCard.vue";
 import NotesConversation from "@/components/NotesConversation.vue";
 import ConfirmDlg from "@/components/ConfirmDialog.vue";
@@ -2360,9 +2361,11 @@ export default {
         this.currentSearchResultEnd < this.familySearchTotal
       );
     },
+    visibleSchedules() {
+      return visibleSchedules(this.currentFamily?.Schedules);
+    },
     reversedSchedules() {
-      if (!this.currentFamily || !this.currentFamily.Schedules) return [];
-      return [...this.currentFamily.Schedules].sort((a, b) => {
+      return [...this.visibleSchedules].sort((a, b) => {
         const timeA = new Date(a.updatedAt || 0).getTime();
         const timeB = new Date(b.updatedAt || 0).getTime();
         if (timeA !== timeB) return timeB - timeA;
@@ -2452,27 +2455,7 @@ export default {
       return appointments;
     },
     participationStats() {
-      let stats = {
-        Total: 0,
-        Completed: 0,
-        "No Show": 0,
-        Cancelled: 0,
-        Rejected: 0,
-        Confirmed: 0,
-        TBD: 0,
-        Rescheduling: 0,
-      };
-      if (this.currentFamily && this.currentFamily.Schedules) {
-        stats.Total = this.currentFamily.Schedules.length;
-        this.currentFamily.Schedules.forEach((s) => {
-          let status = s.Status;
-          if (status === "Confirmed" && s.Completed) status = "Completed";
-          if (stats[status] !== undefined) {
-            stats[status]++;
-          }
-        });
-      }
-      return stats;
+      return participationStats(this.visibleSchedules);
     },
   },
 
