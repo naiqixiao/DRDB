@@ -299,6 +299,7 @@ exports.sequelize = sequelize;
 Object.assign(exports, require("./familyEmailTracking")(sequelize));
 Object.assign(exports, require("./scheduleTimeOffer")(sequelize));
 Object.assign(exports, require("./scheduleEmail")(sequelize));
+Object.assign(exports, require("./sms")(sequelize));
 
 const { seedDatabase } = require("../utils/seeder");
 const { patchLegacyFamilySchemaIfNeeded } = require("../utils/familySchemaPatch");
@@ -392,6 +393,7 @@ exports.schemaReady = (async () => {
     ["Schedule closure migration", () => require("../utils/scheduleSchemaPatch").patchScheduleClosureSchema(sequelize.getQueryInterface())],
     ["Schedule email migration", () => require("../utils/scheduleEmailSchemaPatch").patchScheduleEmailSchema(sequelize.getQueryInterface())],
     ["Family email tracking migration", () => require("../utils/familyEmailSchemaPatch").patchFamilyEmailTrackingSchema(sequelize.getQueryInterface())],
+    ["Text messaging migration", () => require("../utils/smsSchemaPatch").patchSmsSchema(sequelize.getQueryInterface())],
     ["Personnel last-login migration", () => require("../utils/personnelSchemaPatch").patchPersonnelLastLoginSchema(sequelize.getQueryInterface())],
   ];
   for (const [name, run] of steps) {

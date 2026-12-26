@@ -508,6 +508,12 @@
                 </v-list-item-subtitle>
               </v-list-item>
             </v-list>
+
+            <FamilyTexting
+              v-if="!store.trainingMode"
+              :key="`${currentFamily.CellPhone}|${currentFamily.Phone}`"
+              :family-id="currentFamily.id ? parseInt(currentFamily.id) : null"
+            />
           </v-card-text>
 
           <!-- Empty State Container -->
@@ -1386,6 +1392,7 @@ import TimelineCard from "@/components/TimelineCard.vue";
 import NotesConversation from "@/components/NotesConversation.vue";
 import ConfirmDlg from "@/components/ConfirmDialog.vue";
 import AIFamilySummaryButton from "@/components/AIFamilySummaryButton.vue";
+import FamilyTexting from "@/components/FamilyTexting.vue";
 import child from "@/services/child";
 import family from "@/services/family";
 import scheduleService from "@/services/schedule";
@@ -1406,6 +1413,7 @@ export default {
     NotesConversation,
     ConfirmDlg,
     AIFamilySummaryButton,
+    FamilyTexting,
   },
   setup() {
     const store = useMainStore();

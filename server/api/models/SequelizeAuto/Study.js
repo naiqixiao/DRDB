@@ -48,6 +48,10 @@ module.exports = function (sequelize, DataTypes) {
 			type: DataTypes.STRING(255),
 			allowNull: true
 		},
+		TextSummary: {
+			type: DataTypes.TEXT,
+			allowNull: true
+		},
 		EmailTemplate: {
 			type: DataTypes.TEXT,
 			allowNull: false

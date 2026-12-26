@@ -1,0 +1,121 @@
+const moment = require("moment-timezone");
+const model = require("../../models/DRDB");
+const { normalizeCanadianPhone, maskPhone } = require("../sms/phone");
+const { coverageProblem, loadRules, PURPOSES } = require("./enrollmentCoverage");
+const { resolvePurpose } = require("./bookingContext");
+const { getEffectiveTimezone } = require("../timezoneService");
+
+// One place decides whether a family may be contacted and whether a text is
+// allowed. Every reason is a code, so screens, sends and tests agree.
+const REASONS = {
+  FAMILY_NOT_FOUND: "This family no longer exists.",
+  TRAINING_FAMILY: "Practice families are never contacted.",
+  NO_CONTACT: "This family asked not to be contacted.",
+  SMS_OFF: "Text messaging is turned off.",
+  LAB_OFF: "Text messaging is not set up for this lab.",
+  SYNC_STALE: "Texting is paused until opt-outs have been checked.",
+  COVERAGE_UNKNOWN: "It is not confirmed that this family's enrollment covers texts.",
+  COVERAGE_LAB: "This family's enrollment does not cover texts from this lab.",
+  COVERAGE_PURPOSE: "This family's enrollment does not cover this kind of text.",
+  FAMILY_DECLINED: "This family asked not to receive texts.",
+  NO_NUMBER: "There is no phone number to text.",
+  INVALID_NUMBER: "The saved number is not a Canadian number DRDB can text.",
+  NUMBER_BLOCKED: "This number opted out of texts.",
+  SENDER_BLOCKED: "This number blocked texts from this lab.",
+  NEXT_CONTACT_DATE: "This family asked to be contacted later.",
+  QUIET_HOURS: "Texts are sent between 9:00 AM and 8:00 PM.",
+};
+
+const SYNC_MAX_AGE_MS = 20 * 60 * 1000;
+const START_HOUR = 9;
+const END_HOUR = 20;
+const PHONE_SOURCES = ["CellPhone", "Phone"];
+const FAMILY_FIELDS = ["id", "Phone", "CellPhone", "PreferredChannel", "SmsPhoneSource", "SmsDisabled", "NoMoreContact",
+  "NextContactDate", "RecruitmentMethod", "TrainingSet", "TrainingSessionId", "createdAt"];
+
+const smsEnabled = () => process.env.SMS_ENABLED === "true";
+const truthy = value => value === true || Number(value) === 1;
+
+/** Restrictions on every channel, including asking staff to phone. */
+function contactRestrictions(family) {
+  if (!family) return ["FAMILY_NOT_FOUND"];
+  const reasons = [];
+  if (truthy(family.TrainingSet) || family.TrainingSessionId != null) reasons.push("TRAINING_FAMILY");
+  if (truthy(family.NoMoreContact)) reasons.push("NO_CONTACT");
+  return reasons;
+}
+
+/** What a message is for, decided from its type and the saved booking, never by the browser. */
+function smsPurpose(type, schedule, { automated = false } = {}) {
+  if (type === "Reply") return "replies";
+  const purpose = resolvePurpose(type, schedule);
+  if (purpose === "appointment") return automated ? "reminders" : "scheduling";
+  return purpose === "rescheduling" ? "scheduling" : purpose;
+}
+
+/** The number a text would go to. Never falls back from one field to the other. */
+function smsNumber(family) {
+  const source = PHONE_SOURCES.includes(family?.SmsPhoneSource) ? family.SmsPhoneSource : "CellPhone";
+  const raw = String(family?.[source] ?? "").trim();
+  return { source, present: Boolean(raw), phone: raw ? normalizeCanadianPhone(raw) : null };
+}
+
+function withinTextingHours(now, timeZone) {
+  const hour = moment.tz(now, timeZone).hour();
+  return hour >= START_HOUR && hour < END_HOUR;
+}
+
+/**
+ * Every reason this text may not be sent now; empty means it may.
+ * Only the last two rules can be overridden, and only as the plan allows.
+ */
+function smsProblems({ family, labId, purpose, sender, rules, numberBlocked, senderBlocked, enabled, now, timeZone,
+  overrideNextContact = false, overrideQuietHours = false }) {
+  if (!PURPOSES.includes(purpose)) throw new Error("Unknown text message purpose.");
+  if (!family) return ["FAMILY_NOT_FOUND"];
+  const reasons = contactRestrictions(family);
+  const add = (when, code) => { if (when) reasons.push(code); };
+  add(!enabled, "SMS_OFF");
+  if (!sender || !truthy(sender.enabled)) reasons.push("LAB_OFF");
+  else add(!sender.lastSyncAt || +now - +new Date(sender.lastSyncAt) > SYNC_MAX_AGE_MS, "SYNC_STALE");
+  const coverage = coverageProblem(rules, family, labId, purpose);
+  add(coverage, coverage);
+  add(truthy(family.SmsDisabled), "FAMILY_DECLINED");
+  const { present, phone } = smsNumber(family);
+  add(!present, "NO_NUMBER");
+  add(present && !phone, "INVALID_NUMBER");
+  add(numberBlocked, "NUMBER_BLOCKED");
+  add(senderBlocked, "SENDER_BLOCKED");
+  const today = moment.tz(now, timeZone).format("YYYY-MM-DD");
+  add(purpose === "recruitment" && !overrideNextContact && family.NextContactDate && String(family.NextContactDate) > today, "NEXT_CONTACT_DATE");
+  add(!(overrideQuietHours && purpose === "replies") && !withinTextingHours(now, timeZone), "QUIET_HOURS");
+  return reasons;
+}
+
+const locked = transaction => transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {};
+
+/** Load the current records. Pass a transaction to check under lock just before sending. */
+async function loadSmsFacts({ familyId, labId, transaction }) {
+  const family = await model.family.findOne({ where: { id: familyId }, attributes: FAMILY_FIELDS, ...locked(transaction) });
+  const sender = await model.smsSender.findOne({ where: { labId }, transaction });
+  const { phone } = smsNumber(family);
+  const [rules, block, senderBlock, timeZone] = await Promise.all([
+    loadRules(transaction),
+    phone ? model.smsOptOut.findOne({ where: { activePhone: phone }, ...locked(transaction) }) : null,
+    phone && sender ? model.smsSenderBlock.findOne({ where: { senderId: sender.id, phone, status: "blocked" }, ...locked(transaction) }) : null,
+    getEffectiveTimezone(labId),
+  ]);
+  return { family, sender, labId: Number(labId), rules, block, timeZone, numberBlocked: Boolean(block), senderBlocked: Boolean(senderBlock), enabled: smsEnabled() };
+}
+
+async function checkSms({ familyId, labId, purpose, now = new Date(), transaction, overrideNextContact, overrideQuietHours }) {
+  const facts = await loadSmsFacts({ familyId, labId, transaction });
+  const reasons = smsProblems({ ...facts, purpose, now, overrideNextContact, overrideQuietHours });
+  const { phone } = smsNumber(facts.family);
+  return { eligible: !reasons.length, reasons, phone, maskedPhone: phone ? maskPhone(phone) : null, facts };
+}
+
+module.exports = {
+  REASONS, PHONE_SOURCES, FAMILY_FIELDS, SYNC_MAX_AGE_MS, smsEnabled, contactRestrictions, smsPurpose, smsNumber,
+  withinTextingHours, smsProblems, loadSmsFacts, checkSms,
+};

@@ -123,6 +123,23 @@ module.exports = function(sequelize, DataTypes) {
 			allowNull: true,
 			defaultValue: 0
 		},
+		// Changed only through services/communication/familyPreferences.js, which keeps a history.
+		PreferredChannel: {
+			type: DataTypes.STRING(8),
+			allowNull: false,
+			defaultValue: "email"
+		},
+		SmsPhoneSource: {
+			type: DataTypes.STRING(12),
+			allowNull: false,
+			defaultValue: "CellPhone"
+		},
+		// The family asked not to be texted. False alone never authorizes a text.
+		SmsDisabled: {
+			type: DataTypes.BOOLEAN,
+			allowNull: false,
+			defaultValue: false
+		},
 		TrainingSessionId: {
 			type: DataTypes.INTEGER,
 			allowNull: true,

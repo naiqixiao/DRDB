@@ -139,10 +139,22 @@ function patchGoogle() {
   require.cache[fetchPath].exports = demoFetch;
 }
 
+/** Fake mode only: install the in-memory fake Twilio. In real-Google mode
+ * nothing is installed, so every text call is refused with SMS_DISABLED. */
+function installFakeTwilio() {
+  if (REAL) return false;
+  const { installProvider } = require("../api/services/sms/twilioClient");
+  installProvider(require("./fakeTwilio"));
+  return true;
+}
+
 function install() {
   configureEnv();
   useRuntimeDir();
-  if (!REAL) patchGoogle();
+  if (!REAL) {
+    patchGoogle();
+    installFakeTwilio();
+  }
 }
 
-module.exports = { demoDatabase, install, writeCredentials, copyRealCredentials, readPrepared, REAL, RUNTIME, PREPARED, SERVER };
+module.exports = { demoDatabase, install, installFakeTwilio, writeCredentials, copyRealCredentials, readPrepared, REAL, RUNTIME, PREPARED, SERVER };

@@ -6,7 +6,8 @@ const KEYS = {
   personnelAutoRetireInactiveDays: "PersonnelAutoRetireInactiveDays",
 };
 const normalize = key => key.normalize("NFKD").replace(/\p{Mark}/gu, "").trim().toLowerCase();
-const reserved = new Set(Object.values(KEYS).map(normalize));
+// Text messaging coverage has its own Admin route and validation.
+const reserved = new Set([...Object.values(KEYS), "SmsEnrollmentCoverage"].map(normalize));
 const isReserved = key => typeof key === "string" && reserved.has(normalize(key));
 
 async function read(key) {

@@ -5,6 +5,7 @@ const checkAuth = require("../middleware/check-auth");
 const validate = require("../middleware/validate");
 
 const FamilyController = require("../controllers/family");
+const { stripManagedFields } = require("../services/communication/familyPreferences");
 
 // A stale importer or old client must never turn fictional data into a
 // working family (or create new, inaccessible legacy practice records).
@@ -14,7 +15,10 @@ function workingInput(req, res, next) {
       (row?.TrainingSet != null && ![0, "0", false, "false", ""].includes(row.TrainingSet)))) {
     return res.status(409).json({ message: "Start a private training session to practise." });
   }
-  for (const row of rows) if (row) delete row.TrainingSet;
+  for (const row of rows) if (row) {
+    delete row.TrainingSet;
+    stripManagedFields(row);
+  }
   next();
 }
 

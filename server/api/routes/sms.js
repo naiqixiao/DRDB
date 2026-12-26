@@ -1,0 +1,83 @@
+const router = require("express").Router();
+const asyncHandler = require("express-async-handler");
+const checkAuth = require("../middleware/check-auth");
+const model = require("../models/DRDB");
+const audit = require("../services/settingsAudit");
+const { getRequester } = require("../services/reengagementService");
+const policy = require("../services/communication/contactPolicy");
+const coverage = require("../services/communication/enrollmentCoverage");
+const preferences = require("../services/communication/familyPreferences");
+const { maskPhone } = require("../services/sms/phone");
+
+// Same boundary as the email reply queue: the requester's own lab, or an Admin.
+router.use(checkAuth, asyncHandler(async (req, res, next) => {
+  const user = await getRequester(req.userData.id);
+  const labId = Number(req.query.lab ?? req.body?.lab ?? user?.FK_Lab);
+  if (!user || !Number.isSafeInteger(labId) || labId <= 0 || (Number(user.FK_Lab) !== labId && user.Role !== "Admin")) {
+    return res.status(403).json({ message: "An active member of this lab is required." });
+  }
+  req.smsUser = user;
+  req.smsLab = labId;
+  next();
+}));
+
+const adminOnly = (req, res, next) => req.smsUser.Role === "Admin" ? next() : res.status(403).json({ message: "Only an Admin can change enrollment coverage." });
+const handle = work => asyncHandler(async (req, res) => {
+  try {
+    res.json(await work(req));
+  } catch (error) {
+    if (!error.status) throw error;
+    res.status(error.status).json({ message: error.message, code: error.code });
+  }
+});
+const familyId = (req) => {
+  if (!/^[1-9]\d{0,9}$/.test(req.params.id)) throw Object.assign(new Error("A family ID is required."), { status: 400 });
+  return Number(req.params.id);
+};
+
+async function familyStatus(id, labId) {
+  const facts = await policy.loadSmsFacts({ familyId: id, labId });
+  if (!facts.family || policy.contactRestrictions(facts.family).includes("TRAINING_FAMILY")) {
+    throw Object.assign(new Error("Family not found."), { status: 404 });
+  }
+  const now = new Date();
+  const purposes = Object.fromEntries(coverage.PURPOSES.map((purpose) => {
+    const reasons = policy.smsProblems({ ...facts, purpose, now });
+    return [purpose, { eligible: !reasons.length, reasons: reasons.map(code => ({ code, message: policy.REASONS[code] })) }];
+  }));
+  const history = await model.communicationPreferenceEvent.findAll({ where: { familyId: id }, order: [["id", "DESC"]], limit: 50 });
+  const people = await model.personnel.findAll({ where: { id: [...new Set(history.map(row => row.actorId).filter(Boolean))] }, attributes: ["id", "Name"] });
+  const names = new Map(people.map(person => [person.id, person.Name]));
+  const { phone, source, present } = policy.smsNumber(facts.family);
+  const parse = (value) => { try { return JSON.parse(value); } catch { return null; } };
+  return {
+    settings: preferences.settingsOf(facts.family),
+    number: { source, present, masked: phone ? maskPhone(phone) : null },
+    purposes,
+    // The lab that received STOP is not named to other labs.
+    block: facts.block ? { blockedAt: facts.block.blockedAt, source: facts.block.source } : null,
+    history: history.map(row => ({
+      id: row.id, at: row.createdAt, by: names.get(row.actorId) || null, source: row.source,
+      previous: parse(row.previousValue), next: parse(row.newValue), reason: row.reason,
+    })),
+  };
+}
+
+router.get("/families/:id", handle(req => familyStatus(familyId(req), req.smsLab)));
+
+router.patch("/families/:id", handle(async (req) => {
+  const { changes, reason } = req.body || {};
+  const id = familyId(req);
+  await preferences.savePreferences({ familyId: id, changes, reason, actorId: req.smsUser.id });
+  return familyStatus(id, req.smsLab);
+}));
+
+router.get("/coverage", adminOnly, handle(async () => ({ rules: await coverage.loadRules(), purposes: coverage.PURPOSES })));
+
+router.put("/coverage", adminOnly, handle(async (req) => {
+  const rules = await coverage.saveRules(req.body?.rules);
+  await audit(req.smsUser.id, "updated text messaging enrollment coverage", rules.map(rule => rule.id));
+  return { rules };
+}));
+
+module.exports = router;

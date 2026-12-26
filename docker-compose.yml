@@ -74,6 +74,8 @@ services:
       AI_FAMILY_SUMMARY_ENABLED: ${AI_FAMILY_SUMMARY_ENABLED:-false}
       AI_FAMILY_SUMMARY_ALLOW_REAL_DATA: ${AI_FAMILY_SUMMARY_ALLOW_REAL_DATA:-false}
       AI_FAMILY_SUMMARY_PROVIDER: ${AI_FAMILY_SUMMARY_PROVIDER:-}
+      # Text messages to families (off; sending is not built yet)
+      SMS_ENABLED: ${SMS_ENABLED:-false}
     volumes:
       # Runtime files are deliberately independent of every image.
       - drdb_google_general:/app/api/google/general

@@ -9,6 +9,8 @@ const Sequelize = require("sequelize");
 
 const log = require("../controllers/log");
 const familyService = require("../services/familyService");
+const familyPreferences = require("../services/communication/familyPreferences");
+const { FAMILY_FIELDS } = require("../services/communication/contactPolicy");
 
 function shuffle(array) {
   // https://stackoverflow.com/questions/2450954/how-to-randomize-shuffle-a-javascript-array
@@ -439,11 +441,18 @@ exports.update = asyncHandler(async (req, res) => {
   const updatedFamilyInfo = { ...req.body };
   delete updatedFamilyInfo.TrainingSet;
   delete updatedFamilyInfo.TrainingSessionId;
+  // Text settings change only through /api/sms, which records who changed them and why.
+  familyPreferences.stripManagedFields(updatedFamilyInfo);
   console.log("Family Information Updated!");
 
   try {
-    const family = await model.family.update(updatedFamilyInfo, {
-      where: { id: ID, TrainingSet: false, TrainingSessionId: null },
+    const where = { id: ID, TrainingSet: false, TrainingSessionId: null };
+    const family = await model.sequelize.transaction(async (transaction) => {
+      if ("Phone" in updatedFamilyInfo) {
+        const before = await model.family.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
+        if (before) await familyPreferences.resetChangedPhone({ before, after: updatedFamilyInfo, actorId: req.userData?.id, transaction });
+      }
+      return model.family.update(updatedFamilyInfo, { where, transaction });
     });
 
     // Log
@@ -953,7 +962,7 @@ exports.merge = asyncHandler(async (req, res) => {
 
     const ids = [primaryId, ...secondaryIds];
     const families = await model.family.findAll({
-      attributes: ["id"],
+      attributes: FAMILY_FIELDS,
       where: { id: { [Op.in]: ids }, TrainingSet: false, TrainingSessionId: null },
       lock: t.LOCK.UPDATE,
       ...opts,
@@ -994,11 +1003,19 @@ exports.merge = asyncHandler(async (req, res) => {
       }
     }
 
-    // 4. Delete the now-empty secondary families
+    // 4. Keep text history, evidence and the strictest contact restrictions. Number blocks
+    // belong to the number, so they are unaffected.
+    await familyPreferences.mergeFamilies({
+      primary: families.find((family) => family.id === Number(primaryId)),
+      secondaries: families.filter((family) => family.id !== Number(primaryId)),
+      actorId: req.userData?.id, transaction: t,
+    });
+
+    // 5. Delete the now-empty secondary families
     await model.family.destroy({ where: { id: { [Op.in]: secondaryIds } }, ...opts });
   });
 
-  // 5. Log outside the transaction (non-blocking; log failure must not roll back the merge)
+  // 6. Log outside the transaction (non-blocking; log failure must not roll back the merge)
   try {
     await log.createLog("Family Merged", User, `Merged families [${secondaryIds.join(', ')}] into Master Family (${primaryId}). Children merged: ${mergeChildren !== false}`);
   } catch (logErr) {
