@@ -48,6 +48,8 @@ async function main() {
   stack.splice(2, 0, ...stack.splice(-2));
 
   require("../server");
+  // Texting waits for a recent synchronization; do not make the demo wait for the schedule.
+  if (!REAL) require("../api/models/DRDB").schemaReady.then(() => require("../api/services/sms/reconcile").syncAll()).catch(() => {});
   if (REAL) {
     // Give Lab A's rooms calendars the connected account can write to.
     require("./roomCalendars").watchConnection(ready.labAId, path.join(RUNTIME, `api/google/labs/lab${ready.labAId}/token.json`));

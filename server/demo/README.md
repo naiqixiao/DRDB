@@ -34,6 +34,22 @@ offer poll or Gmail reply sync without waiting for the schedule.
 
 `scripts/seed_demo.js` provides the rest of the data (three labs, about 90 families).
 
+## Texting (fake demo only)
+
+The fake demo turns texting on (`SMS_ENABLED=true`, unless `DEMO_SMS=off`) and
+removes any `TWILIO_*` variables, so texts go to the in-memory fake in
+`fakeTwilio.js` instead of Twilio. `seedTexts.js` (run at the end of
+`demo:reset`) gives Labs A and B numbers (`+14165550100` and `+14165550200`),
+adds an enrollment coverage rule for the two labs, and gives about six
+families with confirmed future visits cell numbers — one prefers Text, one
+has texts disabled, one number is shared by two families, and one number has
+already opted out. The control panel's Text messages section lists the texts
+per phone, lets you text back as a family number to either lab, sends `STOP`
+or `START`, makes the next text fail, and runs the text sync. A `STOP` from
+either lab blocks the number for every lab. The fake keeps texts in memory
+only, so they are cleared when the server restarts. Real-Google mode keeps
+texting off.
+
 ## How it works
 
 - `install.js` sets `DB_NAME=DRDB_DEMO` (real mode uses `DRDB_DEMO_GOOGLE`). Optional database suffixes must follow the mode-specific prefix. The host defaults to localhost and can be set with `DEMO_DB_HOST`. Each restart invalidates demo logins.
@@ -44,6 +60,9 @@ offer poll or Gmail reply sync without waiting for the schedule.
   saves its state in `demo/runtime/state.json` (git-ignored).
 - `seedFeatures.js` builds the scenarios through DRDB's own services
   (`createOffer`, `withdrawOffer`, `pollAll`, `sendLabEmail`, `syncLab`).
+- `seedTexts.js` sets up the texting senders, coverage rule and family phone
+  numbers for the fake demo through `saveRules`, `savePreferences` and
+  `blockNumber`.
 - AI features are off in the demo; set `DEMO_KEEP_AI=1` to keep your settings.
 
 ## Offer forms and calendar holds

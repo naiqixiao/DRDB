@@ -38,8 +38,22 @@ function demoDatabase(name, real) {
   return db;
 }
 
+// Texting in the demo uses the in-memory fake Twilio, never real credentials.
+// Real-Google mode keeps texting off. Fake mode turns it on unless DEMO_SMS=off.
+function applySmsEnv(real) {
+  if (real) {
+    process.env.SMS_ENABLED = "false";
+    return;
+  }
+  process.env.SMS_ENABLED = process.env.DEMO_SMS === "off" ? "false" : "true";
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith("TWILIO_")) delete process.env[key];
+  }
+}
+
 function configureEnv() {
   require("dotenv").config({ path: path.join(SERVER, ".env") });
+  applySmsEnv(REAL);
   process.env.DB_NAME = demoDatabase(process.env.DEMO_DB_NAME, REAL);
   // A demo login must never be accepted by a normal DRDB process.
   process.env.JWT_KEY = require("crypto").randomBytes(32).toString("hex");
@@ -157,4 +171,4 @@ function install() {
   }
 }
 
-module.exports = { demoDatabase, install, installFakeTwilio, writeCredentials, copyRealCredentials, readPrepared, REAL, RUNTIME, PREPARED, SERVER };
+module.exports = { demoDatabase, install, installFakeTwilio, writeCredentials, copyRealCredentials, readPrepared, applySmsEnv, REAL, RUNTIME, PREPARED, SERVER };

@@ -53,6 +53,8 @@ async function main() {
 
   const { seedFeatures } = require("./seedFeatures");
   const summary = await seedFeatures(model);
+  const { seedTexts } = require("./seedTexts");
+  await seedTexts(model);
   await model.sequelize.close();
 
   const s = summary.scheduleIds;

@@ -131,6 +131,12 @@ function createFakeTwilio() {
       .map(clone);
   }
 
+  async function redactMessage(sid) {
+    const message = store.find((entry) => entry.sid === sid);
+    if (!message) throw smsError('SMS_NOT_FOUND', 'SMS message not found.');
+    message.body = '';
+  }
+
   function addInbound(input, second, third) {
     // Object form: addInbound({ from, to, body, reference }).
     // Positional form: addInbound(from, to, body).
@@ -179,6 +185,7 @@ function createFakeTwilio() {
     sendMessage,
     fetchMessage,
     listMessages,
+    redactMessage,
     addInbound,
     simulateFailedDelivery,
     simulateError21610,

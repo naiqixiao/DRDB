@@ -15,7 +15,12 @@ module.exports = (db) => {
     smsSender: db.define("SmsSender", {
       labId: id({ unique: true }),
       phoneNumber: phone({ unique: true }),
+      // Comma-separated. Parents may still text STOP to a number the lab used before.
+      previousNumbers: T.TEXT,
       messagingServiceSid: T.STRING(64),
+      // How texts name the lab, university included, and the approved short visit location.
+      displayName: T.STRING(80),
+      visitLocation: T.STRING(160),
       enabled: { type: T.BOOLEAN, allowNull: false, defaultValue: false },
       // Outbound texting pauses when opt-outs have not been synchronized recently.
       lastSyncAt: T.DATE,

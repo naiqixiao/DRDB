@@ -269,6 +269,16 @@ async function replaceRuntime(work) {
   }
 }
 
+/** A restored database may be missing recent opt-outs, so each lab must turn texting on again. */
+async function pauseTextsAfterRestore() {
+  try {
+    await config.sequelize.query("UPDATE SmsSender SET enabled = 0, lastSyncAt = NULL");
+  } catch (error) {
+    // Archives from before text messaging have no such table.
+    if ((error.original?.code || error.parent?.code) !== "ER_NO_SUCH_TABLE") throw error;
+  }
+}
+
 async function importArchive(archive, passphrase) {
   if (busy) throw new Error("Another migration is already in progress.");
   busy = true;
@@ -290,6 +300,7 @@ async function importArchive(archive, passphrase) {
     await createPreImportBackup(backup);
     await restoreDatabase(path.join(work, "database.sql"));
     await replaceRuntime(work);
+    await pauseTextsAfterRestore();
     return { message: "Migration imported successfully.", createdAt: manifest.createdAt, preImportBackup: backup };
   } finally {
     await fsp.rm(work, { recursive: true, force: true });

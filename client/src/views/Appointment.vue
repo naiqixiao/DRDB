@@ -20,6 +20,7 @@
     </v-alert>
     <ConfirmDlg ref="confirmD" />
     <FamilyEmailReplies ref="familyReplies" :appointment-open="scheduleDialogVisible" @open-appointment="openScheduleDialog" />
+    <FamilyTexts @open-appointment="openScheduleDialog" />
     <v-alert v-if="offerBadges.count > 0" type="info" variant="tonal" density="compact" border="start"
       class="mb-4" icon="mdi-calendar-multiple">
       <div class="d-flex align-center flex-wrap" style="gap: 8px">
@@ -255,6 +256,7 @@
 <script>
 import PracticeCalendar from "@/training/PracticeCalendar.vue";
 import FamilyEmailReplies from "@/components/FamilyEmailReplies.vue";
+import FamilyTexts from "@/components/FamilyTexts.vue";
 import { countSavedReplies, startReplyChecks } from "@/utils/replyChecks";
 import scheduleOffers from "@/services/scheduleOffers";
 import { offerBadges, refreshOfferBadges } from "@/utils/offerBadges";
@@ -278,6 +280,7 @@ export default {
     FamilyDetailsDialog,
     scheduleDialog,
     FamilyEmailReplies,
+    FamilyTexts,
     ConfirmDlg,
   },
   setup() {

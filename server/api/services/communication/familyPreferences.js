@@ -35,7 +35,7 @@ async function record(family, previous, next, { actorId, source, reason, origina
 }
 
 /** Save a preference change with its history. It never grants permission or clears a number block. */
-async function savePreferences({ familyId, changes, actorId, reason }) {
+async function savePreferences({ familyId, changes, actorId, reason, labId }) {
   validate(changes);
   return model.sequelize.transaction(async (transaction) => {
     const family = await model.family.findOne({ where: { id: familyId }, transaction, lock: transaction.LOCK.UPDATE });
@@ -44,6 +44,11 @@ async function savePreferences({ familyId, changes, actorId, reason }) {
     const before = settingsOf(family);
     const changed = Object.fromEntries(Object.entries(changes).filter(([field, value]) => before[field] !== value));
     if (!Object.keys(changed).length) return before;
+    // Any lab can pass on a request to stop. Only the lab working with the family can loosen it.
+    const loosens = changed.SmsDisabled === false || changed.SmsPhoneSource || changed.PreferredChannel === "text";
+    if (loosens && labId && family.AssignedLab && Number(family.AssignedLab) !== Number(labId)) {
+      fail(403, "FAMILY_WITH_OTHER_LAB", "Another lab is working with this family. Only that lab can make this change.");
+    }
     const text = typeof reason === "string" ? reason.trim() : "";
     if (changed.SmsDisabled === false && !text) fail(400, "REASON_REQUIRED", "Record how the family agreed to receive texts again.");
     if (changed.SmsPhoneSource === "Phone" && !text) fail(400, "REASON_REQUIRED", "Record how this number was confirmed as the family's mobile number.");

@@ -97,6 +97,13 @@ const SCHEDULED_JOBS = [
     task: () => require("../api/services/familyEmailTracking").syncEnabledLabs(),
   },
   {
+    id: "sms-sync",
+    name: "Text message synchronization",
+    description: "Checks Twilio for missed replies, opt-outs and delivery results. Never sends texts, and runs while sending is off.",
+    cron: "*/5 * * * *",
+    task: () => require("../api/services/sms/reconcile").syncAll(),
+  },
+  {
     id: "schedule-time-offers",
     name: "Offered times responses",
     description: "Checks Google Forms for family responses to offered appointment times, closes finished forms, and notifies recruiters.",

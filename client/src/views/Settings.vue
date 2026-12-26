@@ -34,6 +34,9 @@
       <v-window-item v-if="canManageLab" value="email">
         <EmailTab :key="store.lab" :can-manage-lab="canManageLab" :can-configure="canRunLab" />
       </v-window-item>
+      <v-window-item v-if="canRunLab" value="text">
+        <LabTextMessages :key="store.lab" />
+      </v-window-item>
       <!-- eager: opening Settings also refreshes the lab rules the schedule table reads from the store -->
       <v-window-item v-if="canRunLab" value="automation" eager>
         <AutomationTab />
@@ -190,6 +193,7 @@ import LabTab from "@/components/settings/LabTab.vue";
 import EmailTab from "@/components/settings/EmailTab.vue";
 import AutomationTab from "@/components/settings/AutomationTab.vue";
 import SystemTab from "@/components/settings/SystemTab.vue";
+import LabTextMessages from "@/components/LabTextMessages.vue";
 import TrainingProgress from "@/components/TrainingProgress.vue";
 import TrainingAccount from "@/components/TrainingAccount.vue";
 import ConfirmDlg from "@/components/ConfirmDialog.vue";
@@ -198,7 +202,7 @@ import externalAPIs from "@/services/externalAPIs";
 import { useMainStore } from "@/stores/mainStore";
 
 export default {
-  components: { LabTab, EmailTab, AutomationTab, SystemTab, TrainingProgress, TrainingAccount, ConfirmDlg },
+  components: { LabTab, EmailTab, AutomationTab, SystemTab, LabTextMessages, TrainingProgress, TrainingAccount, ConfirmDlg },
   setup() {
     const store = useMainStore();
     return { store };
@@ -239,6 +243,7 @@ export default {
       return [
         { id: "lab", label: "Lab", icon: "mdi-domain", show: true },
         { id: "email", label: "Email", icon: "mdi-email-edit-outline", show: this.canManageLab },
+        { id: "text", label: "Text messages", icon: "mdi-message-text-outline", show: this.canRunLab },
         { id: "automation", label: "Automation", icon: "mdi-clock-outline", show: this.canRunLab },
         { id: "training", label: "Training", icon: "mdi-school-outline", show: this.canRunLab },
         { id: "system", label: "System", icon: "mdi-cog-outline", show: this.isAdmin },

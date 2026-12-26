@@ -112,4 +112,4 @@ async function clearNumberBlock({ phone, actorId, evidence, expectedId, expected
   });
 }
 
-module.exports = { activeBlock, blockNumber, recordSenderStatus, applyKeyword, applyProviderRefusal, clearNumberBlock };
+module.exports = { inTransaction, activeBlock, blockNumber, recordSenderStatus, applyKeyword, applyProviderRefusal, clearNumberBlock };

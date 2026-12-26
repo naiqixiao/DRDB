@@ -165,6 +165,13 @@
                   The offered times are included below. Removing them from the email leaves the form and
                   tentative holds active. To cancel them, select Review offer and then Withdraw.
                 </v-alert>
+                <div v-if="showTextToggle" class="mb-2 d-flex align-center flex-wrap" style="gap: 8px;">
+                  <span class="text-caption font-weight-bold">Message</span>
+                  <v-btn-toggle v-model="activeChannel" :disabled="loadingStatus || !!draftSent[activeDraftKey]" mandatory density="compact" variant="outlined" color="primary">
+                    <v-btn value="email" aria-label="Send by email">Email</v-btn>
+                    <v-btn value="text" aria-label="Send by text">Text</v-btn>
+                  </v-btn-toggle>
+                </div>
                 <!-- One draft per schedule: each keeps its own recipients, body, offer, subject and send result. -->
                 <div v-if="emailDrafts.length > 1" class="mb-2">
                   <div class="text-caption mb-1">
@@ -182,7 +189,7 @@
                 </v-alert>
                 <emailComponent
                   v-for="draft in emailDrafts"
-                  v-show="draft.key === activeDraftKey"
+                  v-show="draft.key === activeDraftKey && !isTextChannel"
                   :key="draft.key"
                   ref="emailComponentRef"
                   hide-preview-button
@@ -194,6 +201,17 @@
                   :appointmentTime="studyDateTime"
                   :familyInfo="currentFamily"
                   :reengagement="reengagementFollowUp"
+                />
+                <textComponent
+                  v-for="draft in emailDrafts"
+                  v-show="draft.key === activeDraftKey && isTextChannel"
+                  :key="'text-' + draft.key"
+                  ref="textComponentRef"
+                  :dialog="emailDialog"
+                  :emailType="draft.key === activeDraftKey ? emailType : draftTypes[draft.key]"
+                  :scheduleId="draft.scheduleId"
+                  :appointments="draft.appointments"
+                  @ready="onTextReady"
                 />
               </v-card-text>
 
@@ -217,18 +235,18 @@
                     </template>
                     <span>Check this box to skip emailing to parents.</span>
                   </v-tooltip>
-                  <v-btn variant="tonal" prepend-icon="mdi-eye-outline" :loading="emailQuickPreviewLoading"
+                  <v-btn v-if="!isTextChannel" variant="tonal" prepend-icon="mdi-eye-outline" :loading="emailQuickPreviewLoading"
                     :disabled="loadingStatus || !activeDraft?.scheduleId" @click="previewScheduleEmail">Preview</v-btn>
-                  <v-btn 
+                  <v-btn
                     variant="tonal"
                     color="primary"
-                    @click="sendEmail"
-                    :disabled="loadingStatus || !activeDraft?.scheduleId || !!draftSent[activeDraftKey]"
+                    @click="isTextChannel ? sendText() : sendEmail()"
+                    :disabled="loadingStatus || !activeDraft?.scheduleId || !!draftSent[activeDraftKey] || (isTextChannel && (!textReady.canSend || !!draftUncertain[activeDraftKey]))"
                     :loading="loadingStatus"
                     prepend-icon="mdi-send"
                   >
                     <v-icon start v-show="emailButtonIconShow">mdi-checkbox-marked-circle-outline</v-icon>
-                    {{ emailButtonText }}
+                    {{ isTextChannel ? (emailButtonIconShow ? 'Text sent!' : 'Send text') : emailButtonText }}
                   </v-btn>
                   <v-btn variant="elevated" color="primary" @click="step23" :disabled="disableStep23 && !skipConfirmationEmailStatus">
                     {{ step23ButtonText }}
@@ -393,6 +411,7 @@ import appointmentDetails from '@/components/appointmentDetails.vue';
 import ScheduleTimeOfferDialog from './ScheduleTimeOfferDialog.vue';
 import ScheduleActionLog from './ScheduleActionLog.vue';
 import emailComponent from '@/components/emailComponent.vue';
+import textComponent from '@/components/textComponent.vue';
 import moment from "moment";
 
 import family from "@/services/family";
@@ -402,11 +421,14 @@ import PracticeCalendar from "@/training/PracticeCalendar.vue";
 import calendar from "@/services/calendar";
 import appointment from "@/services/appointment";
 import studyService from "@/services/study";
+import sms from "@/services/sms";
 
 import { useMainStore } from "@/stores/mainStore";
 
 // Schedule statuses whose follow-up email can offer new times (server: scheduleTimeOfferRules).
 const OFFER_STATUSES = ["Rescheduling", "No Show"];
+// Types the server can send as a text (BOOKING_TYPES in server/api/services/sms/send.js).
+const TEXT_TYPES = ["Confirmation", "ScheduleUpdate", "Reminder", "Reschedule", "cancelledReminder", "noShowReminder"];
 
 export default {
   setup() {
@@ -421,6 +443,7 @@ export default {
     dateTimePicker,
     appointmentDetails,
     emailComponent,
+    textComponent,
   },
   props: {
     dialog: Boolean,
@@ -467,6 +490,9 @@ export default {
     activeDraftKey: null,
     draftTypes: {},
     draftSent: {},
+    draftChannels: {},
+    draftUncertain: {},
+    textReady: { canSend: false, sending: false, uncertain: false, sent: false },
     step23ButtonText: "Next",
     createdScheduleInSession: null,
     isFinalized: false,
@@ -934,6 +960,9 @@ export default {
       this.activeDraftKey = null;
       this.draftTypes = {};
       this.draftSent = {};
+      this.draftChannels = {};
+      this.draftUncertain = {};
+      this.textReady = { canSend: false, sending: false, uncertain: false, sent: false };
       this.scheduleButtonIconShow = false;
       this.step23ButtonText = "Next";
 
@@ -990,6 +1019,10 @@ export default {
           this.activeDraftKey = this.emailDrafts[0]?.key ?? null;
           this.draftTypes = { [this.activeDraftKey]: this.emailType };
           this.draftSent = {};
+          this.draftChannels = {};
+          this.draftUncertain = {};
+          this.textReady = { canSend: false, sending: false, uncertain: false, sent: false };
+          this.decideChannelForActiveDraft();
           break;
       }
     },
@@ -1126,6 +1159,7 @@ export default {
         this.emailType = types[this.activeDraftKey] ?? this.emailType;
         this.stepperPage = "2";
         this.emailDialog = true;
+        this.decideChannelForActiveDraft();
         // Rescheduling / No Show: start with the offered-times picker. Closing it
         // keeps the plain "reply with your availability" email.
         if (this.offerEmail && Number(this.activeDraftKey) === Number(this.rescheduleId) && !this.rescheduleOffer) {
@@ -1159,6 +1193,55 @@ export default {
     activeEmailRef() {
       const refs = [].concat(this.$refs.emailComponentRef || []);
       return refs.find((ref) => ref && String(ref.scheduleId ?? "") === String(this.activeDraft?.scheduleId ?? ""));
+    },
+    activeTextRef() {
+      const refs = [].concat(this.$refs.textComponentRef || []);
+      return refs.find((ref) => ref && String(ref.scheduleId ?? "") === String(this.activeDraft?.scheduleId ?? ""));
+    },
+    onTextReady(payload) {
+      if (String(payload?.scheduleId ?? "") === String(this.activeDraft?.scheduleId ?? "")) this.textReady = payload;
+    },
+    async sendText() {
+      const draft = this.activeDraft;
+      if (this.loadingStatus || !draft?.scheduleId || this.draftSent[draft.key] || this.draftUncertain[draft.key]) return;
+      const ref = this.activeTextRef();
+      if (!ref) return;
+      this.loadingStatus = true;
+      try {
+        const result = await ref.sendText();
+        if (!result) return;
+        if (["accepted", "sent", "delivered"].includes(result.state)) {
+          this.draftSent = { ...this.draftSent, [draft.key]: true };
+          this.disableStep23 = false;
+          this.addLog("Send Text", true, "Successfully sent text.");
+        } else if (result.state === "uncertain") {
+          this.draftUncertain = { ...this.draftUncertain, [draft.key]: true };
+          this.addLog("Send Text", false, "It is not yet known whether the text was sent.");
+        } else if (result.state === "failed") {
+          this.addLog("Send Text", false, result.errorCode ? `Text failed (${result.errorCode}).` : "Text failed.");
+        }
+      } finally {
+        this.loadingStatus = false;
+      }
+    },
+    // Start on Text only when the family prefers it and the server says this text can go.
+    // Any failure leaves Email selected, with no error dialog.
+    async decideChannelForActiveDraft() {
+      const draft = this.activeDraft;
+      const key = this.activeDraftKey;
+      const type = this.emailType;
+      if (!draft?.scheduleId || key === null || key === undefined || this.store.trainingMode ||
+          !TEXT_TYPES.includes(type) || this.activeOffer || !this.currentFamily?.id) return;
+      try {
+        const { data } = await sms.getFamily(this.currentFamily.id);
+        if (data?.settings?.PreferredChannel !== "text" || this.activeDraftKey !== key || this.emailType !== type) return;
+        const { data: preview } = await sms.previewText({ scheduleId: draft.scheduleId, appointmentIds: draft.appointments.map((appointment) => appointment.id), type });
+        if (!preview?.eligible || this.activeDraftKey !== key || this.emailType !== type) return;
+        this.draftChannels = { ...this.draftChannels, [key]: "text" };
+        this.$nextTick(() => this.activeTextRef()?.refresh());
+      } catch {
+        // Text is not set up; Email stays usable.
+      }
     },
 
     step23() {
@@ -1195,6 +1278,23 @@ export default {
     },
     activeDraft() {
       return this.emailDrafts.find((draft) => draft.key === String(this.activeDraftKey)) || this.emailDrafts[0] || null;
+    },
+    showTextToggle() {
+      if (this.store.trainingMode) return false;
+      if (!TEXT_TYPES.includes(this.emailType)) return false;
+      if (this.activeOffer) return false;
+      return true;
+    },
+    isTextChannel() {
+      return this.showTextToggle && this.draftChannels[this.activeDraftKey] === "text";
+    },
+    activeChannel: {
+      get() { return this.showTextToggle ? (this.draftChannels[this.activeDraftKey] || "email") : "email"; },
+      set(value) {
+        if (this.activeDraftKey === null || this.activeDraftKey === undefined) return;
+        this.draftChannels = { ...this.draftChannels, [this.activeDraftKey]: value };
+        if (value === "text") this.$nextTick(() => this.activeTextRef()?.refresh());
+      },
     },
     emailButtonIconShow() {
       return !!this.draftSent[this.activeDraftKey];
@@ -1235,6 +1335,8 @@ export default {
     // Switching drafts shows that schedule's own email type.
     activeDraftKey(key) {
       if (key !== null && this.draftTypes[key]) this.emailType = this.draftTypes[key];
+      this.textReady = { canSend: false, sending: false, uncertain: false, sent: false };
+      if (this.isTextChannel) this.$nextTick(() => this.activeTextRef()?.refresh());
     },
     dialog(val) {
       if (val) {

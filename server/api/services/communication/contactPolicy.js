@@ -20,6 +20,7 @@ const REASONS = {
   FAMILY_DECLINED: "This family asked not to receive texts.",
   NO_NUMBER: "There is no phone number to text.",
   INVALID_NUMBER: "The saved number is not a Canadian number DRDB can text.",
+  TEST_ONLY: "Texting is in testing. Only the approved test numbers can receive texts.",
   NUMBER_BLOCKED: "This number opted out of texts.",
   SENDER_BLOCKED: "This number blocked texts from this lab.",
   NEXT_CONTACT_DATE: "This family asked to be contacted later.",
@@ -32,6 +33,8 @@ const END_HOUR = 20;
 const PHONE_SOURCES = ["CellPhone", "Phone"];
 const FAMILY_FIELDS = ["id", "Phone", "CellPhone", "PreferredChannel", "SmsPhoneSource", "SmsDisabled", "NoMoreContact",
   "NextContactDate", "RecruitmentMethod", "TrainingSet", "TrainingSessionId", "createdAt"];
+
+const { recipientAllowed } = require("../sms/config");
 
 const smsEnabled = () => process.env.SMS_ENABLED === "true";
 const truthy = value => value === true || Number(value) === 1;
@@ -69,7 +72,7 @@ function withinTextingHours(now, timeZone) {
  * Every reason this text may not be sent now; empty means it may.
  * Only the last two rules can be overridden, and only as the plan allows.
  */
-function smsProblems({ family, labId, purpose, sender, rules, numberBlocked, senderBlocked, enabled, now, timeZone,
+function smsProblems({ family, labId, purpose, sender, rules, numberBlocked, senderBlocked, enabled, now, timeZone, recipientAllowed,
   overrideNextContact = false, overrideQuietHours = false }) {
   if (!PURPOSES.includes(purpose)) throw new Error("Unknown text message purpose.");
   if (!family) return ["FAMILY_NOT_FOUND"];
@@ -84,6 +87,7 @@ function smsProblems({ family, labId, purpose, sender, rules, numberBlocked, sen
   const { present, phone } = smsNumber(family);
   add(!present, "NO_NUMBER");
   add(present && !phone, "INVALID_NUMBER");
+  add(phone && recipientAllowed && !recipientAllowed(phone), "TEST_ONLY");
   add(numberBlocked, "NUMBER_BLOCKED");
   add(senderBlocked, "SENDER_BLOCKED");
   const today = moment.tz(now, timeZone).format("YYYY-MM-DD");
@@ -105,7 +109,7 @@ async function loadSmsFacts({ familyId, labId, transaction }) {
     phone && sender ? model.smsSenderBlock.findOne({ where: { senderId: sender.id, phone, status: "blocked" }, ...locked(transaction) }) : null,
     getEffectiveTimezone(labId),
   ]);
-  return { family, sender, labId: Number(labId), rules, block, timeZone, numberBlocked: Boolean(block), senderBlocked: Boolean(senderBlock), enabled: smsEnabled() };
+  return { family, sender, labId: Number(labId), rules, block, timeZone, numberBlocked: Boolean(block), senderBlocked: Boolean(senderBlock), enabled: smsEnabled(), recipientAllowed };
 }
 
 async function checkSms({ familyId, labId, purpose, now = new Date(), transaction, overrideNextContact, overrideQuietHours }) {

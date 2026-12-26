@@ -107,6 +107,17 @@ router.get("/", async (req, res) => {
   const calendarIds = rooms.map((r) => `<option value="${esc(r.calendarId)}">${esc(r.name)} (${esc(r.calendarId)})</option>`).join("");
   const blocks = s.blocks.map((b) => `<tr><td>${esc(b.summary)}</td><td>${esc(b.calendarId)}</td><td>${esc(when(b.startMs))} – ${esc(new Date(b.endMs).toLocaleTimeString("en-CA", { timeStyle: "short" }))}</td>
     <td><form class="inline" method="post" action="/demo/calendar/${b.id}/delete"><button class="ghost">Remove</button></form></td></tr>`).join("");
+  const smsFake = require("./fakeTwilio");
+  const senders = await model.smsSender.findAll({ attributes: ["id", "labId", "phoneNumber"], order: [["labId", "ASC"]] });
+  const labNumberOptions = senders.map((x) => `<option value="${esc(x.phoneNumber)}">${esc(x.phoneNumber)} (lab ${esc(x.labId)})</option>`).join("");
+  const byPhone = new Map();
+  for (const m of smsFake.messages || []) {
+    const phone = m.direction === "inbound" ? m.from : m.to;
+    if (!byPhone.has(phone)) byPhone.set(phone, []);
+    byPhone.get(phone).push(m);
+  }
+  const textRows = [...byPhone.entries()].map(([phone, msgs]) => `<tr><td>${esc(phone)}</td><td>${msgs.map((m) =>
+    `<div>${m.direction === "inbound" ? "from family" : "from lab"}: ${esc(m.body)} <span class="muted">(${esc(m.status)}${m.errorCode ? " · " + esc(m.errorCode) : ""}, ${esc(when(Date.parse(m.dateCreated)))})</span></div>`).join("")}</td></tr>`).join("");
   const events = s.events.filter((e) => e.status !== "cancelled").slice(-15).reverse().map((e) => `<tr><td>${e.status === "tentative" ? `<span class="tag amber">tentative · color ${esc(e.colorId)}</span> ` : ""}${esc(e.summary)}</td><td>${esc(e.calendarId)}</td><td>${e.startMs ? esc(when(e.startMs)) : ""}</td><td></td></tr>`).join("");
 
   res.send(page("DRDB demo control panel", `
@@ -123,6 +134,29 @@ router.get("/", async (req, res) => {
     ${s.faults.nextGmailSend ? '<span class="tag amber">next send will fail</span>' : ""}
   </div>
   <p class="muted">The server also runs these on its normal schedule (offers every 10 min, replies every 5 min).</p>
+</section>
+
+<section><h2>Text messages</h2>
+  <p class="muted">Texts are kept in memory only and are cleared when the server restarts. Text back as a family number to either lab number; a <code>STOP</code> blocks that number for every lab.</p>
+  <table><tr><th>Phone</th><th>Texts</th></tr>${textRows || '<tr><td colspan="2" class="muted">No texts yet.</td></tr>'}</table>
+  <h3>Text back as a family</h3>
+  <form method="post" action="/demo/texts/inbound" class="row">
+    <input type="text" name="from" placeholder="Family number, e.g. 416-555-0101" size="18">
+    <select name="to">${labNumberOptions}</select>
+    <input type="text" name="body" size="40" placeholder="Message text"><button>Text the lab</button>
+  </form>
+  <form method="post" action="/demo/texts/inbound" class="row" style="margin-top:8px">
+    <input type="text" name="from" placeholder="Family number" size="18"><select name="to">${labNumberOptions}</select>
+    <input type="hidden" name="body" value="STOP"><button class="ghost">STOP</button>
+  </form>
+  <form method="post" action="/demo/texts/inbound" class="row" style="margin-top:8px">
+    <input type="text" name="from" placeholder="Family number" size="18"><select name="to">${labNumberOptions}</select>
+    <input type="hidden" name="body" value="START"><button class="ghost">START</button>
+  </form>
+  <div class="row" style="margin-top:10px">
+    <form class="inline" method="post" action="/demo/texts/fail-next"><button class="ghost">Make the next text fail</button></form>
+    <form class="inline" method="post" action="/demo/run/texts"><button>Run text sync</button></form>
+  </div>
 </section>
 
 <section><h2>Offer forms (the family's Google Forms)</h2>
@@ -161,6 +195,31 @@ router.post("/run/offers", async (req, res) => {
   try {
     await require("../api/services/scheduleTimeOfferService").pollAll();
     back(res, "Offer forms polled. Responses are now in DRDB.");
+  } catch (error) { back(res, `Error: ${error.message}`); }
+});
+
+router.post("/texts/inbound", async (req, res) => {
+  try {
+    const { normalizeCanadianPhone } = require("../api/services/sms/phone");
+    const from = normalizeCanadianPhone(req.body.from);
+    const to = String(req.body.to || "").trim();
+    const body = String(req.body.body || "").trim();
+    if (!from || !to || !body) return back(res, "Error: a family number, a lab number and a message are needed.");
+    const created = require("./fakeTwilio").addInbound({ from, to, body });
+    const result = await require("../api/services/sms/ingest").ingestInbound({ sid: created.sid, from, to, body, at: new Date(created.dateCreated) });
+    back(res, result === "saved" ? `Text from ${from} saved.` : `Text from ${from} was ${result}.`);
+  } catch (error) { back(res, `Error: ${error.message}`); }
+});
+
+router.post("/texts/fail-next", (req, res) => {
+  require("./fakeTwilio").simulateFailedDelivery();
+  back(res, "The next text will fail delivery.");
+});
+
+router.post("/run/texts", async (req, res) => {
+  try {
+    await require("../api/services/sms/reconcile").syncAll();
+    back(res, "Text sync run.");
   } catch (error) { back(res, `Error: ${error.message}`); }
 });
 

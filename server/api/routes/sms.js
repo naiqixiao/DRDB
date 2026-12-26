@@ -8,6 +8,8 @@ const policy = require("../services/communication/contactPolicy");
 const coverage = require("../services/communication/enrollmentCoverage");
 const preferences = require("../services/communication/familyPreferences");
 const { maskPhone } = require("../services/sms/phone");
+const sms = require("../services/sms/send");
+const queue = require("../services/sms/conversations");
 
 // Same boundary as the email reply queue: the requester's own lab, or an Admin.
 router.use(checkAuth, asyncHandler(async (req, res, next) => {
@@ -21,13 +23,16 @@ router.use(checkAuth, asyncHandler(async (req, res, next) => {
   next();
 }));
 
+router.use("/settings", require("./smsSettings"));
+
 const adminOnly = (req, res, next) => req.smsUser.Role === "Admin" ? next() : res.status(403).json({ message: "Only an Admin can change enrollment coverage." });
 const handle = work => asyncHandler(async (req, res) => {
   try {
     res.json(await work(req));
   } catch (error) {
+    if (/^SMS_(UNKNOWN|MISSING)_/.test(error.code)) error.status = 400;
     if (!error.status) throw error;
-    res.status(error.status).json({ message: error.message, code: error.code });
+    res.status(error.status).json({ message: error.message, code: error.code, ...(error.reasons ? { reasons: error.reasons } : {}) });
   }
 });
 const familyId = (req) => {
@@ -68,8 +73,30 @@ router.get("/families/:id", handle(req => familyStatus(familyId(req), req.smsLab
 router.patch("/families/:id", handle(async (req) => {
   const { changes, reason } = req.body || {};
   const id = familyId(req);
-  await preferences.savePreferences({ familyId: id, changes, reason, actorId: req.smsUser.id });
+  await preferences.savePreferences({ familyId: id, changes, reason, actorId: req.smsUser.id, labId: req.smsLab });
   return familyStatus(id, req.smsLab);
+}));
+
+// One booking text: preview, then send with the preview's token.
+const bookingText = req => ({
+  labId: req.smsLab, scheduleId: req.body?.scheduleId, appointmentIds: req.body?.appointmentIds, type: req.body?.type, body: req.body?.body,
+});
+router.post("/preview", handle(req => sms.preview(bookingText(req))));
+router.post("/send", handle(req => sms.send({ ...bookingText(req), actorId: req.smsUser.id, token: req.body?.token, requestId: req.body?.requestId })));
+
+// Texts from parents.
+router.get("/conversations", handle(req => queue.list({ labId: req.smsLab, view: req.query.view, page: req.query.page })));
+router.get("/members", handle(req => queue.members({ labId: req.smsLab })));
+router.get("/conversations/:id", handle(req => queue.read({ labId: req.smsLab, id: req.params.id })));
+router.patch("/conversations/:id", handle(req => queue.change({ labId: req.smsLab, id: req.params.id, actorId: req.smsUser.id, changes: req.body?.changes })));
+router.post("/conversations/:id/reply", handle(req => sms.reply({
+  labId: req.smsLab, actorId: req.smsUser.id, conversationId: req.params.id, body: req.body?.body, requestId: req.body?.requestId, outsideHours: req.body?.outsideHours === true,
+})));
+// Staff looked up an unclear text in Twilio. This records the answer and sends nothing.
+router.post("/messages/:id/settle", handle(async (req) => {
+  const result = await queue.settleUncertain({ labId: req.smsLab, messageId: req.params.id, sent: req.body?.sent });
+  await audit(req.smsUser.id, `recorded whether text ${Number(req.params.id)} was sent`, [req.body.sent ? "sent" : "not sent"]);
+  return result;
 }));
 
 router.get("/coverage", adminOnly, handle(async () => ({ rules: await coverage.loadRules(), purposes: coverage.PURPOSES })));

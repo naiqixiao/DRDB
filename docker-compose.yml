@@ -74,8 +74,17 @@ services:
       AI_FAMILY_SUMMARY_ENABLED: ${AI_FAMILY_SUMMARY_ENABLED:-false}
       AI_FAMILY_SUMMARY_ALLOW_REAL_DATA: ${AI_FAMILY_SUMMARY_ALLOW_REAL_DATA:-false}
       AI_FAMILY_SUMMARY_PROVIDER: ${AI_FAMILY_SUMMARY_PROVIDER:-}
-      # Text messages to families (off; sending is not built yet)
+      # Text messages to families (off by default; see server/.env.example)
       SMS_ENABLED: ${SMS_ENABLED:-false}
+      SMS_FAMILIES_APPROVED: ${SMS_FAMILIES_APPROVED:-false}
+      SMS_TEST_NUMBERS: ${SMS_TEST_NUMBERS:-}
+      SMS_PUBLIC_URL: ${SMS_PUBLIC_URL:-}
+      SMS_DAILY_MESSAGES: ${SMS_DAILY_MESSAGES:-200}
+      SMS_DAILY_SEGMENTS: ${SMS_DAILY_SEGMENTS:-500}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_API_KEY: ${TWILIO_API_KEY:-}
+      TWILIO_API_SECRET: ${TWILIO_API_SECRET:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
     volumes:
       # Runtime files are deliberately independent of every image.
       - drdb_google_general:/app/api/google/general
