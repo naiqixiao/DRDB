@@ -1,6 +1,6 @@
 # Claude + pi workflow
 
-Claude Code supervises; pi running `muse-glimmer-1.5-30b` implements; herdr connects them.
+Claude Code supervises; pi running `glimmer-mac/glimmer15` implements; herdr connects them.
 
 ## Use it
 
@@ -35,15 +35,15 @@ It must be Claude Code **inside a herdr pane**: herdr is not controlled from out
 
 | Variable | Default |
 | --- | --- |
-| `COLLAB_MODEL` | `glimmer-local/muse-glimmer-1.5-30b` |
+| `COLLAB_MODEL` | `glimmer-mac/glimmer15` |
 | `COLLAB_THINKING` | `xhigh` |
 | `COLLAB_TIMEOUT_MS` | `1800000` |
 
-The model is defined in `~/.pi/agent/models.json` and served by the workstation, which must be
+The model is defined in `~/.pi/agent/models.json` and served on this Mac, where the server must be
 running:
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' http://<workstation>:8080/v1/models
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8081/v1/models
 ```
 
 Any HTTP status means the server is up; `000` means nothing is listening.

@@ -16,7 +16,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIR = path.join(ROOT, '.agents/collab');
-const MODEL = process.env.COLLAB_MODEL || 'glimmer-local/muse-glimmer-1.5-30b';
+const MODEL = process.env.COLLAB_MODEL || 'glimmer-mac/glimmer15';
 const THINKING = process.env.COLLAB_THINKING || 'xhigh';
 const MAX_ROUNDS = 3;
 const TIMEOUT_MS = Number(process.env.COLLAB_TIMEOUT_MS || 30 * 60 * 1000);
