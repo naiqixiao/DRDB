@@ -35,7 +35,7 @@
         <EmailTab :key="store.lab" :can-manage-lab="canManageLab" :can-configure="canRunLab" />
       </v-window-item>
       <v-window-item v-if="canRunLab" value="text">
-        <LabTextMessages :key="store.lab" />
+        <LabTextMessages :key="store.lab" :can-test="store.role === 'Admin'" />
       </v-window-item>
       <!-- eager: opening Settings also refreshes the lab rules the schedule table reads from the store -->
       <v-window-item v-if="canRunLab" value="automation" eager>

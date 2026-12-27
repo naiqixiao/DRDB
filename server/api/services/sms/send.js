@@ -9,7 +9,7 @@ const { renderTemplate, toPlainText, countSegments, lengthLevel, DEFAULT_TEMPLAT
 const { inTransaction } = require("./suppression");
 const { recordStatus } = require("./delivery");
 const policy = require("../communication/contactPolicy");
-const { loadContext, reloadContext, fingerprint, bookingRevision, positiveInt } = require("../communication/bookingContext");
+const { loadContext, fingerprint, bookingRevision, positiveInt } = require("../communication/bookingContext");
 const { formatDateInTimezone } = require("../../utils/dateTime");
 
 // Texts go to a family, never to a number given by the caller, so nothing here can
@@ -102,7 +102,7 @@ async function prepare({ labId, scheduleId, appointmentIds, type, body, transact
       ...(context.purpose === "appointment" && !message.includes(when) ? [`The text does not show the saved visit time: ${when}.`] : []),
     ],
     // Everything the reviewer saw. Any change makes the preview stale.
-    token: fingerprint([bookingRevision(context.schedule), context.labId, type, context.selection, context.presentation, phone, message, first]),
+    token: fingerprint([bookingRevision(context.schedule), context.labId, type, context.selection, context.presentation, sender.id, sender.phoneNumber, sender.messagingServiceSid, sender.displayName, sender.visitLocation, template.version, phone, message, first]),
   };
 }
 
@@ -135,9 +135,9 @@ async function conversationFor({ sender, phone, familyId, scheduleId, transactio
 }
 
 const newReference = () => randomBytes(16).toString("hex");
-function keyFor(labId, actorId, requestId) {
+function keyFor(labId, actorId, requestId, kind = "manual") {
   if (!/^[A-Za-z0-9-]{16,64}$/.test(requestId || "")) fail(400, "REQUEST_ID_REQUIRED", "A request ID is required.");
-  return `manual:${labId}:${actorId}:${requestId}`;
+  return `${kind}:${labId}:${actorId}:${requestId}`;
 }
 
 /**
@@ -151,14 +151,16 @@ const lockSender = (labId, transaction) => model.smsSender.findOne({ where: { la
  * Hand a reserved text to Twilio. `recheck` runs under lock and throws if the text
  * may no longer be sent. Only a row still pending is dispatched, and only once.
  */
-async function dispatch(id, recheck) {
+async function dispatch({ id, labId }, recheck) {
   let claimed;
   try {
     claimed = await inTransaction(null, async (transaction) => {
-      const found = await model.smsMessage.findByPk(id, { transaction });
-      const sender = await lockSender(found.labId, transaction);
+      const sender = await lockSender(labId, transaction);
       const message = await model.smsMessage.findOne({ where: { id, state: "pending" }, transaction, lock: transaction.LOCK.UPDATE });
       if (!message) return null;
+      if (!sender || sender.id !== message.senderId || sender.phoneNumber !== message.fromNumber) {
+        fail(409, "SENDER_CHANGED", "The lab number changed. Review the text again.");
+      }
       await recheck(transaction, message);
       await message.update({ state: "dispatching", dispatchedAt: new Date() }, { transaction });
       return { message, sender };
@@ -188,7 +190,7 @@ async function dispatch(id, recheck) {
   return model.smsMessage.findByPk(id);
 }
 
-async function send({ labId, actorId, scheduleId, appointmentIds, type, body, token, requestId, now = new Date() }) {
+async function send({ labId, actorId, scheduleId, appointmentIds, type, body, token, requestId, now }) {
   const operationKey = keyFor(labId, actorId, requestId);
   const prior = await model.smsMessage.findOne({ where: { operationKey } });
   if (prior) return publicResult(prior);
@@ -205,7 +207,7 @@ async function send({ labId, actorId, scheduleId, appointmentIds, type, body, to
     if (ready.level === "refuse") fail(400, "TEXT_TOO_LONG", "This text is too long. Shorten it or send an email.");
     const busy = await model.smsMessage.count({ where: { scheduleId: ready.context.schedule.id, direction: "out", state: UNSETTLED }, transaction });
     if (busy) fail(409, "TEXT_UNSETTLED", "It is not yet known whether an earlier text for this visit was sent. Check it before sending another.");
-    await checkLimits(ready.context.labId, ready.segments, now, transaction);
+    await checkLimits(ready.context.labId, ready.segments, now ?? new Date(), transaction);
     const familyId = ready.context.schedule.FK_Family;
     const conversation = await conversationFor({ sender: ready.sender, phone: ready.phone, familyId, scheduleId: ready.context.schedule.id, transaction });
     const message = await model.smsMessage.create({
@@ -219,18 +221,21 @@ async function send({ labId, actorId, scheduleId, appointmentIds, type, body, to
   if (reserved.existing) return publicResult(reserved.existing);
 
   const { message, ready } = reserved;
-  const done = await dispatch(message.id, async (transaction, row) => {
-    await reloadContext(ready.context, transaction);
-    const check = await policy.checkSms({ familyId: row.familyId, labId: row.labId, purpose: ready.purpose, transaction, now });
-    if (check.reasons.length) refuse(check.reasons);
-    if (check.phone !== row.toNumber) fail(409, "NUMBER_CHANGED", "The family's number changed. Review the text again.");
+  const done = await dispatch(message, async (transaction, row) => {
+    const fresh = await prepare({ labId, scheduleId, appointmentIds, type, body, transaction, now });
+    if (fresh.reasons.length) refuse(fresh.reasons);
+    if (fresh.token !== ready.token || fresh.context.schedule.FK_Family !== row.familyId || fresh.phone !== row.toNumber) {
+      fail(409, "PREVIEW_STALE", "Something changed. Review the updated text before sending.");
+    }
   });
-  await model.smsConversation.update({ lastOutboundAt: new Date() }, { where: { id: message.conversationId } });
+  if (["accepted", "sent", "delivered"].includes(done.state)) {
+    await model.smsConversation.update({ lastOutboundAt: new Date() }, { where: { id: message.conversationId } });
+  }
   return publicResult(done);
 }
 
 /** A staff answer to a parent's text. It goes to the number the parent wrote from, if that is still the family's text number. */
-async function reply({ labId, actorId, conversationId, body, requestId, outsideHours = false, now = new Date() }) {
+async function reply({ labId, actorId, conversationId, body, requestId, outsideHours = false, now }) {
   const operationKey = keyFor(labId, actorId, requestId);
   const prior = await model.smsMessage.findOne({ where: { operationKey } });
   if (prior) return publicResult(prior);
@@ -242,8 +247,13 @@ async function reply({ labId, actorId, conversationId, body, requestId, outsideH
     if (!conversation.familyId) fail(409, "FAMILY_NOT_LINKED", "Link this conversation to a family before replying.");
     if (!conversation.lastInboundAt) fail(409, "NO_INCOMING_TEXT", "This family has not texted yet.");
     // Late replies are only for a parent who wrote recently.
-    const recent = +now - +new Date(conversation.lastInboundAt) < REPLY_WINDOW_MS;
-    const result = await policy.checkSms({ familyId: conversation.familyId, labId, purpose: "replies", transaction, now, overrideQuietHours: outsideHours === true && recent });
+    const checkedAt = now ?? new Date();
+    const age = +checkedAt - +new Date(conversation.lastInboundAt);
+    const recent = age >= 0 && age < REPLY_WINDOW_MS;
+    const result = await policy.checkSms({ familyId: conversation.familyId, labId, purpose: "replies", transaction, now: checkedAt, overrideQuietHours: outsideHours === true && recent });
+    if (!recent && outsideHours && result.reasons.includes("QUIET_HOURS")) {
+      fail(409, "REPLY_WINDOW_CLOSED", "Only replies to texts received in the past 24 hours can be sent outside texting hours.");
+    }
     if (result.reasons.length) refuse(result.reasons);
     if (result.phone !== conversation.phone) fail(409, "NUMBER_CHANGED", "This is no longer the family's number for texts.");
     return { conversation, ...result };
@@ -260,27 +270,36 @@ async function reply({ labId, actorId, conversationId, body, requestId, outsideH
     if (level === "refuse") fail(400, "TEXT_TOO_LONG", "This text is too long. Shorten it or send an email.");
     const busy = await model.smsMessage.count({ where: { conversationId: conversation.id, direction: "out", state: UNSETTLED }, transaction });
     if (busy) fail(409, "TEXT_UNSETTLED", "It is not yet known whether your last text was sent. Check it before sending another.");
-    await checkLimits(labId, segments, now, transaction);
+    await checkLimits(labId, segments, now ?? new Date(), transaction);
     return model.smsMessage.create({
       senderId: sender.id, labId, conversationId: conversation.id, familyId: conversation.familyId, scheduleId: conversation.scheduleId,
       direction: "out", type: "Reply", body: text, fromNumber: sender.phoneNumber, toNumber: phone, state: "pending", segments, actorId,
-      overrideReason: outsideHours === true && !policy.withinTextingHours(now, facts.timeZone) ? "Reply to a parent outside texting hours" : null,
+      overrideReason: outsideHours === true && !policy.withinTextingHours(now ?? new Date(), facts.timeZone) ? "Reply to a parent outside texting hours" : null,
       reference: newReference(), operationKey,
     }, { transaction });
   });
   if (reserved.existing) return publicResult(reserved.existing);
-  const done = await dispatch(reserved.id, check);
+  const done = await dispatch(reserved, async (transaction, row) => {
+    const { conversation, phone } = await check(transaction);
+    if (conversation.familyId !== row.familyId || phone !== row.toNumber || conversation.scheduleId !== row.scheduleId) {
+      fail(409, "CONVERSATION_CHANGED", "The conversation changed. Review it before replying.");
+    }
+  });
   if (["accepted", "sent", "delivered"].includes(done.state)) {
-    await model.smsConversation.update({ lastOutboundAt: new Date(), status: "waiting" }, { where: { id: done.conversationId } });
+    // A parent may have texted again while Twilio was accepting the reply.
+    await inTransaction(null, async transaction => {
+      const conversation = await model.smsConversation.findByPk(done.conversationId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!conversation) return;
+      const newer = await model.smsMessage.count({ where: { conversationId: conversation.id, direction: "in", id: { [Op.gt]: done.id } }, transaction });
+      await conversation.update({ lastOutboundAt: new Date(), ...(!newer && conversation.status !== "resolved" ? { status: "waiting" } : {}) }, { transaction });
+    });
   }
   return publicResult(done);
 }
 
 /** A sample text to an allowlisted internal number. Never uses family data. */
 async function sendTest({ labId, actorId, to, type, requestId, now = new Date() }) {
-  const operationKey = keyFor(labId, actorId, requestId);
-  const prior = await model.smsMessage.findOne({ where: { operationKey } });
-  if (prior) return publicResult(prior);
+  const operationKey = keyFor(labId, actorId, requestId, "test");
   const phone = normalizeCanadianPhone(to);
   if (!phone || !config.testNumbers().includes(phone)) fail(400, "NOT_A_TEST_NUMBER", "Test texts can only go to the approved test numbers.");
   if (!BOOKING_TYPES.includes(type)) fail(400, "TYPE_NOT_AVAILABLE", "Choose a kind of text to test.");
@@ -288,26 +307,31 @@ async function sendTest({ labId, actorId, to, type, requestId, now = new Date() 
     if (!policy.smsEnabled()) refuse(["SMS_OFF"]);
     const sender = await lockSender(labId, transaction);
     if (!sender || !sender.displayName) refuse(["LAB_OFF"]);
-    if (await model.smsOptOut.count({ where: { activePhone: phone }, transaction })) refuse(["NUMBER_BLOCKED"]);
+    if (await model.smsOptOut.findOne({ where: { activePhone: phone }, transaction, lock: transaction.LOCK.UPDATE })) refuse(["NUMBER_BLOCKED"]);
+    if (await model.smsSenderBlock.findOne({ where: { senderId: sender.id, phone, status: "blocked" }, transaction, lock: transaction.LOCK.UPDATE })) refuse(["SENDER_BLOCKED"]);
     return sender;
   };
   const message = await inTransaction(null, async (transaction) => {
     const sender = await check(transaction);
     const again = await model.smsMessage.findOne({ where: { operationKey }, transaction });
-    if (again) return again;
+    if (again) {
+      if (again.type !== "Test" || again.toNumber !== phone) fail(409, "REQUEST_CHANGED", "Use a new request ID for a different test.");
+      return { existing: again };
+    }
     const recent = await model.smsMessage.count({ where: { labId, type: "Test", createdAt: { [Op.gt]: new Date(+now - 24 * 60 * 60 * 1000) } }, transaction });
     if (recent >= 10) fail(429, "TEST_LIMIT", "This lab has sent 10 test texts today.");
     const { body } = await wordingFor(labId, type, transaction);
     const text = `[TEST] ${renderTemplate(type, { lab: sender.displayName, when: "Mon, Jan 5 at 10:00 AM", where: placeOf(null, sender) }, { body, firstMessage: true })}`;
     const { segments, level } = measure(text);
     if (level === "refuse") fail(400, "TEXT_TOO_LONG", "This text is too long.");
-    await checkLimits(labId, segments, now, transaction);
+    await checkLimits(labId, segments, now ?? new Date(), transaction);
     return model.smsMessage.create({
       senderId: sender.id, labId, direction: "out", type: "Test", body: text, fromNumber: sender.phoneNumber, toNumber: phone,
       state: "pending", segments, actorId, reference: newReference(), operationKey,
     }, { transaction });
   });
-  return publicResult(await dispatch(message.id, check));
+  if (message.existing) return publicResult(message.existing);
+  return publicResult(await dispatch(message, check));
 }
 
 module.exports = { BOOKING_TYPES, UNSETTLED, preview, send, reply, sendTest };

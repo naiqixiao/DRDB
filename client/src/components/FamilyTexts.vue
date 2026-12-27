@@ -122,7 +122,7 @@
 
         <template v-if="detail.conversation.family && !detail.conversation.blocked">
           <v-divider class="my-4" />
-          <v-textarea v-model="replyText" label="Reply" rows="3" no-resize variant="outlined" density="compact" hide-details class="mb-2" />
+          <v-textarea v-model="replyText" :disabled="sending" label="Reply" rows="3" no-resize variant="outlined" density="compact" hide-details class="mb-2" />
           <v-alert v-if="replyError" type="error" variant="tonal" density="compact" class="mb-2">{{ replyError }}</v-alert>
           <v-alert v-if="replyUncertain" type="warning" variant="tonal" density="compact" class="mb-2">
             It is not known whether the text was sent. Do not send it again.
@@ -426,14 +426,14 @@ export default {
         });
         // Staff opened another conversation meanwhile; its draft is not this one.
         if (id !== this.selectedId) return void this.loadList();
-        if (data.state === "uncertain") {
+        if (["uncertain", "pending", "dispatching"].includes(data.state)) {
           this.replyUncertain = true;
         } else if (["accepted", "sent", "delivered"].includes(data.state)) {
           this.replyText = "";
           this.replyRequestId = null;
           await this.loadConversation(this.detail.conversation.id, true);
           await this.loadList();
-        } else if (data.state === "failed") {
+        } else if (["failed", "undelivered"].includes(data.state)) {
           // Certainly not sent, so another try is a new text.
           this.replyRequestId = null;
           this.replyError = `The text failed${data.errorCode ? ` (${data.errorCode})` : ""}.`;
@@ -441,10 +441,11 @@ export default {
       } catch (error) {
         if (id !== this.selectedId) return;
         const reasons = error.response?.data?.reasons || [];
-        if (reasons.some((reason) => reason.code === "QUIET_HOURS")) {
+        if (reasons.includes("QUIET_HOURS") || reasons.some((reason) => reason.code === "QUIET_HOURS")) {
           this.quietHoursOffer = true;
           this.replyError = error.response.data.message || "Texts are only sent between 9:00 AM and 8:00 PM.";
         } else {
+          this.quietHoursOffer = false;
           this.replyError = error.response?.data?.message || "The reply could not be sent.";
         }
       } finally {

@@ -18,12 +18,8 @@ const fail = (status, code, message) => {
 // Sample values only, used to check wording and count segments on the server.
 const SAMPLE_VALUES = {
   lab: 'Example Lab',
-  phone: '416-555-0101',
-  textSummary: 'A short research visit.',
   when: 'Mon, Jan 5 at 10:00 AM',
   where: 'Room 1',
-  deadline: 'Fri, Jan 9',
-  formLink: 'https://example.org/form',
 };
 
 function measure(type, body) {
@@ -69,7 +65,7 @@ async function getSettings(labId) {
     sender: senderRow ? senderShape(senderRow) : null,
     systemEnabled: smsEnabled(),
     providerReady: client.configured(),
-    webhookReady: Boolean(config.publicUrl()),
+    webhookReady: config.webhookReady(),
     testNumbers: config.testNumbers().map(maskPhone),
     templates: BOOKING_TYPES.map((type) => templateShape(type, byType.get(type) || null)),
     failures: failureRows.map((row) => ({
@@ -150,7 +146,9 @@ async function saveTemplate({ labId, actorId, type, body, version }) {
 
   let rendered;
   try {
-    rendered = renderTemplate(type, SAMPLE_VALUES, { body });
+    // Rescheduling can happen after the original appointment time has been cleared.
+    const timed = ['Confirmation', 'ScheduleUpdate', 'Reminder'].includes(type);
+    rendered = renderTemplate(type, timed ? SAMPLE_VALUES : { ...SAMPLE_VALUES, when: null }, { body });
   } catch (error) {
     fail(400, error.code || 'INVALID_TEMPLATE', error.message);
   }

@@ -12,6 +12,7 @@ const REASONS = {
   TRAINING_FAMILY: "Practice families are never contacted.",
   NO_CONTACT: "This family asked not to be contacted.",
   SMS_OFF: "Text messaging is turned off.",
+  WEBHOOK_MISSING: "Set up signed Twilio webhooks before texting families.",
   LAB_OFF: "Text messaging is not set up for this lab.",
   SYNC_STALE: "Texting is paused until opt-outs have been checked.",
   COVERAGE_UNKNOWN: "It is not confirmed that this family's enrollment covers texts.",
@@ -34,7 +35,8 @@ const PHONE_SOURCES = ["CellPhone", "Phone"];
 const FAMILY_FIELDS = ["id", "Phone", "CellPhone", "PreferredChannel", "SmsPhoneSource", "SmsDisabled", "NoMoreContact",
   "NextContactDate", "RecruitmentMethod", "TrainingSet", "TrainingSessionId", "createdAt"];
 
-const { recipientAllowed } = require("../sms/config");
+const config = require("../sms/config");
+const { recipientAllowed } = config;
 
 const smsEnabled = () => process.env.SMS_ENABLED === "true";
 const truthy = value => value === true || Number(value) === 1;
@@ -72,15 +74,21 @@ function withinTextingHours(now, timeZone) {
  * Every reason this text may not be sent now; empty means it may.
  * Only the last two rules can be overridden, and only as the plan allows.
  */
-function smsProblems({ family, labId, purpose, sender, rules, numberBlocked, senderBlocked, enabled, now, timeZone, recipientAllowed,
+function smsProblems({ family, labId, purpose, sender, otherSenders = [], rules, numberBlocked, senderBlocked, enabled, now, timeZone, recipientAllowed, webhookMissing,
   overrideNextContact = false, overrideQuietHours = false }) {
   if (!PURPOSES.includes(purpose)) throw new Error("Unknown text message purpose.");
   if (!family) return ["FAMILY_NOT_FOUND"];
   const reasons = contactRestrictions(family);
   const add = (when, code) => { if (when) reasons.push(code); };
   add(!enabled, "SMS_OFF");
+  add(webhookMissing, "WEBHOOK_MISSING");
   if (!sender || !truthy(sender.enabled)) reasons.push("LAB_OFF");
-  else add(!sender.lastSyncAt || +now - +new Date(sender.lastSyncAt) > SYNC_MAX_AGE_MS, "SYNC_STALE");
+  else {
+    // STOP applies across labs. A disabled sender can still receive withdrawals.
+    const stale = row => row.syncError || !row.lastSyncAt || !Number.isFinite(+new Date(row.lastSyncAt)) ||
+      +now - +new Date(row.lastSyncAt) > SYNC_MAX_AGE_MS;
+    add(stale(sender) || otherSenders.some(stale), "SYNC_STALE");
+  }
   const coverage = coverageProblem(rules, family, labId, purpose);
   add(coverage, coverage);
   add(truthy(family.SmsDisabled), "FAMILY_DECLINED");
@@ -101,7 +109,10 @@ const locked = transaction => transaction ? { transaction, lock: transaction.LOC
 /** Load the current records. Pass a transaction to check under lock just before sending. */
 async function loadSmsFacts({ familyId, labId, transaction }) {
   const family = await model.family.findOne({ where: { id: familyId }, attributes: FAMILY_FIELDS, ...locked(transaction) });
-  const sender = await model.smsSender.findOne({ where: { labId }, transaction });
+  const sender = await model.smsSender.findOne({ where: { labId }, ...locked(transaction) });
+  const otherSenders = sender ? (await model.smsSender.findAll({
+    attributes: ["id", "lastSyncAt", "syncError"], transaction,
+  })).filter(row => row.id !== sender.id) : [];
   const { phone } = smsNumber(family);
   const [rules, block, senderBlock, timeZone] = await Promise.all([
     loadRules(transaction),
@@ -109,7 +120,11 @@ async function loadSmsFacts({ familyId, labId, transaction }) {
     phone && sender ? model.smsSenderBlock.findOne({ where: { senderId: sender.id, phone, status: "blocked" }, ...locked(transaction) }) : null,
     getEffectiveTimezone(labId),
   ]);
-  return { family, sender, labId: Number(labId), rules, block, timeZone, numberBlocked: Boolean(block), senderBlocked: Boolean(senderBlock), enabled: smsEnabled(), recipientAllowed };
+  return {
+    family, sender, otherSenders, labId: Number(labId), rules, block, timeZone,
+    numberBlocked: Boolean(block), senderBlocked: Boolean(senderBlock), enabled: smsEnabled(),
+    webhookMissing: config.familySending() && !config.webhookReady(), recipientAllowed,
+  };
 }
 
 async function checkSms({ familyId, labId, purpose, now = new Date(), transaction, overrideNextContact, overrideQuietHours }) {

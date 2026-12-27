@@ -61,16 +61,16 @@ async function savePreferences({ familyId, changes, actorId, reason, labId }) {
   });
 }
 
-/**
- * Call inside the transaction that changes a family's phone numbers. A number
- * confirmed in the Phone field stops being confirmed when that field changes.
- */
+// Keep the selected field and pause texting until the replacement is verified.
+// Switching fields automatically could send the next text to someone else.
 async function resetChangedPhone({ before, after, actorId, transaction }) {
-  if (before.SmsPhoneSource !== "Phone" || !("Phone" in after)) return false;
-  if (smsNumber(before).phone === smsNumber({ SmsPhoneSource: "Phone", Phone: after.Phone }).phone) return false;
-  await model.family.update({ SmsPhoneSource: "CellPhone" }, { where: { id: before.id }, transaction });
-  await record(before, { SmsPhoneSource: "Phone" }, { SmsPhoneSource: "CellPhone" },
-    { actorId, source: "phone-change", reason: "The confirmed phone number changed." }, transaction);
+  const { source, phone } = smsNumber(before);
+  if (!(source in after) || truthy(before.SmsDisabled)) return false;
+  const replacement = smsNumber({ SmsPhoneSource: source, [source]: after[source] });
+  if (phone === replacement.phone) return false;
+  await model.family.update({ SmsDisabled: true }, { where: { id: before.id }, transaction });
+  await record(before, { SmsDisabled: false }, { SmsDisabled: true },
+    { actorId, source: "phone-change", reason: "Verify the new text number before resuming texts." }, transaction);
   return true;
 }
 

@@ -7,7 +7,7 @@ const router = require("../../routes/smsSettings");
 
 const app = express();
 app.use(express.json());
-app.use((req, res, next) => { req.smsLab = 1; req.smsUser = { id: 7, Role: "PI" }; next(); }, router);
+app.use((req, res, next) => { req.smsLab = 1; req.smsUser = { id: 7, Role: "Admin" }; next(); }, router);
 
 test.each([
   ["put", "/sender", "saveSender"], ["put", "/templates/Confirmation", "saveTemplate"], ["post", "/test", "sendTestText"],

@@ -448,7 +448,7 @@ exports.update = asyncHandler(async (req, res) => {
   try {
     const where = { id: ID, TrainingSet: false, TrainingSessionId: null };
     const family = await model.sequelize.transaction(async (transaction) => {
-      if ("Phone" in updatedFamilyInfo) {
+      if ("Phone" in updatedFamilyInfo || "CellPhone" in updatedFamilyInfo) {
         const before = await model.family.findOne({ where, transaction, lock: transaction.LOCK.UPDATE });
         if (before) await familyPreferences.resetChangedPhone({ before, after: updatedFamilyInfo, actorId: req.userData?.id, transaction });
       }

@@ -14,7 +14,7 @@
       The text provider is not set up yet.
     </v-alert>
     <v-alert v-if="!webhookReady" type="warning" variant="tonal" density="compact" class="mb-4">
-      No public address is set, so replies and opt-outs arrive only with the check every five minutes.
+      Signed webhooks need a public HTTPS address, Twilio account SID and auth token. Configure them before enabling family sends.
     </v-alert>
     <v-alert v-if="syncStale" type="warning" variant="tonal" density="compact" class="mb-4">
       Synchronization is stale. Texts are paused until opt-outs have been checked.
@@ -54,7 +54,7 @@
       </div>
     </SettingsCard>
 
-    <SettingsCard title="Test text" icon="mdi-message-text-outline" class="mb-4">
+    <SettingsCard v-if="canTest" title="Test text" icon="mdi-message-text-outline" class="mb-4">
       <p class="text-body-2 text-medium-emphasis mb-3">Test texts go only to approved test numbers.</p>
       <p v-if="testNumbers.length" class="text-body-2 mb-3">Approved test numbers: {{ testNumbers.join(", ") }}</p>
       <v-row dense>
@@ -100,6 +100,7 @@ const TYPE_LABELS = {
 export default {
   name: "LabTextMessages",
   components: { SettingsCard },
+  props: { canTest: Boolean },
   data: () => ({
     loading: false,
     loaded: false,
@@ -126,7 +127,7 @@ export default {
   }),
   computed: {
     syncStale() {
-      if (!this.sender?.enabled || !this.sender.lastSyncAt) return Boolean(this.sender?.enabled);
+      if (!this.sender?.enabled || !this.sender.lastSyncAt || this.sender.syncError) return Boolean(this.sender?.enabled);
       return Date.now() - new Date(this.sender.lastSyncAt).getTime() > 20 * 60 * 1000;
     },
   },

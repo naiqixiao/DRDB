@@ -48,7 +48,7 @@ jest.mock('../sms/send', () => ({
 }));
 jest.mock('../sms/config', () => ({
   testNumbers: () => ['+14165550101', '+19055550102'],
-  publicUrl: () => 'https://example.org',
+  webhookReady: () => true,
 }));
 jest.mock('../sms/twilioClient', () => ({ configured: () => true }));
 jest.mock('../communication/contactPolicy', () => ({ smsEnabled: () => true }));
@@ -164,6 +164,8 @@ describe('saveTemplate and deleteTemplate', () => {
 
   test.each([
     ['a non-booking type', { type: 'Introduction', body: validBody, version: 0 }],
+    ['an offer-only placeholder', { type: 'Confirmation', body: '{lab} {formLink}', version: 0 }],
+    ['a missing visit time', { type: 'Reschedule', body: '{lab} {when}', version: 0 }],
     ['an unknown placeholder', { type: 'Confirmation', body: '{lab} {bogus}', version: 0 }],
     ['wording without {lab}', { type: 'Confirmation', body: 'Your visit is booked for {when}.', version: 0 }],
     ['empty wording', { type: 'Confirmation', body: '   ', version: 0 }],
@@ -230,8 +232,13 @@ describe('settings routes', () => {
     expect(response.body.templates).toHaveLength(6);
   });
 
+  test.each(['PI', 'Lab manager'])('refuses a test send by %s', async role => {
+    await request(appFor(role)).post('/api/sms/settings/test').send({}).expect(403);
+    expect(send.sendTest).not.toHaveBeenCalled();
+  });
+
   test('saves a sender and sends a test through HTTP', async () => {
-    const app = appFor('PI');
+    const app = appFor('Admin');
     const saved = await request(app).put('/api/sms/settings/sender').send(validSender);
     expect(saved.status).toBe(200);
     expect(saved.body.phoneNumber).toBe('+14165550101');

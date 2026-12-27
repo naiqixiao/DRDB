@@ -40,7 +40,7 @@ async function match({ sender, phone, transaction }) {
   if (families.length !== 1 || Number(families[0].TrainingSet) || families[0].TrainingSessionId != null) return {};
   const familyId = families[0].id;
   const texts = await model.smsMessage.findAll({
-    where: { senderId: sender.id, familyId, toNumber: phone, direction: "out", state: { [Op.notIn]: ["failed", "pending"] } },
+    where: { senderId: sender.id, familyId, toNumber: phone, direction: "out", state: ["accepted", "sent", "delivered"] },
     attributes: ["scheduleId"], transaction,
   });
   if (!texts.length) return {};
@@ -56,13 +56,14 @@ async function conversationFor({ sender, phone, at, transaction }) {
   const familyId = found.familyId ?? null;
   // Keep a link staff made by hand only while that family is the only one with the number.
   const holders = latest?.familyId && !familyId ? await familiesWith(phone, transaction) : [];
-  const linkStands = holders.length === 1 && Number(holders[0].id) === Number(latest.familyId);
-  if (latest && (linkStands || (latest.familyId ?? null) === familyId || !latest.familyId)) {
+  const linkStands = holders.length === 1 && !Number(holders[0].TrainingSet) && holders[0].TrainingSessionId == null && Number(holders[0].id) === Number(latest.familyId);
+  // Never attach old unidentified texts just because a later message has a match.
+  if (latest && (linkStands || (latest.familyId ?? null) === familyId)) {
     const newer = !latest.lastInboundAt || at > new Date(latest.lastInboundAt);
     await latest.update({
       status: "new", outcome: null, resolvedAt: null, resolvedBy: null,
       ...(newer ? { lastInboundAt: at } : {}),
-      ...(linkStands ? {} : { familyId, scheduleId: found.scheduleId ?? latest.scheduleId }),
+      ...(linkStands ? {} : { familyId, scheduleId: found.scheduleId ?? null }),
     }, { transaction });
     return latest;
   }
@@ -84,13 +85,20 @@ async function ingestInbound({ sid, from, to, body, optOutType, numMedia = 0, at
   return inTransaction(null, async (transaction) => {
     // One text at a time per lab number, in step with sends.
     const sender = await model.smsSender.findOne({ where: { id: owner.id }, transaction, lock: transaction.LOCK.UPDATE });
-    if (await model.smsMessage.count({ where: { twilioSid: sid }, transaction })) return "repeat";
+    // Polling can arrive before the signed webhook and lacks Advanced Opt-Out metadata.
+    const existing = await model.smsMessage.findOne({ where: { twilioSid: sid }, transaction, lock: transaction.LOCK.UPDATE });
+    if (existing) {
+      if (keyword !== "STOP" || existing.type === "OptOut" || existing.direction !== "in" ||
+          existing.senderId !== sender.id || existing.fromNumber !== from || existing.toNumber !== to) return "repeat";
+      await existing.update({ type: "OptOut" }, { transaction });
+    }
     if (keyword) await applyKeyword({ keyword, phone: from, sender, providerEventId: sid, at: eventAt, transaction });
     if (keyword === "STOP") {
       // Not yet handed to Twilio, from any lab.
       await model.smsMessage.update({ state: "failed", errorCode: "OPTED_OUT", completedAt: eventAt },
         { where: { toNumber: from, direction: "out", state: "pending" }, transaction });
     }
+    if (existing) return "repeat";
     const conversation = await conversationFor({ sender, phone: from, at: eventAt, transaction });
     const note = Number(numMedia) > 0 ? "[Attachment not downloaded]" : "";
     await model.smsMessage.create({

@@ -232,7 +232,7 @@ export default {
         });
         if (["accepted", "sent", "delivered"].includes(data.state)) this.sent = true;
         else if (data.state === "uncertain") this.uncertain = true;
-        else if (data.state === "failed") {
+        else if (["failed", "undelivered"].includes(data.state)) {
           this.failedCode = data.errorCode || "FAILED";
           // Certainly not sent, so another try is a new text.
           this.requestIdKey = null;

@@ -74,3 +74,14 @@ test("real texts reach only test numbers until families are approved", () => {
   process.env.SMS_FAMILIES_APPROVED = "true";
   expect(config.recipientAllowed("+14165550123")).toBe(true);
 });
+
+test("family webhook setup requires an HTTPS base URL and signing credentials", () => {
+  Object.assign(process.env, { SMS_PUBLIC_URL: "https://lab.example.org", TWILIO_AUTH_TOKEN: "" });
+  expect(config.webhookReady()).toBe(false);
+  process.env.TWILIO_AUTH_TOKEN = "test";
+  expect(config.webhookReady()).toBe(true);
+  for (const url of ["http://lab.example.org", "https://lab.example.org/?id=1", "https://lab.example.org/#fragment"]) {
+    process.env.SMS_PUBLIC_URL = url;
+    expect(config.webhookReady()).toBe(false);
+  }
+});

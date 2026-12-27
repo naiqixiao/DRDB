@@ -132,7 +132,25 @@ const counted = { ...fake, sendMessage: async (message) => { calls.push(message)
   ok("a shared number waits for staff, who can link only a family that has it");
   const v4 = await visit(labA); await text(v4); const v4b = await visit(labA, { familyId: v4.family.id }); await text(v4b);
   await ingestInbound({ sid: "SMtwo", from: v4.phone, to: a.phoneNumber, body: "ok" });
-  const two = await m.smsMessage.findOne({ where: { twilioSid: "SMtwo" } }); assert.equal(two.familyId, v4.family.id); ok("two open visits link the family");
+  const two = await m.smsMessage.findOne({ where: { twilioSid: "SMtwo" } }); assert.equal(two.familyId, v4.family.id); assert.strictEqual(two.scheduleId, null); ok("two open visits link the family");
+
+  // Do not hide a parent's next message while a staff reply is in flight.
+  counted.sendMessage = async message => {
+    await ingestInbound({ sid: "SMduring", from: v4.phone, to: a.phoneNumber, body: "One more question" });
+    return real(message);
+  };
+  await reply({ labId: labA.id, actorId: actor.id, conversationId: two.conversationId, body: "Thanks", requestId: id(), now: noon });
+  counted.sendMessage = real;
+  assert.equal((await m.smsConversation.findByPk(two.conversationId)).status, "new");
+  ok("a new inbound text during dispatch still needs attention");
+
+  const unknown = { sid: "SMcustom", from: "+14165557888", to: a.phoneNumber, body: "Custom keyword" };
+  await ingestInbound(unknown);
+  await ingestInbound({ ...unknown, optOutType: "STOP" });
+  await ingestInbound({ ...unknown, optOutType: "STOP" });
+  assert.equal(await m.smsOptOut.count({ where: { activePhone: unknown.from } }), 1);
+  assert.equal(await m.smsMessage.count({ where: { twilioSid: unknown.sid, type: "OptOut" } }), 1);
+  ok("a signed STOP classification arriving after polling takes effect once");
 
   // STOP across labs
   const v5 = await visit(labA); await text(v5); const v5b = await visit(labB, { familyId: v5.family.id });
@@ -170,6 +188,13 @@ const counted = { ...fake, sendMessage: async (message) => { calls.push(message)
   await assert.rejects(sendTest({ labId: labA.id, actorId: actor.id, to: v9.phone, type: "Confirmation", requestId: id(), now: noon }), { code: "NOT_A_TEST_NUMBER" });
   const testArgs = { labId: labA.id, actorId: actor.id, to: "4165550190", type: "Confirmation", requestId: id(), now: noon };
   await Promise.all([sendTest(testArgs), sendTest(testArgs)]); assert.equal(sentTo("+14165550190"), 1); assert(calls.at(-1).body.startsWith("[TEST] ")); ok("test texts go only to test numbers");
+  const pendingTest = await m.smsMessage.create({
+    senderId: a.id, labId: labA.id, direction: "out", type: "Test", body: "[TEST]", fromNumber: a.phoneNumber,
+    toNumber: "+14165550190", state: "pending", operationKey: `test:${labA.id}:${actor.id}:pending-test-0001`,
+  });
+  assert.equal((await sendTest({ ...testArgs, requestId: "pending-test-0001" })).id, pendingTest.id);
+  assert.equal(sentTo("+14165550190"), 1);
+  ok("a duplicate test request never dispatches another reservation");
   const { saveSender } = require("../api/services/sms/settings");
   await saveSender({ labId: labA.id, actorId: actor.id, phoneNumber: "4165550111", displayName: a.displayName, visitLocation: "", enabled: true });
   fake.addInbound({ from: "+14165558888", to: "+14165550100", body: "STOP" }); await syncAll();
@@ -185,6 +210,19 @@ const counted = { ...fake, sendMessage: async (message) => { calls.push(message)
   const gone = await m.smsMessage.findByPk(answer.id); await gone.update({ state: "sent", completedAt: null, twilioSid: "SMgone" });
   const v10 = await visit(labA); await m.smsSender.update({ lastSyncAt: noon }, { where: {} }); const last = await text(v10); await syncAll();
   assert.equal((await m.smsMessage.findByPk(last.id)).state, "delivered"); ok("one text Twilio cannot find does not hold up the rest");
+  assert.equal((await fake.fetchMessage((await m.smsMessage.findByPk(last.id)).twilioSid)).body, "");
+  ok("completed outbound messages are redacted in the provider");
+  const { resetChangedPhone } = require("../api/services/communication/familyPreferences");
+  for (const source of ["Phone", "CellPhone"]) {
+    const before = await m.family.create({ NamePrimary: "Test", SmsPhoneSource: source, [source]: "4165550901" });
+    const change = value => m.sequelize.transaction(transaction => resetChangedPhone({ before, after: { [source]: value }, actorId: actor.id, transaction }));
+    assert.equal(await change("14165550901"), false);
+    assert.equal(await change("4165550902"), true);
+    await before.reload();
+    assert(before.SmsDisabled);
+    assert.equal(before.SmsPhoneSource, source);
+  }
+  ok("changed destinations pause SMS without silently switching phone fields");
   process.env.SMS_DAILY_MESSAGES = "1"; await assert.rejects(text(v9), { code: "DAILY_LIMIT" }); ok("the daily limit holds");
   console.log("ALL OK"); process.exit(0);
 })().catch((error) => { console.error("FAILED", error); process.exit(1); });
