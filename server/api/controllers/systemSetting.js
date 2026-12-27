@@ -1,4 +1,5 @@
 const model = require("../models/DRDB");
+const { METHODS } = require("../services/communication/contactMethod");
 const asyncHandler = require("express-async-handler");
 const { reloadAllJobs } = require("../../jobs/scheduler");
 const { Op } = require("sequelize");
@@ -470,6 +471,9 @@ exports.updateSetting = asyncHandler(async (req, res) => {
     }
     if (!preferences || typeof preferences !== "object" || Array.isArray(preferences)) {
       return res.status(400).json({ message: "Invalid lab preferences." });
+    }
+    if (preferences.defaultContactMethod !== undefined && !METHODS.includes(preferences.defaultContactMethod)) {
+      return res.status(400).json({ message: "Choose Email, Text message or WhatsApp as the default contact method." });
     }
     for (const key of ["deferralGraceDays", "outreachStaleDays", "staleCeilingDays"]) {
       const days = preferences[key];

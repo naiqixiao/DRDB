@@ -55,7 +55,7 @@ async function getSettings(labId) {
     model.smsSender.findOne({ where: { labId } }),
     model.smsTemplate.findAll({ where: { labId } }),
     model.smsMessage.findAll({
-      where: { labId, direction: 'out', state: { [Op.in]: ['failed', 'undelivered', 'uncertain'] } },
+      where: { labId, direction: 'out', channel: 'sms', state: { [Op.in]: ['failed', 'undelivered', 'uncertain'] } },
       order: [['id', 'DESC']],
       limit: 20,
     }),

@@ -300,6 +300,7 @@ Object.assign(exports, require("./familyEmailTracking")(sequelize));
 Object.assign(exports, require("./scheduleTimeOffer")(sequelize));
 Object.assign(exports, require("./scheduleEmail")(sequelize));
 Object.assign(exports, require("./sms")(sequelize));
+Object.assign(exports, require("./whatsapp")(sequelize));
 
 const { seedDatabase } = require("../utils/seeder");
 const { patchLegacyFamilySchemaIfNeeded } = require("../utils/familySchemaPatch");
@@ -384,6 +385,7 @@ exports.schemaReady = (async () => {
   const failures = [];
   const steps = [
     ["Offer schema upgrade", () => require("../utils/offerSchemaPatch")(sequelize.getQueryInterface())],
+    ["WhatsApp columns before sync", () => require("../utils/smsSchemaPatch").patchWhatsAppColumnsBeforeSync(sequelize.getQueryInterface())],
     ["Database synchronization", () => sequelize.sync({ force: false })],
     ["Lab timezone migration", () => require("../utils/labSchemaPatch").patchLabTimezoneSchema(sequelize.getQueryInterface())],
     ["Family schema migration", () => patchLegacyFamilySchemaIfNeeded(sequelize.getQueryInterface())],

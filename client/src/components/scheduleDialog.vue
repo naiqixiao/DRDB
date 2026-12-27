@@ -170,6 +170,7 @@
                   <v-btn-toggle v-model="activeChannel" :disabled="loadingStatus || !!draftSent[activeDraftKey]" mandatory density="compact" variant="outlined" color="primary">
                     <v-btn value="email" aria-label="Send by email">Email</v-btn>
                     <v-btn value="text" aria-label="Send by text">Text</v-btn>
+                    <v-btn value="whatsapp" aria-label="Send by WhatsApp">WhatsApp</v-btn>
                   </v-btn-toggle>
                 </div>
                 <!-- One draft per schedule: each keeps its own recipients, body, offer, subject and send result. -->
@@ -189,7 +190,7 @@
                 </v-alert>
                 <emailComponent
                   v-for="draft in emailDrafts"
-                  v-show="draft.key === activeDraftKey && !isTextChannel"
+                  v-show="draft.key === activeDraftKey && !isMessageChannel"
                   :key="draft.key"
                   ref="emailComponentRef"
                   hide-preview-button
@@ -213,6 +214,18 @@
                   :appointments="draft.appointments"
                   @ready="onTextReady"
                 />
+                <textComponent
+                  v-for="draft in emailDrafts"
+                  v-show="draft.key === activeDraftKey && isWhatsAppChannel"
+                  :key="'whatsapp-' + draft.key"
+                  ref="whatsappComponentRef"
+                  :dialog="emailDialog"
+                  :emailType="draft.key === activeDraftKey ? emailType : draftTypes[draft.key]"
+                  :scheduleId="draft.scheduleId"
+                  :appointments="draft.appointments"
+                  channel="whatsapp"
+                  @ready="onWhatsAppReady"
+                />
               </v-card-text>
 
               <!-- Action bar -->
@@ -235,18 +248,18 @@
                     </template>
                     <span>Check this box to skip emailing to parents.</span>
                   </v-tooltip>
-                  <v-btn v-if="!isTextChannel" variant="tonal" prepend-icon="mdi-eye-outline" :loading="emailQuickPreviewLoading"
+                  <v-btn v-if="!isMessageChannel" variant="tonal" prepend-icon="mdi-eye-outline" :loading="emailQuickPreviewLoading"
                     :disabled="loadingStatus || !activeDraft?.scheduleId" @click="previewScheduleEmail">Preview</v-btn>
                   <v-btn
                     variant="tonal"
                     color="primary"
-                    @click="isTextChannel ? sendText() : sendEmail()"
-                    :disabled="loadingStatus || !activeDraft?.scheduleId || !!draftSent[activeDraftKey] || (isTextChannel && (!textReady.canSend || !!draftUncertain[activeDraftKey]))"
+                    @click="isTextChannel ? sendText() : isWhatsAppChannel ? sendWhatsApp() : sendEmail()"
+                    :disabled="loadingStatus || !activeDraft?.scheduleId || !!draftSent[activeDraftKey] || (isMessageChannel && !!draftUncertain[activeDraftKey]) || (isTextChannel && !textReady.canSend) || (isWhatsAppChannel && !whatsappReady.canSend)"
                     :loading="loadingStatus"
                     prepend-icon="mdi-send"
                   >
                     <v-icon start v-show="emailButtonIconShow">mdi-checkbox-marked-circle-outline</v-icon>
-                    {{ isTextChannel ? (emailButtonIconShow ? 'Text sent!' : 'Send text') : emailButtonText }}
+                    {{ isTextChannel ? (emailButtonIconShow ? 'Text sent!' : 'Send text') : isWhatsAppChannel ? (emailButtonIconShow ? 'WhatsApp sent!' : 'Send WhatsApp') : emailButtonText }}
                   </v-btn>
                   <v-btn variant="elevated" color="primary" @click="step23" :disabled="disableStep23 && !skipConfirmationEmailStatus">
                     {{ step23ButtonText }}
@@ -493,6 +506,7 @@ export default {
     draftChannels: {},
     draftUncertain: {},
     textReady: { canSend: false, sending: false, uncertain: false, sent: false },
+    whatsappReady: { canSend: false, sending: false, uncertain: false, sent: false },
     step23ButtonText: "Next",
     createdScheduleInSession: null,
     isFinalized: false,
@@ -963,6 +977,7 @@ export default {
       this.draftChannels = {};
       this.draftUncertain = {};
       this.textReady = { canSend: false, sending: false, uncertain: false, sent: false };
+      this.whatsappReady = { canSend: false, sending: false, uncertain: false, sent: false };
       this.scheduleButtonIconShow = false;
       this.step23ButtonText = "Next";
 
@@ -1022,6 +1037,7 @@ export default {
           this.draftChannels = {};
           this.draftUncertain = {};
           this.textReady = { canSend: false, sending: false, uncertain: false, sent: false };
+          this.whatsappReady = { canSend: false, sending: false, uncertain: false, sent: false };
           this.decideChannelForActiveDraft();
           break;
       }
@@ -1198,8 +1214,15 @@ export default {
       const refs = [].concat(this.$refs.textComponentRef || []);
       return refs.find((ref) => ref && String(ref.scheduleId ?? "") === String(this.activeDraft?.scheduleId ?? ""));
     },
+    activeWhatsAppRef() {
+      const refs = [].concat(this.$refs.whatsappComponentRef || []);
+      return refs.find((ref) => ref && String(ref.scheduleId ?? "") === String(this.activeDraft?.scheduleId ?? ""));
+    },
     onTextReady(payload) {
       if (String(payload?.scheduleId ?? "") === String(this.activeDraft?.scheduleId ?? "")) this.textReady = payload;
+    },
+    onWhatsAppReady(payload) {
+      if (String(payload?.scheduleId ?? "") === String(this.activeDraft?.scheduleId ?? "")) this.whatsappReady = payload;
     },
     async sendText() {
       const draft = this.activeDraft;
@@ -1224,7 +1247,30 @@ export default {
         this.loadingStatus = false;
       }
     },
-    // Start on Text only when the family prefers it and the server says this text can go.
+    async sendWhatsApp() {
+      const draft = this.activeDraft;
+      if (this.loadingStatus || !draft?.scheduleId || this.draftSent[draft.key] || this.draftUncertain[draft.key]) return;
+      const ref = this.activeWhatsAppRef();
+      if (!ref) return;
+      this.loadingStatus = true;
+      try {
+        const result = await ref.sendText();
+        if (!result) return;
+        if (["accepted", "sent", "delivered"].includes(result.state)) {
+          this.draftSent = { ...this.draftSent, [draft.key]: true };
+          this.disableStep23 = false;
+          this.addLog("Send WhatsApp", true, "Successfully sent WhatsApp message.");
+        } else if (result.state === "uncertain") {
+          this.draftUncertain = { ...this.draftUncertain, [draft.key]: true };
+          this.addLog("Send WhatsApp", false, "It is not yet known whether the WhatsApp message was sent.");
+        } else if (result.state === "failed") {
+          this.addLog("Send WhatsApp", false, result.errorCode ? `WhatsApp failed (${result.errorCode}).` : "WhatsApp failed.");
+        }
+      } finally {
+        this.loadingStatus = false;
+      }
+    },
+    // Use the family preference, then the lab default. Never override a manual selection.
     // Any failure leaves Email selected, with no error dialog.
     async decideChannelForActiveDraft() {
       const draft = this.activeDraft;
@@ -1234,13 +1280,15 @@ export default {
           !TEXT_TYPES.includes(type) || this.activeOffer || !this.currentFamily?.id) return;
       try {
         const { data } = await sms.getFamily(this.currentFamily.id);
-        if (data?.settings?.PreferredChannel !== "text" || this.activeDraftKey !== key || this.emailType !== type) return;
-        const { data: preview } = await sms.previewText({ scheduleId: draft.scheduleId, appointmentIds: draft.appointments.map((appointment) => appointment.id), type });
-        if (!preview?.eligible || this.activeDraftKey !== key || this.emailType !== type) return;
-        this.draftChannels = { ...this.draftChannels, [key]: "text" };
-        this.$nextTick(() => this.activeTextRef()?.refresh());
+        const choice = data?.settings?.PreferredChannel;
+        const preferred = !choice || choice === "default" ? data?.defaultContactMethod : choice;
+        if ((preferred !== "text" && preferred !== "whatsapp") || this.activeDraftKey !== key || this.emailType !== type) return;
+        const { data: preview } = await sms.previewText({ scheduleId: draft.scheduleId, appointmentIds: draft.appointments.map((appointment) => appointment.id), type, channel: preferred === "whatsapp" ? "whatsapp" : "sms" });
+        if (!preview?.eligible || this.draftChannels[key] || this.activeDraftKey !== key || this.emailType !== type) return;
+        this.draftChannels = { ...this.draftChannels, [key]: preferred };
+        this.$nextTick(() => (preferred === "whatsapp" ? this.activeWhatsAppRef() : this.activeTextRef())?.refresh());
       } catch {
-        // Text is not set up; Email stays usable.
+        // Text or WhatsApp is not set up; Email stays usable.
       }
     },
 
@@ -1288,12 +1336,19 @@ export default {
     isTextChannel() {
       return this.showTextToggle && this.draftChannels[this.activeDraftKey] === "text";
     },
+    isWhatsAppChannel() {
+      return this.showTextToggle && this.draftChannels[this.activeDraftKey] === "whatsapp";
+    },
+    isMessageChannel() {
+      return this.isTextChannel || this.isWhatsAppChannel;
+    },
     activeChannel: {
       get() { return this.showTextToggle ? (this.draftChannels[this.activeDraftKey] || "email") : "email"; },
       set(value) {
         if (this.activeDraftKey === null || this.activeDraftKey === undefined) return;
         this.draftChannels = { ...this.draftChannels, [this.activeDraftKey]: value };
         if (value === "text") this.$nextTick(() => this.activeTextRef()?.refresh());
+        if (value === "whatsapp") this.$nextTick(() => this.activeWhatsAppRef()?.refresh());
       },
     },
     emailButtonIconShow() {
@@ -1336,7 +1391,9 @@ export default {
     activeDraftKey(key) {
       if (key !== null && this.draftTypes[key]) this.emailType = this.draftTypes[key];
       this.textReady = { canSend: false, sending: false, uncertain: false, sent: false };
+      this.whatsappReady = { canSend: false, sending: false, uncertain: false, sent: false };
       if (this.isTextChannel) this.$nextTick(() => this.activeTextRef()?.refresh());
+      if (this.isWhatsAppChannel) this.$nextTick(() => this.activeWhatsAppRef()?.refresh());
     },
     dialog(val) {
       if (val) {

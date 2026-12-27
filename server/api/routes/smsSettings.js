@@ -12,6 +12,7 @@ function requireSettingsRole(req, res, next) {
   next();
 }
 router.use(requireSettingsRole);
+router.use("/whatsapp", require("./whatsappSettings"));
 
 const handle = work => asyncHandler(async (req, res) => {
   try {

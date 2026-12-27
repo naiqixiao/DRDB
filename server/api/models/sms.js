@@ -70,6 +70,10 @@ module.exports = (db) => {
     smsConversation: db.define("SmsConversation", {
       senderId: id(),
       labId: id(),
+      // sms (default) or whatsapp. senderId points at SmsSender or WhatsAppSender by channel.
+      channel: { type: T.STRING(12), allowNull: false, defaultValue: "sms" },
+      whatsappUserId: T.STRING(191),
+      lastInboundPhoneNumberId: T.STRING(32),
       phone: phone(),
       // NULL until an incoming text is matched.
       familyId: T.INTEGER,
@@ -82,11 +86,14 @@ module.exports = (db) => {
       lastOutboundAt: T.DATE,
       resolvedAt: T.DATE,
       resolvedBy: T.INTEGER,
-    }, { indexes: [index("sms_conversation_number", "senderId", "phone"), index("sms_conversation_queue", "labId", "status"), index("sms_conversation_family", "familyId")] }),
+    }, { indexes: [index("sms_conversation_number", "senderId", "phone"), index("sms_conversation_queue", "labId", "status"), index("sms_conversation_family", "familyId"), index("sms_conversation_whatsapp_user", "whatsappUserId")] }),
 
     smsMessage: db.define("SmsMessage", {
       senderId: id(),
       labId: id(),
+      // sms (default) or whatsapp. senderId points at SmsSender or WhatsAppSender by channel.
+      channel: { type: T.STRING(12), allowNull: false, defaultValue: "sms" },
+      whatsappId: { type: T.STRING(191), unique: true },
       conversationId: T.INTEGER,
       familyId: T.INTEGER,
       scheduleId: T.INTEGER,

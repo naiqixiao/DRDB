@@ -1,7 +1,8 @@
 const { where: sqlWhere, fn, col, Op } = require("sequelize");
+const { createHash } = require("crypto");
 const model = require("../../models/DRDB");
 const { normalizeCanadianPhone, maskPhone } = require("./phone");
-const { inTransaction, applyKeyword } = require("./suppression");
+const { inTransaction, applyKeyword, blockNumber } = require("./suppression");
 const { senderFor } = require("./senders");
 
 // Incoming texts from the webhook and the poller. Both may bring the same text,
@@ -35,12 +36,12 @@ async function familiesWith(phone, transaction) {
  * with this number and this lab has texted it there. A visit is linked only when exactly
  * one unfinished visit fits.
  */
-async function match({ sender, phone, transaction }) {
+async function match({ sender, phone, transaction, channel = "sms" }) {
   const families = await familiesWith(phone, transaction);
   if (families.length !== 1 || Number(families[0].TrainingSet) || families[0].TrainingSessionId != null) return {};
   const familyId = families[0].id;
   const texts = await model.smsMessage.findAll({
-    where: { senderId: sender.id, familyId, toNumber: phone, direction: "out", state: ["accepted", "sent", "delivered"] },
+    where: { senderId: sender.id, channel, familyId, toNumber: phone, direction: "out", state: ["accepted", "sent", "delivered"] },
     attributes: ["scheduleId"], transaction,
   });
   if (!texts.length) return {};
@@ -50,25 +51,30 @@ async function match({ sender, phone, transaction }) {
   return { familyId, scheduleId: current.length === 1 ? current[0].id : null };
 }
 
-async function conversationFor({ sender, phone, at, transaction }) {
-  const found = await match({ sender, phone, transaction });
-  const latest = await model.smsConversation.findOne({ where: { senderId: sender.id, phone }, order: [["id", "DESC"]], transaction, lock: transaction.LOCK.UPDATE });
+async function conversationFor({ sender, phone, at, transaction, channel = "sms", whatsappUserId = null, lastInboundPhoneNumberId = null }) {
+  const found = phone ? await match({ sender, phone, transaction, channel }) : {};
+  const lookup = channel === "whatsapp" && !phone && whatsappUserId
+    ? { senderId: sender.id, channel, whatsappUserId }
+    : { senderId: sender.id, channel, phone };
+  const latest = !phone && !whatsappUserId ? null : await model.smsConversation.findOne({ where: lookup, order: [["id", "DESC"]], transaction, lock: transaction.LOCK.UPDATE });
   const familyId = found.familyId ?? null;
   // Keep a link staff made by hand only while that family is the only one with the number.
-  const holders = latest?.familyId && !familyId ? await familiesWith(phone, transaction) : [];
+  const holders = latest?.familyId && !familyId && phone ? await familiesWith(phone, transaction) : [];
   const linkStands = holders.length === 1 && !Number(holders[0].TrainingSet) && holders[0].TrainingSessionId == null && Number(holders[0].id) === Number(latest.familyId);
   // Never attach old unidentified texts just because a later message has a match.
   if (latest && (linkStands || (latest.familyId ?? null) === familyId)) {
     const newer = !latest.lastInboundAt || at > new Date(latest.lastInboundAt);
     await latest.update({
       status: "new", outcome: null, resolvedAt: null, resolvedBy: null,
-      ...(newer ? { lastInboundAt: at } : {}),
+      ...(newer ? { lastInboundAt: at, lastInboundPhoneNumberId } : {}),
+      ...(whatsappUserId ? { whatsappUserId } : {}),
       ...(linkStands ? {} : { familyId, scheduleId: found.scheduleId ?? null }),
     }, { transaction });
     return latest;
   }
   return model.smsConversation.create({
-    senderId: sender.id, labId: sender.labId, phone, familyId, scheduleId: found.scheduleId ?? null, status: "new", lastInboundAt: at,
+    senderId: sender.id, labId: sender.labId, channel, phone, familyId, scheduleId: found.scheduleId ?? null, status: "new", lastInboundAt: at, lastInboundPhoneNumberId,
+    ...(whatsappUserId ? { whatsappUserId } : {}),
   }, { transaction });
 }
 
@@ -110,4 +116,48 @@ async function ingestInbound({ sid, from, to, body, optOutType, numMedia = 0, at
   });
 }
 
-module.exports = { keywordOf, familiesWith, ingestInbound };
+/**
+ * Save one incoming WhatsApp message. The sender is the WhatsAppSender row
+ * the webhook routed by phone_number_id. `from` is digits without '+', or
+ * empty when the parent hid their number behind a WhatsApp username.
+ * Returns "saved", "repeat" or "ignored". Throws when it could not be saved.
+ */
+async function ingestWhatsAppInbound({ id, from, fromUserId = null, body, sender, phoneNumberId = sender?.phoneNumberId, at = new Date() }) {
+  if (!id || String(id).length > 191 || !sender) return "ignored";
+  const digits = String(from || "").replace(/\D/g, "");
+  const eventAt = at == null ? new Date() : new Date(at);
+  const keyword = keywordOf(body);
+  return inTransaction(null, async (transaction) => {
+    const lockedSender = await model.whatsappSender.findOne({ where: { id: sender.id }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!lockedSender) return "ignored";
+    const existing = await model.smsMessage.findOne({ where: { whatsappId: String(id), channel: "whatsapp" }, transaction, lock: transaction.LOCK.UPDATE });
+    if (existing) return "repeat";
+    let phone = digits ? `+${digits}` : "";
+    // A hidden number reuses the phone an earlier message from this user gave.
+    if (!phone && fromUserId) {
+      const earlier = await model.smsConversation.findOne({ where: { senderId: lockedSender.id, channel: "whatsapp", whatsappUserId: fromUserId }, order: [["id", "DESC"]], transaction });
+      if (earlier?.phone) phone = earlier.phone;
+    }
+    if (keyword === "STOP" && phone) {
+      // STOP blocks the number for both channels and every lab. The message
+      // ID does not fit providerEventId, so its hash stands in for it.
+      await blockNumber({ phone, labId: lockedSender.labId, source: "whatsapp-stop",
+        providerEventId: createHash("sha256").update(String(id)).digest("hex"), at: eventAt, transaction });
+      // Not yet handed to either provider, from any lab.
+      await model.smsMessage.update({ state: "failed", errorCode: "OPTED_OUT", completedAt: eventAt },
+        { where: { toNumber: phone, direction: "out", state: "pending" }, transaction });
+    }
+    // START never clears a block, and there is no Twilio sender block to open.
+    const conversation = await conversationFor({ sender: lockedSender, phone, at: eventAt, transaction, channel: "whatsapp",
+      whatsappUserId: fromUserId, lastInboundPhoneNumberId: at == null ? null : phoneNumberId });
+    await model.smsMessage.create({
+      senderId: lockedSender.id, labId: lockedSender.labId, channel: "whatsapp", whatsappId: String(id),
+      conversationId: conversation.id, familyId: conversation.familyId, scheduleId: conversation.scheduleId,
+      direction: "in", type: keyword === "STOP" ? "OptOut" : keyword === "START" ? "OptIn" : "Reply",
+      body: String(body || ""), fromNumber: phone, toNumber: phoneNumberId === lockedSender.phoneNumberId ? lockedSender.phoneNumber || "" : "", state: "received",
+    }, { transaction });
+    return "saved";
+  });
+}
+
+module.exports = { keywordOf, familiesWith, ingestInbound, ingestWhatsAppInbound };

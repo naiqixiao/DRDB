@@ -1,6 +1,6 @@
 /**
  * Guard rails for pi sessions started by agents/collab.js.
- * Limits writes to the active task's scope and blocks commands a worker should never run.
+ * Limits writes to the scope of the role's active task and blocks commands a worker should never run.
  * It catches mistakes; it is not a sandbox (a shell command can always be disguised).
  */
 import { readFileSync } from "node:fs";
@@ -19,7 +19,7 @@ const BLOCKED_COMMANDS: [RegExp, string][] = [
 ];
 
 export default function (pi: ExtensionAPI) {
-	pi.registerFlag("collab-role", { description: "worker or reviewer", type: "string", default: "worker" });
+	pi.registerFlag("collab-role", { description: "frontend, backend or reviewer", type: "string", default: "reviewer" });
 
 	pi.on("tool_call", async (event, ctx) => {
 		const role = String(pi.getFlag("collab-role"));
@@ -38,7 +38,7 @@ export default function (pi: ExtensionAPI) {
 
 		let active: { task: string; scope: string[] };
 		try {
-			active = JSON.parse(readFileSync(join(ctx.cwd, ".agents/collab/state/active.json"), "utf8"));
+			active = JSON.parse(readFileSync(join(ctx.cwd, `.agents/collab/state/active-${role}.json`), "utf8"));
 		} catch {
 			return deny("no task has been dispatched");
 		}
@@ -46,7 +46,7 @@ export default function (pi: ExtensionAPI) {
 		const folder = role === "reviewer" ? "reviews" : "reports";
 		if (target === `.agents/collab/${folder}/${active.task}.md`) return undefined;
 		const inScope = active.scope.some((s) => (s.endsWith("/") ? target.startsWith(s) : target === s));
-		if (role === "worker" && inScope) return undefined;
+		if (role !== "reviewer" && inScope) return undefined;
 		return deny(`${target} is outside what a ${role} may write for ${active.task}`);
 	});
 }

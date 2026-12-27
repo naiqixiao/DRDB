@@ -9,4 +9,13 @@ async function senderFor(number, transaction) {
   return (await model.smsSender.findAll({ transaction })).find(sender => numbersOf(sender).includes(number)) || null;
 }
 
-module.exports = { numbersOf, senderFor };
+/** Every WhatsApp number ID a lab has used, the current one first. */
+const whatsappIdsOf = sender => [sender.phoneNumberId, ...String(sender.previousPhoneNumberIds || "").split(",").map(value => value.trim()).filter(Boolean)];
+
+/** The WhatsApp lab that uses, or used, this phone number ID. */
+async function whatsappSenderFor(phoneNumberId, transaction) {
+  if (!phoneNumberId) return null;
+  return (await model.whatsappSender.findAll({ transaction })).find(sender => whatsappIdsOf(sender).includes(String(phoneNumberId))) || null;
+}
+
+module.exports = { numbersOf, senderFor, whatsappIdsOf, whatsappSenderFor };

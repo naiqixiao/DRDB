@@ -51,9 +51,23 @@ function applySmsEnv(real) {
   }
 }
 
+// WhatsApp in the demo uses the in-memory fake Meta, never real credentials.
+// Real-Google mode forces it off. Fake mode turns it on unless DEMO_WHATSAPP=off.
+function applyWhatsAppEnv(real) {
+  if (real) {
+    process.env.WHATSAPP_ENABLED = "false";
+  } else {
+    process.env.WHATSAPP_ENABLED = process.env.DEMO_WHATSAPP === "off" ? "false" : "true";
+  }
+  for (const key of ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_PUBLIC_URL"]) {
+    delete process.env[key];
+  }
+}
+
 function configureEnv() {
   require("dotenv").config({ path: path.join(SERVER, ".env") });
   applySmsEnv(REAL);
+  applyWhatsAppEnv(REAL);
   process.env.DB_NAME = demoDatabase(process.env.DEMO_DB_NAME, REAL);
   // A demo login must never be accepted by a normal DRDB process.
   process.env.JWT_KEY = require("crypto").randomBytes(32).toString("hex");
@@ -162,13 +176,23 @@ function installFakeTwilio() {
   return true;
 }
 
+/** Fake mode only: install the in-memory fake WhatsApp (Meta). In
+ * real-Google mode nothing is installed, so every WhatsApp call is refused. */
+function installFakeWhatsApp() {
+  if (REAL) return false;
+  const { installProvider } = require("../api/services/whatsapp/whatsappClient");
+  installProvider(require("./fakeWhatsApp"));
+  return true;
+}
+
 function install() {
   configureEnv();
   useRuntimeDir();
   if (!REAL) {
     patchGoogle();
     installFakeTwilio();
+    installFakeWhatsApp();
   }
 }
 
-module.exports = { demoDatabase, install, installFakeTwilio, writeCredentials, copyRealCredentials, readPrepared, applySmsEnv, REAL, RUNTIME, PREPARED, SERVER };
+module.exports = { demoDatabase, install, installFakeTwilio, installFakeWhatsApp, writeCredentials, copyRealCredentials, readPrepared, applySmsEnv, applyWhatsAppEnv, REAL, RUNTIME, PREPARED, SERVER };

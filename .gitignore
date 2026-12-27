@@ -75,6 +75,7 @@ stats/
 BUG-AUDIT-2026-04-26.md
 docs/*
 !docs/twilio-sms-plan.md
+!docs/whatsapp-setup.md
 !docs/AI_Email_Personalization.rst
 !docs/AI_Family_Participation_Summary.rst
 files for gabriel/
@@ -114,3 +115,6 @@ server/tests/
 client/tests/
 server/test/
 server/__tests__/
+server/api/services/__tests__/*
+!server/api/services/__tests__/reminderDelivery.test.js
+!server/api/services/__tests__/smsAutomatedReminder.test.js

@@ -426,6 +426,48 @@ async function getFamilyReminderSchedules(labId) {
 }
 
 /**
+ * One schedule in the same shape as getFamilyReminderSchedules, for the
+ * reminder follow-up, which works from a ReminderDelivery row rather than
+ * the tomorrow query. Returns null when the schedule no longer exists.
+ */
+async function getReminderScheduleById(scheduleId) {
+  const id = Number(scheduleId);
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const schedule = await model.schedule.findOne({
+    where: { id },
+    attributes: ["id", "FK_Family", "AppointmentTime", "BookingGeneration", "Status", "Completed", "updatedAt"],
+    include: [
+      {
+        model: model.appointment,
+        required: true,
+        include: [
+          { model: model.child, attributes: ["id", "Name", "DoB", "Sex", "IdWithinFamily", "FK_Family"] },
+          {
+            model: model.study,
+            required: true,
+            attributes: ["StudyName", "EmailTemplate", "ReminderTemplate", "FollowUPEmailSnippet", "StudyType", "FK_Lab"],
+            include: [{ model: model.lab }, { model: model.studyAgeGroup, as: "AgeGroups" }],
+          },
+          {
+            model: model.personnel, as: "PrimaryExperimenter", through: { model: model.experimenterAssignment },
+            attributes: ["id", "Name", "Email", "Calendar", "ZoomLink", "Initial"],
+          },
+          {
+            model: model.personnel, as: "SecondaryExperimenter", through: { model: model.experimenterAssignment_2nd },
+            attributes: ["id", "Name", "Email", "Calendar", "ZoomLink", "Initial"],
+          },
+        ],
+      },
+      { model: model.family, required: true },
+      { model: model.personnel },
+    ],
+  });
+  if (!schedule || !Array.isArray(schedule.Appointments)) return schedule || null;
+  schedule.Appointments = schedule.Appointments.filter((appointment) => appointment && appointment.Study);
+  return schedule.Appointments.length ? schedule : null;
+}
+
+/**
  * Get experimenters who have confirmed studies tomorrow.
  */
 async function getExperimenterReminderData(labId) {
@@ -645,5 +687,6 @@ module.exports = {
   getRejectionReminderData,
   getAvailabilityResumeData,
   getFamilyReminderSchedules,
+  getReminderScheduleById,
   getExperimenterReminderData,
 };

@@ -3,7 +3,7 @@ const { PHONE_SOURCES, smsNumber, contactRestrictions } = require("./contactPoli
 const { coverageRule, loadRules } = require("./enrollmentCoverage");
 
 const FIELDS = ["PreferredChannel", "SmsPhoneSource", "SmsDisabled"];
-const DEFAULTS = { PreferredChannel: "email", SmsPhoneSource: "CellPhone", SmsDisabled: false };
+const DEFAULTS = { PreferredChannel: "default", SmsPhoneSource: "CellPhone", SmsDisabled: false };
 const fail = (status, code, message) => { throw Object.assign(new Error(message), { status, code }); };
 const truthy = value => value === true || Number(value) === 1;
 
@@ -22,7 +22,7 @@ function stripManagedFields(row) {
 function validate(changes) {
   const entries = Object.entries(changes || {});
   if (!entries.length || entries.some(([field]) => !FIELDS.includes(field))) fail(400, "INVALID_PREFERENCE", "Choose a communication preference to change.");
-  if ("PreferredChannel" in changes && !["email", "text"].includes(changes.PreferredChannel)) fail(400, "INVALID_PREFERENCE", "Choose Email or Text.");
+  if ("PreferredChannel" in changes && !["default", "email", "text", "whatsapp"].includes(changes.PreferredChannel)) fail(400, "INVALID_PREFERENCE", "Choose No preference, Email, Text or WhatsApp.");
   if ("SmsPhoneSource" in changes && !PHONE_SOURCES.includes(changes.SmsPhoneSource)) fail(400, "INVALID_PREFERENCE", "Choose one of the saved phone numbers.");
   if ("SmsDisabled" in changes && typeof changes.SmsDisabled !== "boolean") fail(400, "INVALID_PREFERENCE", "Choose whether the family accepts texts.");
 }
@@ -45,7 +45,7 @@ async function savePreferences({ familyId, changes, actorId, reason, labId }) {
     const changed = Object.fromEntries(Object.entries(changes).filter(([field, value]) => before[field] !== value));
     if (!Object.keys(changed).length) return before;
     // Any lab can pass on a request to stop. Only the lab working with the family can loosen it.
-    const loosens = changed.SmsDisabled === false || changed.SmsPhoneSource || changed.PreferredChannel === "text";
+    const loosens = changed.SmsDisabled === false || changed.SmsPhoneSource || changed.PreferredChannel === "text" || changed.PreferredChannel === "whatsapp" || changed.PreferredChannel === "default";
     if (loosens && labId && family.AssignedLab && Number(family.AssignedLab) !== Number(labId)) {
       fail(403, "FAMILY_WITH_OTHER_LAB", "Another lab is working with this family. Only that lab can make this change.");
     }
@@ -89,8 +89,10 @@ async function mergeFamilies({ primary, secondaries, actorId, transaction }) {
   if (differs(all.map(family => smsNumber(family)).filter(({ present }) => present).map(({ phone }) => phone))) conflicts.push("numbers");
   if (differs(all.map(family => coverageRule(rules, family)?.id ?? null))) conflicts.push("enrollment evidence");
 
+  // Keep a non-email channel only when every merged family already has the same one.
+  const preferred = settings.map(row => row.PreferredChannel);
   const next = {
-    PreferredChannel: settings.every(row => row.PreferredChannel === "text") ? "text" : "email",
+    PreferredChannel: preferred.every(value => value === preferred[0]) && preferred[0] !== "email" ? preferred[0] : "email",
     SmsPhoneSource: settings[0].SmsPhoneSource,
     // Conflicting records stay off texts until someone reviews them.
     SmsDisabled: conflicts.length > 0 || settings.some(row => row.SmsDisabled),

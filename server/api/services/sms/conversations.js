@@ -17,19 +17,28 @@ const fail = (status, code, message) => { throw Object.assign(new Error(message)
 async function describe(rows) {
   const ids = key => [...new Set(rows.map(row => row[key]).filter(Boolean))];
   const phones = [...new Set(rows.map(row => row.phone))];
-  const [families, people, blocks] = await Promise.all([
+  const [families, people, blocks, senders] = await Promise.all([
     model.family.findAll({ where: { id: ids("familyId") }, attributes: ["id", "NamePrimary"] }),
     model.personnel.findAll({ where: { id: ids("assigneeId") }, attributes: ["id", "Name"] }),
     model.smsOptOut.findAll({ where: { activePhone: phones }, attributes: ["activePhone"] }),
+    rows.some(row => row.channel === "whatsapp")
+      ? model.whatsappSender.findAll({ where: { id: ids("senderId") }, attributes: ["id", "phoneNumberId"] }) : [],
   ]);
+  const currentNumbers = new Map(senders.map(row => [row.id, row.phoneNumberId]));
   const family = new Map(families.map(row => [row.id, { id: row.id, name: row.NamePrimary }]));
   const person = new Map(people.map(row => [row.id, { id: row.id, name: row.Name }]));
   const blocked = new Set(blocks.map(row => row.activePhone));
-  return rows.map(row => ({
-    id: row.id, phone: maskPhone(row.phone), status: row.status, outcome: row.outcome, scheduleId: row.scheduleId,
-    family: family.get(row.familyId) || null, assignee: person.get(row.assigneeId) || null, blocked: blocked.has(row.phone),
-    lastInboundAt: row.lastInboundAt, lastOutboundAt: row.lastOutboundAt, resolvedAt: row.resolvedAt,
-  }));
+  return rows.map(row => {
+    const channel = row.channel || "sms";
+    return {
+      id: row.id, phone: channel === "whatsapp" && !row.phone ? null : maskPhone(row.phone), channel,
+      replyUntil: channel === "whatsapp" && row.phone && row.lastInboundAt && row.lastInboundPhoneNumberId &&
+        row.lastInboundPhoneNumberId === currentNumbers.get(row.senderId) ? new Date(+new Date(row.lastInboundAt) + 24 * 60 * 60 * 1000).toISOString() : null,
+      status: row.status, outcome: row.outcome, scheduleId: row.scheduleId,
+      family: family.get(row.familyId) || null, assignee: person.get(row.assigneeId) || null, blocked: blocked.has(row.phone),
+      lastInboundAt: row.lastInboundAt, lastOutboundAt: row.lastOutboundAt, resolvedAt: row.resolvedAt,
+    };
+  });
 }
 
 async function list({ labId, view = "open", page = 1 }) {
@@ -37,7 +46,7 @@ async function list({ labId, view = "open", page = 1 }) {
   const { rows, count } = await model.smsConversation.findAndCountAll({ where, order: [["lastInboundAt", "DESC"], ["id", "DESC"]], limit: PAGE, offset: ((positiveInt(page) || 1) - 1) * PAGE });
   const waiting = await model.smsConversation.count({ where: { labId, status: "new", lastInboundAt: { [Op.ne]: null } } });
   // Shown while sending is off too: parents can still text the lab.
-  const setUp = Boolean(await model.smsSender.count({ where: { labId } }));
+  const setUp = Boolean(await model.smsSender.count({ where: { labId } }) || await model.whatsappSender.count({ where: { labId } }));
   return { setUp, conversations: await describe(rows), total: count, pageSize: PAGE, waiting };
 }
 
@@ -111,7 +120,7 @@ async function change({ labId, id, actorId, changes = {} }) {
   return read({ labId, id });
 }
 
-/** Staff checked an unclear text in the Twilio console. This never sends anything. */
+/** Staff checked an unclear message in the provider console. This never sends anything. */
 async function settleUncertain({ labId, messageId, sent }) {
   if (typeof sent !== "boolean") fail(400, "ANSWER_REQUIRED", "Say whether the text was sent.");
   const [count] = await model.smsMessage.update(

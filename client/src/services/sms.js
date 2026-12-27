@@ -31,13 +31,37 @@ export default {
   sendTest({ to, type, requestId }) {
     return api().post("sms/settings/test", { to, type, requestId, lab: useMainStore().lab });
   },
-  previewText({ scheduleId, appointmentIds, type, body }) {
+  getWhatsAppSettings() {
+    return api().get("sms/settings/whatsapp", { params: { lab: useMainStore().lab } });
+  },
+  saveWhatsAppSender(sender) {
+    return api().put("sms/settings/whatsapp/sender", { ...sender, lab: useMainStore().lab });
+  },
+  getWhatsAppTemplates() {
+    return api().get("sms/settings/whatsapp/templates", { params: { lab: useMainStore().lab } });
+  },
+  saveWhatsAppTemplate(type, { templateId }) {
+    return api().put(`sms/settings/whatsapp/templates/${encodeURIComponent(type)}`, { templateId, lab: useMainStore().lab });
+  },
+  deleteWhatsAppTemplate(type) {
+    return api().delete(`sms/settings/whatsapp/templates/${encodeURIComponent(type)}`, { params: { lab: useMainStore().lab } });
+  },
+  sendWhatsAppTest({ to, type, requestId }) {
+    return api().post("sms/settings/whatsapp/test", { to, type, requestId, lab: useMainStore().lab });
+  },
+  previewText({ scheduleId, appointmentIds, type, body, channel }) {
     const payload = { scheduleId, appointmentIds, type, lab: useMainStore().lab };
-    if (body !== undefined) payload.body = body;
+    // WhatsApp wording is the approved template; the server refuses a body there.
+    if (channel !== "whatsapp" && body !== undefined) payload.body = body;
+    if (channel !== undefined) payload.channel = channel;
     return api().post("sms/preview", payload);
   },
-  sendText({ scheduleId, appointmentIds, type, body, token, requestId }) {
-    return api().post("sms/send", { scheduleId, appointmentIds, type, body, token, requestId, lab: useMainStore().lab });
+  sendText({ scheduleId, appointmentIds, type, body, token, requestId, channel }) {
+    const payload = { scheduleId, appointmentIds, type, token, requestId, lab: useMainStore().lab };
+    // A WhatsApp send never contains body; only the approved template is sent.
+    if (channel !== "whatsapp" && body !== undefined) payload.body = body;
+    if (channel !== undefined) payload.channel = channel;
+    return api().post("sms/send", payload);
   },
   listConversations({ view = "open", page = 1 } = {}) {
     return api().get("sms/conversations", { params: { view, page, lab: useMainStore().lab } });

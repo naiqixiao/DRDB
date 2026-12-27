@@ -15,11 +15,9 @@ const asyncHandler = require("express-async-handler");
 const model = require("../models/DRDB");
 const log = require("../controllers/log");
 const { sendLabEmail, sendAdminEmail, getLabOAuth2Client } = require("../utils/emailUtil");
-const scheduleEmail = require("../services/scheduleEmailService");
-const { openingForFamilyReminder, openingForExperimenter } = require("../services/emailOpeningService");
+const { openingForExperimenter } = require("../services/emailOpeningService");
+const reminderDelivery = require("../services/communication/reminderDelivery");
 const {
-  buildFamilyReminderBody,
-  buildManualReminderBody,
   buildCompletionReminderBody,
   buildRejectionReminderBody,
   buildAvailabilityResumeBody,
@@ -256,123 +254,17 @@ exports.availabilityResumeReminder = async ({ labId }) => {
 };
 
 // ─── Family reminder ───────────────────────────────────────────────
-// Sends to parents the day before a confirmed study appointment.
+// Sends to parents the day before a confirmed study appointment, on the
+// channel the lab used before (email, text or WhatsApp). The shared
+// reservation, fallback and follow-up logic lives in
+// services/communication/reminderDelivery.js.
 exports.reminderEmail = asyncHandler(async (req, res) => {
   try {
     const labId = resolveLabId(req);
     const schedules = await getFamilyReminderSchedules(labId);
-
-    for (const schedule of schedules) {
-      const labels = ["Reminder-email"];
-      const timeZone = await getEffectiveTimezone(
-        schedule.Appointments[0].Study.Lab.id
-      );
-
-      for (const appointment of schedule.Appointments) {
-        labels.push(appointment.Study.dataValues.StudyName);
-      }
-
-      if (schedule.Appointments.some(a => a.Child && Number(a.Child.FK_Family) !== Number(schedule.FK_Family))) {
-        console.warn("Family reminder skipped due to a child ownership mismatch for schedule", schedule.id);
-        continue;
-      }
-      if (schedule.Appointments.some(a => a.Study.ReminderTemplate)) {
-        if (!!schedule.Family.Email) {
-          // Family has email — send directly from the lab account
-          const oAuth2Client = getLabOAuth2Client(
-            schedule.Appointments[0].Study.Lab.id
-          );
-
-          const delivery = {};
-          try {
-            const opening = await openingForFamilyReminder(schedule, timeZone, delivery);
-            const emailContent = buildFamilyReminderBody(schedule, timeZone, { opening });
-
-            // The reminder was built from this booking. Skip it if the booking changed since.
-            const reminderLab = schedule.Appointments[0].Study.Lab;
-            const context = await scheduleEmail.automatedContext({
-              labId: reminderLab.id, scheduleId: schedule.id, expectedTime: schedule.AppointmentTime, expectedGeneration: schedule.BookingGeneration,
-              presentation: emailContent.presentation,
-              appointmentIds: schedule.Appointments.map(appointment => appointment.id),
-            });
-            if (!context) {
-              console.warn("Family reminder skipped: the booking changed for schedule", schedule.id);
-              continue;
-            }
-
-            try {
-              await sendLabEmail(oAuth2Client, {
-                afterAccept: opening ? delivery.reservation?.afterAccept : undefined,
-                to: emailContent.to,
-                from: emailContent.from,
-                subject: emailContent.subject,
-                htmlBody: emailContent.body,
-                lab: schedule.Appointments[0].Study.Lab,
-                labelNames: labels,
-                tracking: {
-                  appointmentIds: schedule.Appointments.map(appointment => appointment.id),
-                  reminderTime: schedule.AppointmentTime, bookingGeneration: schedule.BookingGeneration,
-                },
-                // Joins the booking's appointment conversation, or starts it if confirmation went elsewhere.
-                conversation: scheduleEmail.conversationFor({ context, to: emailContent.to, subject: emailContent.subject, adoptSubject: true }),
-              });
-            } catch (error) {
-              if (["REMINDER_PENDING_VERIFICATION", "EMAIL_ACCEPTANCE_UNCERTAIN", "CONVERSATION_BUSY", "PREVIEW_STALE", "VISIT_NOT_CONFIRMED", "FAMILY_MISMATCH", "APPOINTMENT_MISMATCH"].includes(error.code)) {
-                console.warn("Family reminder awaiting verification for schedule", schedule.id);
-                continue;
-              }
-              throw error;
-            }
-          } finally {
-            await delivery.reservation?.release().catch(() => console.warn("Opening reservation will expire automatically"));
-          }
-
-          // Bookkeeping write: silent so sending a reminder does not bump
-          // updatedAt and reset the auto-completion inactivity window
-          // (see docs/auto-completion-orphans-plan.md, C3).
-          await model.schedule.update(
-            { Reminded: 1 },
-            { where: { id: schedule.id, BookingGeneration: schedule.BookingGeneration,
-              AppointmentTime: schedule.AppointmentTime, Status: "Confirmed", Completed: 0 }, silent: true }
-          );
-
-          await log.createLog(
-            "Auto reminder sent",
-            {
-              Name: "",
-              Email: "",
-              LabName: schedule.Appointments[0].Study.Lab.LabName,
-            },
-            "Reminder email is sent to " + schedule.Family.Email
-          );
-        } else {
-          // Family has no email — send a manual reminder to the lab
-          var emailContent = buildManualReminderBody(schedule, timeZone);
-
-          await sendAdminEmail({
-            to: emailContent.to,
-            subject: emailContent.subject,
-            htmlBody: emailContent.body,
-            lab: schedule.Appointments[0].Study.Lab,
-            layout: { category: "Staff reminder", reason: "Please contact this family by phone to remind them about their appointment." },
-          });
-
-          await log.createLog(
-            "Manual reminder",
-            {
-              Name: "",
-              Email: "",
-              LabName: schedule.Appointments[0].Study.Lab.LabName,
-            },
-            "An email about reminding participants for tomorrow's study is sent to " +
-              schedule.Appointments[0].Study.Lab.Email
-          );
-        }
-      }
-    }
-
+    const result = await reminderDelivery.processFamilyReminders(schedules);
     if (res) {
-      res.status(200).send({ info: "reminder email sent!", count: schedules.length });
+      res.status(200).send({ info: "Family reminders processed", ...result });
     }
   } catch (error) {
     return handleReminderError("Family reminder error:", error, res);

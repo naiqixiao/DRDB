@@ -50,6 +50,22 @@ either lab blocks the number for every lab. The fake keeps texts in memory
 only, so they are cleared when the server restarts. Real-Google mode keeps
 texting off.
 
+## WhatsApp (fake demo only)
+
+The fake demo turns WhatsApp on (`WHATSAPP_ENABLED=true`, unless
+`DEMO_WHATSAPP=off`) and removes any `WHATSAPP_*` credentials, so messages go
+to the in-memory fake Meta in `fakeWhatsApp.js` instead of Meta. The fake has
+two business accounts with one number each (Lab A `+14165550100`, Lab B
+`+14165550200`), approved named-variable templates for all six booking kinds,
+plus one pending and one with-buttons template to show unusable ones.
+`seedTexts.js` (run at the end of `demo:reset`) gives each lab a
+`WhatsAppSender` and a template choice for every booking kind, and the demo
+enrollment coverage rule lists both `sms` and `whatsapp`. The control panel's
+WhatsApp messages section lists the messages per phone, lets you write back as
+a family number to either lab, sends `STOP`, marks the last message to a phone
+delivered or failed, and makes the next send fail, all through the same ingest
+and status services the webhook uses. Real-Google mode forces WhatsApp off.
+
 ## How it works
 
 - `install.js` sets `DB_NAME=DRDB_DEMO` (real mode uses `DRDB_DEMO_GOOGLE`). Optional database suffixes must follow the mode-specific prefix. The host defaults to localhost and can be set with `DEMO_DB_HOST`. Each restart invalidates demo logins.
@@ -60,9 +76,13 @@ texting off.
   saves its state in `demo/runtime/state.json` (git-ignored).
 - `seedFeatures.js` builds the scenarios through DRDB's own services
   (`createOffer`, `withdrawOffer`, `pollAll`, `sendLabEmail`, `syncLab`).
-- `seedTexts.js` sets up the texting senders, coverage rule and family phone
-  numbers for the fake demo through `saveRules`, `savePreferences` and
-  `blockNumber`.
+- `seedTexts.js` sets up the texting and WhatsApp senders, template choices,
+  coverage rule and family phone numbers for the fake demo through `saveRules`,
+  `savePreferences` and `blockNumber`.
+- `fakeWhatsApp.js` implements the WhatsApp Cloud API provider in memory:
+  two accounts, approved templates for all six booking kinds, sends, and a
+  fail-next switch. `install.js` installs it in fake mode and forces WhatsApp
+  off in real-Google mode.
 - AI features are off in the demo; set `DEMO_KEEP_AI=1` to keep your settings.
 
 ## Offer forms and calendar holds

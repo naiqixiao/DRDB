@@ -2,10 +2,10 @@
 -- Back up the database first. Safe to run more than once on MariaDB 10.3+.
 -- Startup creates these tables from api/models/sms.js and adds the columns with
 -- api/utils/smsSchemaPatch.js. Run this manually if the startup patch cannot.
--- The defaults keep every family on email. Nothing here authorizes a text.
+-- No preference uses the lab default, initially email. Nothing here authorizes a text.
 
 ALTER TABLE `Family`
-  ADD COLUMN IF NOT EXISTS `PreferredChannel` VARCHAR(8) NOT NULL DEFAULT 'email',
+  ADD COLUMN IF NOT EXISTS `PreferredChannel` VARCHAR(8) NOT NULL DEFAULT 'default',
   ADD COLUMN IF NOT EXISTS `SmsPhoneSource` VARCHAR(12) NOT NULL DEFAULT 'CellPhone',
   ADD COLUMN IF NOT EXISTS `SmsDisabled` TINYINT(1) NOT NULL DEFAULT 0;
 ALTER TABLE `Study` ADD COLUMN IF NOT EXISTS `TextSummary` TEXT NULL;
@@ -42,6 +42,19 @@ CREATE TABLE IF NOT EXISTS `CommunicationPreferenceEvent` (
   PRIMARY KEY (`id`),
   KEY `communication_preference_family` (`familyId`)
 ) DEFAULT CHARSET=utf8mb4;
+
+-- Match the startup upgrade only for installations with the old email default.
+SET @legacy_family_email = EXISTS (
+  SELECT 1 FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Family' AND COLUMN_NAME = 'PreferredChannel'
+    AND TRIM(BOTH CHAR(39) FROM COLUMN_DEFAULT) = 'email'
+);
+UPDATE Family f SET PreferredChannel = 'default'
+WHERE @legacy_family_email AND f.PreferredChannel = 'email' AND NOT EXISTS (
+  SELECT 1 FROM CommunicationPreferenceEvent e
+  WHERE e.familyId = f.id AND e.newValue LIKE '%"PreferredChannel"%'
+);
+ALTER TABLE Family ALTER COLUMN PreferredChannel SET DEFAULT 'default';
 
 CREATE TABLE IF NOT EXISTS `SmsOptOut` (
   `id` INT NOT NULL AUTO_INCREMENT,

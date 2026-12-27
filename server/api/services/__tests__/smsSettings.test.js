@@ -72,10 +72,10 @@ beforeEach(() => {
 
 describe('getSettings', () => {
   test('returns defaults, masked test numbers and only failed outgoing texts, with no body or full number', async () => {
-    await mockSmsMessage.create({ labId: 1, direction: 'out', type: 'Confirmation', state: 'failed', errorCode: '30001', body: 'secret body', toNumber: '+14165550123', createdAt: new Date('2027-01-05T12:00:00Z') });
-    await mockSmsMessage.create({ labId: 1, direction: 'out', type: 'Reminder', state: 'delivered', errorCode: null, body: 'secret body', toNumber: '+14165550123', createdAt: new Date('2027-01-05T12:01:00Z') });
-    await mockSmsMessage.create({ labId: 1, direction: 'out', type: 'Reminder', state: 'uncertain', errorCode: null, body: 'secret body', toNumber: '+19055550123', createdAt: new Date('2027-01-05T12:02:00Z') });
-    await mockSmsMessage.create({ labId: 2, direction: 'out', type: 'Reminder', state: 'failed', errorCode: '30001', body: 'secret body', toNumber: '+14165550123', createdAt: new Date('2027-01-05T12:03:00Z') });
+    await mockSmsMessage.create({ labId: 1, channel: 'sms', direction: 'out', type: 'Confirmation', state: 'failed', errorCode: '30001', body: 'secret body', toNumber: '+14165550123', createdAt: new Date('2027-01-05T12:00:00Z') });
+    await mockSmsMessage.create({ labId: 1, channel: 'sms', direction: 'out', type: 'Reminder', state: 'delivered', errorCode: null, body: 'secret body', toNumber: '+14165550123', createdAt: new Date('2027-01-05T12:01:00Z') });
+    await mockSmsMessage.create({ labId: 1, channel: 'sms', direction: 'out', type: 'Reminder', state: 'uncertain', errorCode: null, body: 'secret body', toNumber: '+19055550123', createdAt: new Date('2027-01-05T12:02:00Z') });
+    await mockSmsMessage.create({ labId: 2, channel: 'sms', direction: 'out', type: 'Reminder', state: 'failed', errorCode: '30001', body: 'secret body', toNumber: '+14165550123', createdAt: new Date('2027-01-05T12:03:00Z') });
 
     const result = await settings.getSettings(1);
     expect(result.sender).toBeNull();

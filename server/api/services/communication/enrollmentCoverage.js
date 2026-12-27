@@ -6,7 +6,7 @@ const model = require("../../models/DRDB");
 // and DRDB does not text the family.
 const SETTING_KEY = "SmsEnrollmentCoverage";
 const PURPOSES = ["recruitment", "scheduling", "reminders", "replies", "completion"];
-const FIELDS = ["id", "form", "evidence", "approvedOn", "labs", "purposes", "recruitmentMethods", "enrolledFrom", "enrolledTo", "allFamilies"];
+const FIELDS = ["id", "form", "evidence", "approvedOn", "labs", "purposes", "recruitmentMethods", "enrolledFrom", "enrolledTo", "allFamilies", "channels"];
 
 const invalid = message => { throw Object.assign(new Error(message), { status: 400, code: "INVALID_COVERAGE" }); };
 const isDay = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -28,6 +28,8 @@ function parseRules(input) {
     if (!isDay(rule.approvedOn)) invalid(`Rule ${rule.id}: enter the approval date.`);
     if (!isList(rule.labs, value => Number.isSafeInteger(value) && value > 0)) invalid(`Rule ${rule.id}: list the participating labs.`);
     if (!isList(rule.purposes, value => PURPOSES.includes(value))) invalid(`Rule ${rule.id}: choose the approved purposes.`);
+    // Absent means texts only: approval for texts does not cover sending data to Meta.
+    if (rule.channels !== undefined && !isList(rule.channels, value => ["sms", "whatsapp"].includes(value))) invalid(`Rule ${rule.id}: choose the approved channels.`);
     if (rule.recruitmentMethods !== undefined && !isList(rule.recruitmentMethods, value => isText(value, 100))) invalid(`Rule ${rule.id}: check the recruitment methods.`);
     for (const field of ["enrolledFrom", "enrolledTo"]) {
       if (rule[field] !== undefined && !isDay(rule[field])) invalid(`Rule ${rule.id}: check the enrollment dates.`);
@@ -56,11 +58,12 @@ function matches(rule, family) {
 }
 
 /** null when covered, otherwise the reason it is not. */
-function coverageProblem(rules, family, labId, purpose) {
+function coverageProblem(rules, family, labId, purpose, channel = "sms") {
   const found = (rules || []).filter(rule => matches(rule, family));
   if (found.length !== 1) return "COVERAGE_UNKNOWN";
   if (!found[0].labs.includes(Number(labId))) return "COVERAGE_LAB";
-  return found[0].purposes.includes(purpose) ? null : "COVERAGE_PURPOSE";
+  if (!found[0].purposes.includes(purpose)) return "COVERAGE_PURPOSE";
+  return (found[0].channels || ["sms"]).includes(channel) ? null : "COVERAGE_CHANNEL";
 }
 
 const coverageRule = (rules, family) => {

@@ -121,9 +121,16 @@ const SCHEDULED_JOBS = [
   {
     id: "family-reminders",
     name: "Family Reminders",
-    description: "Sends reminder emails to participating families.",
+    description: "Sends reminders to participating families by email, text or WhatsApp.",
     cron: "0 17 * * *",
     task: (labId) => ReminderController.reminderEmail({ labId }),
+  },
+  {
+    id: "reminder-follow-up",
+    name: "Reminder Follow-up",
+    description: "Finishes reminder deliveries that were interrupted or went undelivered, including fallbacks. Never sends a second primary reminder.",
+    cron: "*/5 * * * *",
+    task: () => require("../api/services/communication/reminderDelivery").reminderFollowUp(),
   },
   {
     id: "experimenter-reminders",

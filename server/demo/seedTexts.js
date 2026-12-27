@@ -12,6 +12,8 @@ const SENDERS = [
   { email: "lab-a@example.org", phoneNumber: "+14165550100" },
   { email: "lab-b@example.org", phoneNumber: "+14165550200" },
 ];
+const { BOOKING_TYPES } = require("../api/services/whatsapp/templates");
+const fakeWhatsApp = require("./fakeWhatsApp");
 
 async function seedTexts(model) {
   const labs = {};
@@ -41,8 +43,45 @@ async function seedTexts(model) {
     else await model.smsSender.create({ labId: lab.id, ...values });
   }
 
+  // WhatsApp: one fake Meta number per lab, with an approved template
+  // chosen for every booking kind, from the same fake catalogue the demo
+  // serves when staff pick templates in Settings.
+  for (const { email } of SENDERS) {
+    const lab = labs[email];
+    const account = fakeWhatsApp.accounts.find((a) => a.labEmail === email);
+    if (!account) throw new Error(`Fake WhatsApp account for ${email} is missing.`);
+    const room = await model.testingRoom.findOne({ where: { FK_Lab: lab.id }, order: [["id", "ASC"]] });
+    const values = {
+      phoneNumberId: account.phoneNumberId,
+      wabaId: account.wabaId,
+      phoneNumber: account.phoneNumber,
+      verifiedName: account.verifiedName,
+      displayName: `${lab.LabName.replace(" · ", " ")}, Demo University`,
+      visitLocation: room?.name || "Psychology Building",
+      enabled: true,
+      lastWebhookAt: new Date(),
+    };
+    const existing = await model.whatsappSender.findOne({ where: { labId: lab.id } });
+    if (existing) await existing.update(values);
+    else await model.whatsappSender.create({ labId: lab.id, ...values });
+    for (const type of BOOKING_TYPES) {
+      const template = fakeWhatsApp.templateFor(account.wabaId, type);
+      if (!template) throw new Error(`Fake WhatsApp template for ${type} is missing.`);
+      const bodyPart = template.components.find((c) => c.type === "BODY");
+      const footerPart = template.components.find((c) => c.type === "FOOTER");
+      const choice = {
+        templateId: template.id, name: template.name, language: template.language,
+        body: bodyPart?.text ?? null, footer: footerPart?.text ?? null,
+        status: template.status, category: template.category, checkedAt: new Date(),
+      };
+      const saved = await model.whatsappTemplate.findOne({ where: { labId: lab.id, type } });
+      if (saved) await saved.update(choice);
+      else await model.whatsappTemplate.create({ labId: lab.id, type, ...choice });
+    }
+  }
+
   // Demo enrollment covers every family for the two demo labs, for the
-  // purposes the schedule dialog and reminders use.
+  // purposes the schedule dialog and reminders use, on both channels.
   await saveRules([{
     id: "demo-enrollment",
     form: "Demo enrollment form",
@@ -50,6 +89,7 @@ async function seedTexts(model) {
     approvedOn: "2026-01-01",
     labs: SENDERS.map(({ email }) => labs[email].id),
     purposes: ["scheduling", "reminders", "replies"],
+    channels: ["sms", "whatsapp"],
     allFamilies: true,
   }]);
 

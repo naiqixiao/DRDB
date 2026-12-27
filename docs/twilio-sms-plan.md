@@ -10,7 +10,7 @@ Let labs text parents as an alternative to email, for the same purposes: study i
 
 - Texting research personnel. Everything sent to staff stays on email, including alerts about incoming texts.
 - Replacing Gmail or Google Calendar.
-- Bulk campaigns, picture messages, WhatsApp and voice.
+- Bulk campaigns, picture messages and voice. WhatsApp is a separate channel: see [whatsapp-setup.md](whatsapp-setup.md).
 
 ## Enrollment, preferences and opt-outs
 
@@ -19,7 +19,7 @@ Families already authorize phone contact when they enroll their children in DRDB
 | Question | Source of the answer |
 | --- | --- |
 | May this lab text this family for this purpose? | The applicable enrollment wording, evidence of enrollment and approved scope |
-| Which channel should DRDB try first? | The family's communication preference, initially Email |
+| Which channel should DRDB try first? | The family’s preference, then the lab default (initially Email). Reminders use booking history first. |
 | Has the family declined texts? | A family-level SMS restriction or a block on the destination number |
 | Has the family withdrawn from contact altogether? | Existing `Family.NoMoreContact` |
 
@@ -36,7 +36,7 @@ Choosing Email leaves manual SMS available when authorized. Choosing Text never 
 | 5 | Local or toll-free number? | Start verified toll-free preparation early. Compare delivery on Canadian carriers before giving families a number. Use a local number for internal testing if needed. |
 | 6 | Does STOP apply to one lab or all? | Block the number across DRDB for SMS only. Keep email and overall contact restrictions independent. |
 | 7 | Can Twilio reach the DRDB server? | Require signed webhooks for the pilot and use polling for recovery. Verify that missed opt-outs can be reconciled before resuming sends after downtime. |
-| 8 | Who gets automatic reminders by text? | Eligible families who prefer Text or have no usable email. Keep Email as the default. |
+| 8 | Who gets automatic reminders by text? | Families last contacted by text or WhatsApp about the booking, or else the invitation, or else who prefer it, plus families whose lab uses it by default when they have no preference. An eligible message channel can also replace unavailable email. |
 
 Development with synthetic data can proceed during review. Before contacting families, document the approved scope, any required amendments and the privacy decision.
 
@@ -168,7 +168,7 @@ Allow null family and schedule links on inbound messages and conversations until
 
 | New column | Default | Use |
 | --- | --- | --- |
-| `Family.PreferredChannel` | `email` | Family-wide preference for email or text |
+| `Family.PreferredChannel` | `default` | No preference, or an explicit choice of email, text or WhatsApp |
 | `Family.SmsPhoneSource` | `CellPhone` | Select `CellPhone` or a verified SMS-capable `Phone` |
 | `Family.SmsDisabled` | false | Family request to avoid texts across all numbers. A false value alone never authorizes a send. |
 | `Study.TextSummary` | empty | Approved plain-text invitation wording |
@@ -209,14 +209,21 @@ Use Advanced Opt-Out's `OptOutType` when available. Do not duplicate Twilio's au
 
 Run the shared contact and booking checks before choosing a channel. Suppress all automatic family contact, including staff phone requests, for training families, `NoMoreContact`, invalid ownership or an obsolete visit. Flag ownership mismatches for investigation. Confirm the treatment of existing appointments during ethics review.
 
-Select the channel before the current `ReminderTemplate` check in `reminder.js`. An SMS-only study can use approved text wording independently of the email template. A usable channel requires appropriate wording, a valid destination and permission for that channel.
+The shared service selects the channel before checking the email template. An SMS-only study can use approved text wording independently of the email template. A usable channel requires appropriate wording, a valid destination and permission for that channel.
 
 | First matching condition after shared checks | Action |
 | --- | --- |
-| Prefers Text and SMS is eligible now | Text |
-| Usable email, including when SMS is blocked or outside hours | Email |
-| No usable email and SMS is eligible now | Text |
+| Online visit and usable email, because messages carry no meeting link | Email |
+| Latest accepted scheduling or invitation message for this booking, then earlier schedule history, then family preference, then lab default, if eligible | That channel |
+| Usable email, including when the message channel is blocked or outside hours | Email |
+| No usable email and text or WhatsApp is eligible now | Text or WhatsApp |
 | No usable channel | Send the existing staff phone notice only if calling is permitted. Otherwise flag for review. |
+
+`MESSAGE_REMINDERS_ENABLED=false` (the default) keeps reminders on email and staff notices. When the chosen channel is email and no study has a `ReminderTemplate`, nothing is sent, as before.
+
+Choose **Settings → Automation → Rules → Family communication → Default contact method** for each lab. Email is the initial default. The scheduling dialog uses this choice for eligible drafts when a family has **No preference**. A reminder already sent by staff or awaiting confirmation for this booking on any channel suppresses automatic reminders.
+
+On upgrade, startup changes old Email defaults to **No preference** only when the family has no recorded channel event. An explicit Email choice made without an audit entry cannot be distinguished from an old default. Review those cases before changing the lab default. The upgrade keeps recorded choices and opt-outs.
 
 **One primary reminder per booking**
 
@@ -249,9 +256,9 @@ Default wording, editable per lab. `{lab}` includes the university name.
 
 | Screen | Change |
 | --- | --- |
-| Schedule dialog | Email / Text switch above the composer, starting on the family's preferred channel. If Text is unavailable, say why. |
+| Schedule dialog | Email / Text / WhatsApp switch above the composer, starting on the family's preferred channel or the lab default when eligible. If Text is unavailable, say why. |
 | New `textComponent.vue` | Plain text box, segment count, phone-style preview, Send. Kept apart from `emailComponent.vue`, which is already about 1,300 lines. |
-| Family page | Email/Text preference, selected phone field, SMS availability and reason, separate “Do not text” and “Do not contact” controls, read-only number block alert, preference history and combined timeline |
+| Family page | No preference, Email, Text or WhatsApp, selected phone field, SMS availability and reason, separate “Do not text” and “Do not contact” controls, read-only number block alert, preference history and combined timeline |
 | Reply queue | Texts beside emails with a channel icon, plus reply, assign, link and resolve |
 | Study page | "Text summary" field with segment count |
 | Settings → Text messages | Lab number, on/off, wording, test send, recent failures. Editing limited to Admin, PI and Lab manager. |
@@ -292,7 +299,8 @@ Staff learn about new texts from the queue badge, and optionally by email. The a
 - **Done when** staff can resolve replies without guessing identity and every pilot send has documented eligibility.
 
 ### Phase 4 — Automatic reminders
-- [ ] Add shared reservations, channel choice, controlled fallback and appointment failure indicators.
+- [x] Add shared reservations, channel choice and controlled fallback (`reminderDelivery.js`, jobs `family-reminders` and `reminder-follow-up`).
+- [ ] Show failed and unresolved reminders on the appointment.
 - **Done when** every reminder decision is tested, including crashes and overlapping jobs across channels.
 
 ### Phase 5 — Recruitment and expansion

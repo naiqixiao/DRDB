@@ -26,9 +26,9 @@ async function syncSender(sender, startedAt) {
   await model.smsSender.update({ lastSyncAt: startedAt, syncCursor: startedAt, syncError: null }, { where: { id: sender.id, phoneNumber: sender.phoneNumber } });
 }
 
-/** Close texts whose send was interrupted. */
+/** Close messages whose send was interrupted. Covers both channels. */
 async function settleInterrupted(now) {
-  // Never handed to Twilio.
+  // Never handed to the provider.
   await model.smsMessage.update({ state: "failed", errorCode: "NOT_SENT", completedAt: now },
     { where: { state: "pending", createdAt: { [Op.lt]: new Date(+now - 10 * MINUTE) } } });
   // Handed over, answer unknown. Staff decide; a callback may still settle it.
@@ -38,7 +38,7 @@ async function settleInterrupted(now) {
 
 async function checkDeliveries(now) {
   const rows = await model.smsMessage.findAll({
-    where: { direction: "out", state: { [Op.notIn]: FINAL }, twilioSid: { [Op.ne]: null }, acceptedAt: { [Op.gt]: new Date(+now - 7 * 24 * 60 * MINUTE) } },
+    where: { channel: "sms", direction: "out", state: { [Op.notIn]: FINAL }, twilioSid: { [Op.ne]: null }, acceptedAt: { [Op.gt]: new Date(+now - 7 * 24 * 60 * MINUTE) } },
     order: [["updatedAt", "ASC"]], limit: BATCH,
   });
   for (const row of rows) {
@@ -59,7 +59,7 @@ const touch = async (row) => { row.changed("updatedAt", true); await row.save({ 
 /** DRDB keeps the text; Twilio does not need it once the text is saved or finished. */
 async function redact() {
   const rows = await model.smsMessage.findAll({
-    where: { providerRedactedAt: null, twilioSid: { [Op.ne]: null }, state: ["received", ...FINAL] },
+    where: { providerRedactedAt: null, channel: "sms", twilioSid: { [Op.ne]: null }, state: ["received", ...FINAL] },
     order: [["updatedAt", "ASC"]], limit: BATCH,
   });
   let failed = 0;
@@ -98,4 +98,4 @@ function syncAll() {
   return running;
 }
 
-module.exports = { syncAll };
+module.exports = { syncAll, settleInterrupted };

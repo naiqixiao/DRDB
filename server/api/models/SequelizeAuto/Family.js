@@ -127,7 +127,7 @@ module.exports = function(sequelize, DataTypes) {
 		PreferredChannel: {
 			type: DataTypes.STRING(8),
 			allowNull: false,
-			defaultValue: "email"
+			defaultValue: "default"
 		},
 		SmsPhoneSource: {
 			type: DataTypes.STRING(12),

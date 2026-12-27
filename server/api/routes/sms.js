@@ -6,6 +6,7 @@ const audit = require("../services/settingsAudit");
 const { getRequester } = require("../services/reengagementService");
 const policy = require("../services/communication/contactPolicy");
 const coverage = require("../services/communication/enrollmentCoverage");
+const { defaultContactMethod } = require("../services/communication/contactMethod");
 const preferences = require("../services/communication/familyPreferences");
 const { maskPhone } = require("../services/sms/phone");
 const sms = require("../services/sms/send");
@@ -55,8 +56,19 @@ async function familyStatus(id, labId) {
   const names = new Map(people.map(person => [person.id, person.Name]));
   const { phone, source, present } = policy.smsNumber(facts.family);
   const parse = (value) => { try { return JSON.parse(value); } catch { return null; } };
+  let whatsapp = null;
+  if (await model.whatsappSender.count({ where: { labId } })) {
+    const waFacts = await policy.loadSmsFacts({ familyId: id, labId, channel: "whatsapp" });
+    const waPurposes = Object.fromEntries(coverage.PURPOSES.map((purpose) => {
+      const reasons = policy.smsProblems({ ...waFacts, purpose, now, channel: "whatsapp" });
+      return [purpose, { eligible: !reasons.length, reasons: reasons.map(code => ({ code, message: policy.REASONS[code] })) }];
+    }));
+    whatsapp = { purposes: waPurposes };
+  }
   return {
+    whatsapp,
     settings: preferences.settingsOf(facts.family),
+    defaultContactMethod: await defaultContactMethod(model.systemSetting, labId),
     number: { source, present, masked: phone ? maskPhone(phone) : null },
     purposes,
     // The lab that received STOP is not named to other labs.
@@ -77,14 +89,22 @@ router.patch("/families/:id", handle(async (req) => {
   return familyStatus(id, req.smsLab);
 }));
 
-// One booking text: preview, then send with the preview's token.
+// One booking message: preview, then send with the preview's token.
 const bookingText = req => ({
   labId: req.smsLab, scheduleId: req.body?.scheduleId, appointmentIds: req.body?.appointmentIds, type: req.body?.type, body: req.body?.body,
 });
-router.post("/preview", handle(req => sms.preview(bookingText(req))));
-router.post("/send", handle(req => sms.send({ ...bookingText(req), actorId: req.smsUser.id, token: req.body?.token, requestId: req.body?.requestId })));
+const channelOf = req => {
+  const channel = req.body?.channel ?? "sms";
+  if (!["sms", "whatsapp"].includes(channel)) throw Object.assign(new Error("Choose Text or WhatsApp."), { status: 400, code: "INVALID_CHANNEL" });
+  return channel;
+};
+router.post("/preview", handle(async req => sms.preview({ ...bookingText(req), channel: channelOf(req) })));
+router.post("/send", handle(async req => sms.send({
+  ...bookingText(req), channel: channelOf(req), actorId: req.smsUser.id, token: req.body?.token, requestId: req.body?.requestId,
+})));
 
-// Texts from parents.
+// Texts and WhatsApp messages from parents. The channel and reply window
+// come from the saved conversation in the queue service.
 router.get("/conversations", handle(req => queue.list({ labId: req.smsLab, view: req.query.view, page: req.query.page })));
 router.get("/members", handle(req => queue.members({ labId: req.smsLab })));
 router.get("/conversations/:id", handle(req => queue.read({ labId: req.smsLab, id: req.params.id })));
@@ -92,7 +112,7 @@ router.patch("/conversations/:id", handle(req => queue.change({ labId: req.smsLa
 router.post("/conversations/:id/reply", handle(req => sms.reply({
   labId: req.smsLab, actorId: req.smsUser.id, conversationId: req.params.id, body: req.body?.body, requestId: req.body?.requestId, outsideHours: req.body?.outsideHours === true,
 })));
-// Staff looked up an unclear text in Twilio. This records the answer and sends nothing.
+// Staff looked up an unclear message in the provider console. This records the answer and sends nothing.
 router.post("/messages/:id/settle", handle(async (req) => {
   const result = await queue.settleUncertain({ labId: req.smsLab, messageId: req.params.id, sent: req.body?.sent });
   await audit(req.smsUser.id, `recorded whether text ${Number(req.params.id)} was sent`, [req.body.sent ? "sent" : "not sent"]);

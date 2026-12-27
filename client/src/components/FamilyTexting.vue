@@ -33,7 +33,8 @@
         @update:model-value="changeChannel"
       />
       <p class="text-caption text-medium-emphasis mt-1 mb-3">
-        Choosing Text does not give permission to text.
+        <span v-if="status.settings.PreferredChannel === 'default'">Lab default: {{ channelItems.find(item => item.value === status.defaultContactMethod)?.title || "Email" }}. </span>
+        Choosing a method does not grant permission to message.
       </p>
 
       <v-select
@@ -58,6 +59,9 @@
         :disabled="saving"
         @update:model-value="changeSmsDisabled"
       />
+      <p class="text-caption text-medium-emphasis mt-1 mb-0">
+        “Do not text” covers both text messages and WhatsApp.
+      </p>
 
       <v-divider class="my-3"></v-divider>
       <span class="text-caption font-weight-bold text-uppercase text-muted">Availability</span>
@@ -77,6 +81,27 @@
           </v-list-item-subtitle>
         </v-list-item>
       </v-list>
+
+      <template v-if="status.whatsapp">
+        <v-divider class="my-3"></v-divider>
+        <span class="text-caption font-weight-bold text-uppercase text-muted">WhatsApp availability</span>
+        <p v-for="reason in whatsappSharedReasons" :key="reason.code" class="text-body-2 mt-1 mb-0">{{ reason.message }}</p>
+        <v-list density="compact" class="text-left px-0">
+          <v-list-item v-for="(purpose, key) in status.whatsapp.purposes" :key="key" class="px-0 align-start">
+            <v-list-item-title class="d-flex align-center flex-wrap" style="gap: 6px">
+              <span>{{ purposeLabel(key) }}</span>
+              <v-chip size="x-small" :color="purpose.eligible ? 'success' : 'error'" variant="flat">
+                {{ purpose.eligible ? "Available" : "Not available" }}
+              </v-chip>
+            </v-list-item-title>
+            <v-list-item-subtitle v-if="ownWhatsAppReasons(purpose).length" class="text-wrap" style="-webkit-line-clamp: unset">
+              <span v-for="reason in ownWhatsAppReasons(purpose)" :key="reason.code" class="d-block">
+                {{ reason.message || reason.code }}
+              </span>
+            </v-list-item-subtitle>
+          </v-list-item>
+        </v-list>
+      </template>
 
       <v-divider class="my-3"></v-divider>
       <p v-if="!status.history?.length" class="text-caption text-muted">No changes yet.</p>
@@ -159,13 +184,20 @@ export default {
   computed: {
     channelItems() {
       return [
+        { title: "No preference", value: "default" },
         { title: "Email", value: "email" },
         { title: "Text", value: "text" },
+        { title: "WhatsApp", value: "whatsapp" },
       ];
     },
     // Reasons that stop every kind of text are shown once, above the list.
     sharedReasons() {
       const purposes = Object.values(this.status?.purposes || {});
+      return (purposes[0]?.reasons || []).filter(({ code }) =>
+        purposes.every((purpose) => purpose.reasons.some((reason) => reason.code === code)));
+    },
+    whatsappSharedReasons() {
+      const purposes = Object.values(this.status?.whatsapp?.purposes || {});
       return (purposes[0]?.reasons || []).filter(({ code }) =>
         purposes.every((purpose) => purpose.reasons.some((reason) => reason.code === code)));
     },
@@ -242,7 +274,7 @@ export default {
     changeSmsDisabled(value) {
       if (!this.status || value === this.status.settings.SmsDisabled) return;
       if (value === false) {
-        this.askReason({ SmsDisabled: false }, "Record how the family agreed to receive texts again.");
+        this.askReason({ SmsDisabled: false }, "Record how the family agreed to receive texts and WhatsApp messages again.");
         return;
       }
       this.saveChange({ SmsDisabled: value });
@@ -270,6 +302,9 @@ export default {
     ownReasons(purpose) {
       return purpose.reasons.filter(({ code }) => !this.sharedReasons.some((shared) => shared.code === code));
     },
+    ownWhatsAppReasons(purpose) {
+      return purpose.reasons.filter(({ code }) => !this.whatsappSharedReasons.some((shared) => shared.code === code));
+    },
     purposeLabel(key) {
       const labels = {
         recruitment: "Recruitment",
@@ -289,7 +324,7 @@ export default {
       return labels[field] || field;
     },
     valueLabel(field, value) {
-      if (field === "PreferredChannel") return value === "text" ? "Text" : "Email";
+      if (field === "PreferredChannel") return this.channelItems.find(item => item.value === value)?.title || "No preference";
       if (field === "SmsPhoneSource") return value === "Phone" ? "Phone" : "Cell phone";
       if (field === "SmsDisabled") return value ? "On" : "Off";
       return String(value ?? "—");

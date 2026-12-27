@@ -6,10 +6,14 @@ const morgan = require("morgan");
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./swaggerDef');
 
-app.use(morgan("dev"));
+// Meta sends the verification token in the query string.
+app.use(morgan("dev", { skip: req => /^\/api\/whatsapp\/webhook\/?$/i.test(req.originalUrl.split("?")[0]) }));
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
+// Meta's WhatsApp webhook is signed over the exact request bytes, so keep
+// this one POST raw, with a size limit, before the JSON parser below runs.
+app.use('/api/whatsapp/webhook', express.raw({ type: () => true, limit: '5mb' }));
 app.use(bodyParser.urlencoded({ extended: true, limit: '100mb' }));
 app.use(bodyParser.json({ limit: '100mb' }));
 
@@ -90,6 +94,7 @@ app.use("/api/family-email-replies", require("./api/routes/familyEmailReplies"))
 app.use("/api/family-emails", require("./api/routes/familyEmailHistory"));
 // Twilio signs these requests; there is no login.
 app.use("/api/sms/webhook", require("./api/routes/smsWebhook"));
+app.use("/api/whatsapp/webhook", require("./api/routes/whatsappWebhook"));
 app.use("/api/sms", require("./api/routes/sms"));
 app.use("/api/schedule-offers", require("./api/routes/scheduleTimeOffers"));
 

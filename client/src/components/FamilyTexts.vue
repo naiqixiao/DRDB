@@ -3,7 +3,7 @@
     <v-toolbar color="transparent" density="compact" class="px-2">
       <v-icon class="mr-2" color="primary">mdi-message-text-outline</v-icon>
       <span class="text-subtitle-1 font-weight-bold" style="font-family: var(--ds-font-family-heading); color: rgb(var(--v-theme-primary))">
-        Family texts
+        Family messages
       </span>
       <v-chip v-if="waiting" size="small" color="primary" class="ml-2">{{ waiting }} new</v-chip>
       <v-spacer />
@@ -26,12 +26,13 @@
         <v-btn icon="mdi-chevron-right" variant="text" size="small" aria-label="Next page of texts" :disabled="!hasNext" @click="nextPage" />
       </div>
 
-      <p v-if="!loading && !conversations.length" class="text-body-2 text-medium-emphasis">No texts.</p>
+      <p v-if="!loading && !conversations.length" class="text-body-2 text-medium-emphasis">No messages.</p>
       <v-list v-else density="compact">
         <v-list-item v-for="item in conversations" :key="item.id" :active="item.id === selectedId" @click="openConversation(item.id)">
           <v-list-item-title class="d-flex align-center flex-wrap ga-2">
             <span>{{ item.family?.name || "Unknown or shared number" }}</span>
-            <span class="text-caption text-medium-emphasis">{{ item.phone }}</span>
+            <span class="text-caption text-medium-emphasis">{{ item.phone || "Hidden number" }}</span>
+            <v-chip size="x-small" variant="tonal" :color="item.channel === 'whatsapp' ? 'success' : 'primary'">{{ channelLabel(item.channel) }}</v-chip>
             <v-chip size="x-small" variant="tonal" :color="statusColor(item.status)">{{ statusLabel(item.status) }}</v-chip>
             <v-chip v-if="item.blocked" size="x-small" color="error" variant="tonal">Opted out</v-chip>
           </v-list-item-title>
@@ -48,7 +49,8 @@
         <div class="d-flex align-center flex-wrap ga-2 mb-3">
           <v-btn variant="text" size="small" prepend-icon="mdi-arrow-left" @click="closeDetail">Back to list</v-btn>
           <span class="text-subtitle-2 font-weight-bold">{{ detail.conversation.family?.name || "Unknown or shared number" }}</span>
-          <span class="text-caption text-medium-emphasis">{{ detail.conversation.phone }}</span>
+          <span class="text-caption text-medium-emphasis">{{ detail.conversation.phone || "Hidden number" }}</span>
+          <v-chip size="small" variant="tonal" :color="detail.conversation.channel === 'whatsapp' ? 'success' : 'primary'">{{ channelLabel(detail.conversation.channel) }}</v-chip>
           <v-chip size="small" variant="tonal" :color="statusColor(detail.conversation.status)">{{ statusLabel(detail.conversation.status) }}</v-chip>
           <v-spacer />
           <v-btn v-if="detail.conversation.scheduleId" variant="tonal" color="primary" size="small" :loading="openingSchedule" @click="openAppointment">Open appointment</v-btn>
@@ -56,7 +58,7 @@
 
         <v-alert v-if="detailError" type="error" variant="tonal" density="compact" class="mb-3">{{ detailError }}</v-alert>
         <v-alert v-if="detail.conversation.blocked" type="error" variant="tonal" density="compact" class="mb-3">
-          This number opted out of texts.
+          This number opted out of {{ detail.conversation.channel === 'whatsapp' ? 'WhatsApp messages and texts' : 'texts' }}.
         </v-alert>
 
         <div v-for="message in detail.messages" :key="message.id" class="message-row mb-3">
@@ -68,13 +70,13 @@
           </div>
           <div class="message-body">{{ message.body }}</div>
           <div v-if="message.direction === 'out' && message.state === 'uncertain'" class="mt-2">
-            <p class="text-caption mb-2">Check the Twilio console first, then say whether this text was sent.</p>
+            <p class="text-caption mb-2">{{ detail.conversation.channel === 'whatsapp' ? 'Meta has no message log, so check with the family, then say whether this message was sent.' : 'Check the Twilio console first, then say whether this text was sent.' }}</p>
             <v-btn size="small" variant="tonal" color="primary" :loading="settling" @click="settle(message.id, true)">It was sent</v-btn>
             <v-btn size="small" variant="tonal" color="error" class="ml-2" :loading="settling" @click="settle(message.id, false)">It was not sent</v-btn>
           </div>
         </div>
 
-        <template v-if="!detail.conversation.family">
+        <template v-if="!detail.conversation.family && detail.conversation.phone">
           <v-divider class="my-4" />
           <p class="text-subtitle-2 font-weight-bold mb-2">Link to a family</p>
           <v-row dense>
@@ -120,12 +122,15 @@
           <v-btn color="primary" :loading="changing" :disabled="!resolveOutcome || detail.conversation.status === 'resolved'" @click="resolve">Resolve</v-btn>
         </div>
 
-        <template v-if="detail.conversation.family && !detail.conversation.blocked">
+        <template v-if="detail.conversation.family && !detail.conversation.blocked && detail.conversation.phone && !whatsappReplyClosed">
           <v-divider class="my-4" />
+          <p v-if="detail.conversation.channel === 'whatsapp' && detail.conversation.replyUntil" class="text-body-2 text-medium-emphasis mb-2">
+            Free WhatsApp replies until {{ formatTime(detail.conversation.replyUntil) }}.
+          </p>
           <v-textarea v-model="replyText" :disabled="sending" label="Reply" rows="3" no-resize variant="outlined" density="compact" hide-details class="mb-2" />
           <v-alert v-if="replyError" type="error" variant="tonal" density="compact" class="mb-2">{{ replyError }}</v-alert>
           <v-alert v-if="replyUncertain" type="warning" variant="tonal" density="compact" class="mb-2">
-            It is not known whether the text was sent. Do not send it again.
+            {{ detail.conversation.channel === 'whatsapp' ? 'It is not known whether the WhatsApp message was sent. Do not send it again.' : 'It is not known whether the text was sent. Do not send it again.' }}
           </v-alert>
           <v-alert v-if="quietHoursOffer" type="warning" variant="tonal" density="compact" class="mb-2">
             Texts are only sent between 9:00 AM and 8:00 PM.
@@ -134,6 +139,13 @@
             <v-btn color="primary" prepend-icon="mdi-send" :loading="sending" :disabled="!replyText.trim() || replyUncertain" @click="sendReply(false)">Send reply</v-btn>
             <v-btn v-if="quietHoursOffer" color="error" prepend-icon="mdi-send" :loading="sending" :disabled="!replyText.trim()" @click="sendReply(true)">Send anyway</v-btn>
           </div>
+        </template>
+
+        <template v-if="whatsappReplyClosed && detail.conversation.family && !detail.conversation.blocked && detail.conversation.phone">
+          <v-divider class="my-4" />
+          <v-alert type="info" variant="tonal" density="compact">
+            WhatsApp allows replies only for 24 hours after the parent's last message. Send a booking message, email or call instead.
+          </v-alert>
         </template>
       </template>
     </v-card-text>
@@ -159,6 +171,7 @@ export default {
     return { store: useMainStore() };
   },
   data: () => ({
+    outcomes: OUTCOMES,
     setUp: false,
     loading: false,
     error: "",
@@ -191,6 +204,11 @@ export default {
   computed: {
     hasNext() {
       return this.page * this.pageSize < this.total;
+    },
+    // A WhatsApp reply is free only while replyUntil is in the future.
+    whatsappReplyClosed() {
+      const conversation = this.detail?.conversation;
+      return conversation?.channel === "whatsapp" && (!conversation.replyUntil || new Date(conversation.replyUntil).getTime() <= Date.now());
     },
   },
   watch: {
@@ -451,6 +469,9 @@ export default {
       } finally {
         this.sending = false;
       }
+    },
+    channelLabel(channel) {
+      return channel === "whatsapp" ? "WhatsApp" : "Text";
     },
     statusLabel(status) {
       return STATUS_LABELS[status] || status;

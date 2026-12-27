@@ -1,3 +1,4 @@
+const { contactRestrictions } = require("./communication/contactPolicy");
 const { Op, UniqueConstraintError } = require("sequelize");
 const model = require("../models/DRDB");
 const { randomUUID } = require("crypto");
@@ -269,6 +270,15 @@ function conversationFor(options) {
           if (bookingRevision(schedule) !== bookingRevision(context.schedule)) stale();
           const fresh = await loadContext({ labId: context.labId, scheduleId: schedule.id,
             appointmentIds: context.appointmentIds, emailType: context.emailType, transaction });
+          // Gmail setup and thread recovery can outlast a change to the family's contact details.
+          if (context.automated && options.expectedRecipient) {
+            if (Number(schedule.FK_Family) !== Number(options.expectedRecipient.familyId)) stale();
+            const family = await model.family.findOne({
+              where: { id: schedule.FK_Family }, attributes: ["Email", "TrainingSet", "TrainingSessionId", "NoMoreContact"],
+              ...locked(transaction),
+            });
+            if (contactRestrictions(family).length || family.Email !== options.expectedRecipient.email) stale();
+          }
           if (context.automated && context.presentation && fingerprint(context.presentation) !== fingerprint(fresh.presentation)) stale();
           const offer = await readOffer(context.labId, offerId, transaction);
           info = describe({ ...options, context: fresh }, current, null, offer);

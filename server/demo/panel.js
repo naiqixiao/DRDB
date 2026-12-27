@@ -119,6 +119,16 @@ router.get("/", async (req, res) => {
   const textRows = [...byPhone.entries()].map(([phone, msgs]) => `<tr><td>${esc(phone)}</td><td>${msgs.map((m) =>
     `<div>${m.direction === "inbound" ? "from family" : "from lab"}: ${esc(m.body)} <span class="muted">(${esc(m.status)}${m.errorCode ? " · " + esc(m.errorCode) : ""}, ${esc(when(Date.parse(m.dateCreated)))})</span></div>`).join("")}</td></tr>`).join("");
   const events = s.events.filter((e) => e.status !== "cancelled").slice(-15).reverse().map((e) => `<tr><td>${e.status === "tentative" ? `<span class="tag amber">tentative · color ${esc(e.colorId)}</span> ` : ""}${esc(e.summary)}</td><td>${esc(e.calendarId)}</td><td>${e.startMs ? esc(when(e.startMs)) : ""}</td><td></td></tr>`).join("");
+  const waSenders = await model.whatsappSender.findAll({ attributes: ["id", "labId", "phoneNumberId", "phoneNumber"], order: [["labId", "ASC"]] });
+  const waNumberOptions = waSenders.map((x) => `<option value="${esc(x.phoneNumberId)}">${esc(x.phoneNumber)} (lab ${esc(x.labId)})</option>`).join("");
+  const waByPhone = new Map();
+  for (const m of await model.smsMessage.findAll({ where: { channel: "whatsapp" }, order: [["id", "ASC"]], attributes: ["id", "direction", "type", "body", "state", "errorCode", "fromNumber", "toNumber", "whatsappId", "createdAt"] })) {
+    const phone = m.direction === "in" ? m.fromNumber : m.toNumber;
+    if (!waByPhone.has(phone)) waByPhone.set(phone, []);
+    waByPhone.get(phone).push(m);
+  }
+  const waRows = [...waByPhone.entries()].map(([phone, msgs]) => `<tr><td>${esc(phone)}</td><td>${msgs.map((m) =>
+    `<div>${m.direction === "in" ? "from family" : "from lab"}: ${esc(m.body)} <span class="muted">(${esc(m.state)}${m.errorCode ? " · " + esc(m.errorCode) : ""}${m.whatsappId ? " · " + esc(m.whatsappId) : ""}, ${esc(when(+new Date(m.createdAt)))})</span></div>`).join("")}</td></tr>`).join("");
 
   res.send(page("DRDB demo control panel", `
 <header><h1>DRDB demo control panel</h1><p>Plays the family's side and the Google services for the local demo. Nothing here reaches Google or a real inbox.</p></header>
@@ -157,6 +167,29 @@ router.get("/", async (req, res) => {
     <form class="inline" method="post" action="/demo/texts/fail-next"><button class="ghost">Make the next text fail</button></form>
     <form class="inline" method="post" action="/demo/run/texts"><button>Run text sync</button></form>
   </div>
+</section>
+
+<section><h2>WhatsApp messages</h2>
+  <p class="muted">WhatsApp goes to the in-memory fake Meta in <code>fakeWhatsApp.js</code>, never to Meta. Messages are saved in DRDB; write back as a family number to either lab number, and a <code>STOP</code> blocks that number for every lab and both channels.</p>
+  <table><tr><th>Phone</th><th>WhatsApp messages</th></tr>${waRows || '<tr><td colspan="2" class="muted">No WhatsApp messages yet.</td></tr>'}</table>
+  <h3>Write back as a family</h3>
+  <form method="post" action="/demo/whatsapp/inbound" class="row">
+    <input type="text" name="from" placeholder="Family number, e.g. 416-555-0101" size="18">
+    <select name="to">${waNumberOptions}</select>
+    <input type="text" name="body" size="40" placeholder="Message text"><button>Message the lab</button>
+  </form>
+  <form method="post" action="/demo/whatsapp/inbound" class="row" style="margin-top:8px">
+    <input type="text" name="from" placeholder="Family number" size="18"><select name="to">${waNumberOptions}</select>
+    <input type="hidden" name="body" value="STOP"><button class="ghost">STOP</button>
+  </form>
+  <form method="post" action="/demo/whatsapp/status" class="row" style="margin-top:10px">
+    <input type="text" name="phone" placeholder="Family number" size="18">
+    <select name="status"><option value="delivered">Mark last message delivered</option><option value="failed">Mark last message failed</option></select>
+    <button class="ghost">Record status</button>
+  </form>
+  <form method="post" action="/demo/whatsapp/fail-next" class="row" style="margin-top:8px">
+    <button class="ghost">Make the next WhatsApp send fail</button>
+  </form>
 </section>
 
 <section><h2>Offer forms (the family's Google Forms)</h2>
@@ -209,6 +242,46 @@ router.post("/texts/inbound", async (req, res) => {
     const result = await require("../api/services/sms/ingest").ingestInbound({ sid: created.sid, from, to, body, at: new Date(created.dateCreated) });
     back(res, result === "saved" ? `Text from ${from} saved.` : `Text from ${from} was ${result}.`);
   } catch (error) { back(res, `Error: ${error.message}`); }
+});
+
+router.post("/whatsapp/inbound", async (req, res) => {
+  try {
+    const { normalizeWhatsAppNumber } = require("../api/services/whatsapp/config");
+    const phone = normalizeWhatsAppNumber(req.body.from);
+    const phoneNumberId = String(req.body.to || "").trim();
+    const body = String(req.body.body || "").trim();
+    if (!phone || !phoneNumberId || !body) return back(res, "Error: a family number, a lab number and a message are needed.");
+    const sender = await require("../api/models/DRDB").whatsappSender.findOne({ where: { phoneNumberId } });
+    if (!sender) return back(res, "Error: that lab WhatsApp number is not set up.");
+    const result = await require("../api/services/sms/ingest").ingestWhatsAppInbound({
+      id: `wamid.panel.${Date.now()}.${Math.random().toString(16).slice(2, 8)}`,
+      from: phone.replace(/^\+/, ""), body, sender, at: new Date(),
+    });
+    back(res, result === "saved" ? `WhatsApp message from ${phone} saved.` : `WhatsApp message from ${phone} was ${result}.`);
+  } catch (error) { back(res, `Error: ${error.message}`); }
+});
+
+router.post("/whatsapp/status", async (req, res) => {
+  try {
+    const { normalizeWhatsAppNumber } = require("../api/services/whatsapp/config");
+    const phone = normalizeWhatsAppNumber(req.body.phone);
+    const status = req.body.status;
+    if (!phone || !["delivered", "failed"].includes(status)) return back(res, "Error: a family number and a status are needed.");
+    const model = require("../api/models/DRDB");
+    const message = await model.smsMessage.findOne({ where: { channel: "whatsapp", direction: "out", toNumber: phone, whatsappId: { [require("sequelize").Op.ne]: null } }, order: [["id", "DESC"]] });
+    if (!message) return back(res, "Error: no WhatsApp message to that number yet.");
+    const sender = await model.whatsappSender.findByPk(message.senderId);
+    await require("../api/services/sms/delivery").recordStatus({
+      reference: message.reference, sid: message.whatsappId, status,
+      errorCode: status === "failed" ? 131047 : undefined, channel: "whatsapp", sender,
+    });
+    back(res, `Last WhatsApp message to ${phone} marked ${status}.`);
+  } catch (error) { back(res, `Error: ${error.message}`); }
+});
+
+router.post("/whatsapp/fail-next", (req, res) => {
+  require("./fakeWhatsApp").failNextSend();
+  back(res, "The next WhatsApp send will fail.");
 });
 
 router.post("/texts/fail-next", (req, res) => {

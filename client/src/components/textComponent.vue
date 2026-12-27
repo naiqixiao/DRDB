@@ -9,7 +9,8 @@
 
     <v-textarea
       v-model="text"
-      label="Text"
+      :label="channel === 'whatsapp' ? 'WhatsApp message' : 'Text'"
+      :readonly="readonly"
       rows="4"
       no-resize
       variant="outlined"
@@ -17,12 +18,15 @@
       hide-details
       class="mb-2"
     />
+    <p v-if="preview?.editable === false" class="text-body-2 text-medium-emphasis mb-2">
+      The wording is the approved WhatsApp template chosen in Settings.
+    </p>
 
     <div class="text-caption text-medium-emphasis mb-2">
       <span v-if="preview?.to">To {{ preview.to }}</span>
-      <span v-if="preview"> &middot; {{ preview.segments }} segments</span>
-      <span v-if="preview?.level === 'warn'"> &middot; Long</span>
-      <span v-if="preview?.level === 'refuse'"> &middot; Too long</span>
+      <span v-if="preview && !readonly"> &middot; {{ preview.segments }} segments</span>
+      <span v-if="preview?.level === 'warn' && !readonly"> &middot; Long</span>
+      <span v-if="preview?.level === 'refuse' && !readonly"> &middot; Too long</span>
       <span v-if="previewLoading"> &middot; Checking&hellip;</span>
     </div>
 
@@ -51,6 +55,7 @@ export default {
     scheduleId: { type: [Number, String], default: null },
     appointments: { type: Array, default: () => [] },
     dialog: Boolean,
+    channel: { type: String, default: "sms" },
   },
   emits: ["ready"],
   data: () => ({
@@ -74,7 +79,11 @@ export default {
   }),
   computed: {
     signature() {
-      return `${this.scheduleId}|${this.emailType}|${this.appointments.map((appointment) => appointment.id).join(",")}`;
+      return `${this.scheduleId}|${this.emailType}|${this.channel}|${this.appointments.map((appointment) => appointment.id).join(",")}`;
+    },
+    // WhatsApp wording is a fixed approved template, so it is never editable.
+    readonly() {
+      return this.channel === "whatsapp" || this.preview?.editable === false;
     },
     canSend() {
       return !this.sending && !this.uncertain && !this.sent && !!this.preview && this.preview.eligible &&
@@ -82,9 +91,10 @@ export default {
         this.previewForBody === this.text && this.previewSignature === this.signature && this.text.trim() !== "";
     },
     resultMessage() {
-      if (this.sent) return "Text sent.";
-      if (this.uncertain) return "It is not yet known whether the text was sent. Do not send it again.";
-      if (this.failedCode) return `Text failed (${this.failedCode}).`;
+      const what = this.channel === "whatsapp" ? "WhatsApp message" : "Text";
+      if (this.sent) return `${what} sent.`;
+      if (this.uncertain) return `It is not yet known whether the ${what.toLowerCase()} was sent. Do not send it again.`;
+      if (this.failedCode) return `${what} failed (${this.failedCode}).`;
       return "";
     },
     resultType() {
@@ -95,7 +105,7 @@ export default {
   },
   watch: {
     text(newVal, oldVal) {
-      if (!this.activated || !this.dialog || newVal === oldVal || this.uncertain || this.sent) return;
+      if (!this.activated || !this.dialog || newVal === oldVal || this.uncertain || this.sent || this.readonly) return;
       // The first preview fills the box; that is not an edit.
       if (this.previewForBody === newVal && this.previewSignature === this.signature) return;
       this.failedCode = null;
@@ -155,7 +165,7 @@ export default {
       this.uncertain = false;
       this.failedCode = null;
       try {
-        const { data } = await sms.previewText({ scheduleId: this.scheduleId, appointmentIds: this.appointmentIds(), type: this.emailType });
+        const { data } = await sms.previewText({ scheduleId: this.scheduleId, appointmentIds: this.appointmentIds(), type: this.emailType, channel: this.channel });
         if (seq !== this.previewSeq || sig !== this.signature) return;
         this.preview = data;
         this.previewSignature = sig;
@@ -172,7 +182,7 @@ export default {
         this.preview = null;
         this.previewForBody = null;
         // For example, the reminder wording says "tomorrow" but the visit is later. Staff can write their own.
-        this.previewError = error.response?.data?.message || "Text is not available.";
+        this.previewError = error.response?.data?.message || (this.channel === "whatsapp" ? "WhatsApp message is not available." : "Text is not available.");
       } finally {
         if (seq === this.previewSeq) {
           this.previewLoading = false;
@@ -185,6 +195,7 @@ export default {
       this.previewTimer = setTimeout(() => this.loadEditedPreview(), 500);
     },
     async loadEditedPreview() {
+      if (this.readonly) return;
       const body = this.text;
       if (!body.trim() || !this.scheduleId || !this.emailType || !this.appointments.length) {
         this.previewForBody = null;
@@ -195,7 +206,7 @@ export default {
       const sig = this.signature;
       this.previewLoading = true;
       try {
-        const { data } = await sms.previewText({ scheduleId: this.scheduleId, appointmentIds: this.appointmentIds(), type: this.emailType, body });
+        const { data } = await sms.previewText({ scheduleId: this.scheduleId, appointmentIds: this.appointmentIds(), type: this.emailType, body, channel: this.channel });
         if (seq !== this.previewSeq || sig !== this.signature) return;
         this.preview = data;
         this.previewSignature = sig;
@@ -222,14 +233,17 @@ export default {
       this.previewError = "";
       this.failedCode = null;
       try {
-        const { data } = await sms.sendText({
+        const payload = {
           scheduleId: this.scheduleId,
           appointmentIds: this.appointmentIds(),
           type: this.emailType,
-          body: this.text,
           token: this.preview.token,
           requestId: this.requestId,
-        });
+          channel: this.channel,
+        };
+        // WhatsApp sends only the approved template, so never send body there.
+        if (!this.readonly) payload.body = this.text;
+        const { data } = await sms.sendText(payload);
         if (["accepted", "sent", "delivered"].includes(data.state)) this.sent = true;
         else if (data.state === "uncertain") this.uncertain = true;
         else if (["failed", "undelivered"].includes(data.state)) {
@@ -246,7 +260,7 @@ export default {
           this.previewError = "Something changed. Review the text again.";
           return null;
         }
-        this.previewError = error.response?.data?.message || "Text could not be sent. Check before trying again.";
+        this.previewError = error.response?.data?.message || (this.channel === "whatsapp" ? "WhatsApp message could not be sent. Check before trying again." : "Text could not be sent. Check before trying again.");
         return null;
       } finally {
         this.sending = false;

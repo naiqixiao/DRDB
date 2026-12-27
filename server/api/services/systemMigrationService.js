@@ -271,11 +271,17 @@ async function replaceRuntime(work) {
 
 /** A restored database may be missing recent opt-outs, so each lab must turn texting on again. */
 async function pauseTextsAfterRestore() {
-  try {
-    await config.sequelize.query("UPDATE SmsSender SET enabled = 0, lastSyncAt = NULL");
-  } catch (error) {
-    // Archives from before text messaging have no such table.
-    if ((error.original?.code || error.parent?.code) !== "ER_NO_SUCH_TABLE") throw error;
+  for (const sql of [
+    "UPDATE SmsSender SET enabled = 0, lastSyncAt = NULL",
+    "UPDATE WhatsAppSender SET enabled = 0, lastWebhookAt = NULL",
+  ]) {
+    try {
+      await config.sequelize.query(sql);
+    } catch (error) {
+      // Archives from before that channel have no such table. One missing
+      // table must not stop the other channel being paused.
+      if ((error.original?.code || error.parent?.code) !== "ER_NO_SUCH_TABLE") throw error;
+    }
   }
 }
 
@@ -312,4 +318,4 @@ async function importArchive(archive, passphrase) {
 
 async function removeTemporaryFile(file) { await fsp.rm(file, { force: true }); }
 
-module.exports = { MAX_ARCHIVE_BYTES, createExport, importArchive, isBusy, isMaintenanceMode, isValidPassphrase, removeTemporaryFile, saveUpload };
+module.exports = { MAX_ARCHIVE_BYTES, createExport, importArchive, isBusy, isMaintenanceMode, isValidPassphrase, removeTemporaryFile, saveUpload, pauseTextsAfterRestore };

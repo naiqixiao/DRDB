@@ -5,6 +5,7 @@
  * Extracted from controllers/reminder.js for maintainability.
  */
 
+const moment = require("moment-timezone");
 const { renderEmail, escapeHtml } = require("./emailLayout");
 const { formatDateInTimezone } = require("./dateTime");
 const { presentVisit, visitSnapshot, visitFormat } = require("./visitPresentation");
@@ -171,10 +172,16 @@ function buildInvitationBody({ parentName, childName, study, lab, sender }, { op
 }
 
 /**
- * Build the manual reminder body (sent to the lab when the family has no email).
- * Returns { to, subject, body }.
+ * Build the manual reminder body (sent to the lab when the family cannot be
+ * reminded automatically). Returns { to, subject, body }.
+ *
+ * kind 'no-email' is the historical wording, kept verbatim. 'message-failed'
+ * is used after an automatic reminder was refused or went undelivered: it
+ * never names the channel that failed. 'unavailable' covers other cases
+ * where no automatic reminder could be sent. Both name the visit 'today' or
+ * 'tomorrow' according to the lab's timezone.
  */
-function buildManualReminderBody(schedule, timeZone) {
+function buildManualReminderBody(schedule, timeZone, { kind = "no-email", now = new Date() } = {}) {
   if (!schedule.Family.NamePrimary) {
     schedule.Family.NamePrimary = "";
   }
@@ -184,9 +191,44 @@ function buildManualReminderBody(schedule, timeZone) {
     parentName = schedule.Family.NamePrimary.split(" ")[0];
   }
 
-  const emailSubject =
-    "Remind " + parentName + " of their participation tomorrow.";
+  const to =
+    schedule.Appointments[0].Study.Lab.LabName +
+    "<" +
+    schedule.Appointments[0].Study.Lab.Email +
+    ">";
 
+  if (kind === "no-email") {
+    const emailSubject =
+      "Remind " + parentName + " of their participation tomorrow.";
+    const emailBody =
+      "<p>" +
+      schedule.Appointments[0].Study.Lab.LabName +
+      ",</p>" +
+      "<p>" +
+      parentName +
+      " and their child(ren), " +
+      childNames(schedule.Appointments) +
+      " are coming for a study tomorrow, " +
+      formatDateInTimezone(
+        schedule.AppointmentTime,
+        " [on] dddd [(]MMM Do[)] [at] h:mma",
+        timeZone
+      ) +
+      "</p><p>" +
+      "However, there is no email in the system to remind them over email. Please give them a call ASAP.</p>" +
+      "<p>Thank you!</p><p>" +
+      "Developmental Research Management System</p>";
+    return { to, subject: emailSubject, body: formatedBody(emailBody) };
+  }
+
+  const dayOffset = moment.tz(schedule.AppointmentTime, timeZone).startOf("day")
+    .diff(moment.tz(now, timeZone).startOf("day"), "days");
+  const dayWord = dayOffset === 0 ? "today" : dayOffset === 1 ? "tomorrow" : "on " + formatDateInTimezone(schedule.AppointmentTime, "dddd, MMM Do", timeZone);
+  const reason = kind === "message-failed"
+    ? "However, the automatic reminder could not be delivered. Please give them a call ASAP."
+    : "However, the automatic reminder could not be sent. Please give them a call ASAP.";
+  const emailSubject =
+    "Remind " + parentName + " of their participation " + dayWord + ".";
   const emailBody =
     "<p>" +
     schedule.Appointments[0].Study.Lab.LabName +
@@ -195,26 +237,17 @@ function buildManualReminderBody(schedule, timeZone) {
     parentName +
     " and their child(ren), " +
     childNames(schedule.Appointments) +
-    " are coming for a study tomorrow, " +
+    " are coming for a study " + dayWord + ", " +
     formatDateInTimezone(
       schedule.AppointmentTime,
       " [on] dddd [(]MMM Do[)] [at] h:mma",
       timeZone
     ) +
     "</p><p>" +
-    "However, there is no email in the system to remind them over email. Please give them a call ASAP.</p>" +
-    "<p>Thank you!</p><p>" +
+    reason +
+    "</p><p>Thank you!</p><p>" +
     "Developmental Research Management System</p>";
-
-  return {
-    to:
-      schedule.Appointments[0].Study.Lab.LabName +
-      "<" +
-      schedule.Appointments[0].Study.Lab.Email +
-      ">",
-    subject: emailSubject,
-    body: formatedBody(emailBody),
-  };
+  return { to, subject: emailSubject, body: formatedBody(emailBody) };
 }
 
 /**

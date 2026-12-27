@@ -1,6 +1,7 @@
 # Claude + pi workflow
 
-Claude Code supervises; pi running `glimmer-mac/glimmer15` implements; herdr connects them.
+Claude Code supervises; two pi workers running
+`glimmer-mac/glimmer15` implement, one for `client/` and one for `server/`; herdr connects them.
 
 ## Use it
 
@@ -16,8 +17,8 @@ claude
 
 > Use the agent-collaboration skill: have pi add input validation to the feedback endpoint.
 
-Claude writes the task, opens a `pi-worker` pane beside itself, waits, verifies and accepts or
-sends it back. You can watch the pane, and check progress with `node agents/collab.js status`.
+Claude writes a task for each side that needs work, opens a `pi-frontend` or `pi-backend` pane beside
+itself, waits, verifies and accepts or sends it back. You can watch the panes, and check progress with `node agents/collab.js status`.
 
 It must be Claude Code **inside a herdr pane**: herdr is not controlled from outside.
 
@@ -26,7 +27,7 @@ It must be Claude Code **inside a herdr pane**: herdr is not controlled from out
 | Path | Purpose |
 | --- | --- |
 | `protocol.md` | Task format, report format, states |
-| `roles/` | System prompts for the worker and reviewer |
+| `roles/` | System prompts: `worker.md` (shared rules) plus `frontend.md` or `backend.md`; `reviewer.md` |
 | `pi/guard.ts` | Pi extension: scope limits and blocked commands |
 | `collab.js` | `start`, `dispatch`, `verify`, `review`, `accept`, `status`, `read`, `stop` |
 | `../.claude/skills/agent-collaboration/` | How Claude supervises |
@@ -51,5 +52,6 @@ Any HTTP status means the server is up; `000` means nothing is listening.
 ## Limits
 
 - The guard catches mistakes and is not a sandbox. Pi runs with your account's permissions.
-- The worker has no web or MCP tools. Its context is `CLAUDE.md` plus its role file.
-- One writer at a time, in your checkout. Review `git diff` before committing.
+- The workers have no web or MCP tools. Their context is `CLAUDE.md` plus their role files.
+- Both workers use the same local model server, so running them together may slow each one down.
+- One task at a time per worker, in your checkout. Review `git diff` before committing.

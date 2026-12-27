@@ -22,6 +22,17 @@
     <v-window-item value="rules">
       <v-row>
         <v-col cols="12" md="6">
+          <SettingsCard title="Family communication" icon="mdi-message-outline" class="mb-4">
+            <v-select :model-value="labSettingsConfig.defaultContactMethod" label="Default contact method"
+              :items="contactMethods" density="compact" variant="outlined" hide-details
+              :loading="savingContactMethod" :disabled="!labSettingsReady || savingContactMethod || store.trainingMode"
+              @update:model-value="saveContactMethod" />
+            <p class="text-body-2 text-medium-emphasis mt-2">
+              Applies when a family has no recorded preference. Reminders first use the channel used to arrange the visit.
+              Online visits use email when available. Messaging permissions and opt-outs still apply.
+            </p>
+            <v-alert v-if="labSettingsError" type="error" density="compact" variant="tonal" class="mt-2">{{ labSettingsError }}</v-alert>
+          </SettingsCard>
           <SettingsCard title="Schedule rules" icon="mdi-calendar-check-outline">
             <v-switch v-model="labSettingsConfig.autoCompletion" label="Auto-Complete Passed Schedules" color="primary" hide-details density="compact" @change="saveLabSettings" />
             <div class="d-flex align-start mb-2 pl-2 ga-2">
@@ -243,7 +254,16 @@ export default {
       section: "rules",
       reengagementApprovalRequired: false,
       reengagementPolicyBusy: true,
+      labSettingsReady: false,
+      labSettingsError: "",
+      savingContactMethod: false,
+      contactMethods: [
+        { title: "Email", value: "email" },
+        { title: "Text message (SMS)", value: "text" },
+        { title: "WhatsApp", value: "whatsapp" },
+      ],
       labSettingsConfig: {
+        defaultContactMethod: "email",
         autoCompletion: true,
         allowUpdateCompleted: false,
         autoCompletionDays: 2,
@@ -488,20 +508,35 @@ export default {
         const labId = this.store.lab;
         if (!labId) return;
         const response = await systemSetting.getSettings(`LabSettings_${labId}`);
+        if (labId !== this.store.lab) return;
         if (response.data && response.data.SettingValue) {
           // Drop the retired auto-cancellation keys so the next save removes them.
           const { autoCancellation, autoCancellationDays, ...val } = JSON.parse(response.data.SettingValue);
           this.labSettingsConfig = { ...this.labSettingsConfig, ...val };
         }
-        this.store.setLabSettings(this.labSettingsConfig);
+        this.store.setLabSettings({ ...this.labSettingsConfig });
+        this.labSettingsReady = true;
       } catch (err) {
+        this.labSettingsError = "Unable to load the lab preferences. Reload Settings to try again.";
         console.error("Failed to load lab settings:", err);
       }
     },
     validAutoClosureDays(value) {
       return (Number.isInteger(value) && value >= 0 && value <= 365) || "Enter a whole number from 0 to 365.";
     },
+    async saveContactMethod(value) {
+      if (!this.labSettingsReady || this.savingContactMethod) return;
+      this.savingContactMethod = true;
+      const previous = this.labSettingsConfig.defaultContactMethod;
+      this.labSettingsConfig.defaultContactMethod = value;
+      try {
+        if (!await this.saveLabSettings()) this.labSettingsConfig.defaultContactMethod = previous;
+      } finally {
+        this.savingContactMethod = false;
+      }
+    },
     async saveLabSettings() {
+      if (!this.labSettingsReady) return false;
       try {
         const labId = this.store.lab;
         if (!labId) return;
@@ -525,7 +560,8 @@ export default {
           SettingValue: JSON.stringify(this.labSettingsConfig),
         });
 
-        this.store.setLabSettings(this.labSettingsConfig);
+        if (labId === this.store.lab) this.store.setLabSettings({ ...this.labSettingsConfig });
+        return true;
       } catch (err) {
         this.$refs.confirmD.open("Lab preferences unchanged", err?.response?.data?.message ||
           "Could not save the lab preferences.", { color: "error", noconfirm: true });
