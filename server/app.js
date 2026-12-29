@@ -6,6 +6,8 @@ const morgan = require("morgan");
 const swaggerUi = require('swagger-ui-express');
 const swaggerSpec = require('./swaggerDef');
 
+// Covers nested Sequelize associations as well as direct personnel responses.
+app.set("json replacer", (key, value) => key.toLowerCase() === "password" ? undefined : value);
 app.use(morgan("dev"));
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));

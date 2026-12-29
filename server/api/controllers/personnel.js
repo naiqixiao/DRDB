@@ -25,7 +25,7 @@ async function getRequester(req) {
 async function getTimelineMember(req, res) {
   const requester = await getRequester(req);
   const member = await model.personnel.findByPk(req.params.id || req.body.personnelId, {
-    attributes: ["id", "FK_Lab", "Name"],
+    attributes: ["id", "FK_Lab", "Name", "Role"],
   });
   if (!requester || !member) {
     res.status(404).json({ error: "Personnel record not found." });
@@ -38,8 +38,18 @@ async function getTimelineMember(req, res) {
   return { requester, member };
 }
 
-function canManageHistory(requester) {
-  return HISTORY_MANAGERS.has(requester.Role);
+function canManageHistory({ requester, member }, req) {
+  if (req.managedRoles && !req.managedRoles.includes(member.Role)) return false;
+  return HISTORY_MANAGERS.has(requester.Role) ||
+    (["GradStudent", "PostDoc"].includes(requester.Role) && ["RA", "Undergrad"].includes(member.Role));
+}
+
+async function lockManagedMember(req, id, transaction) {
+  if (!req.labScope) return;
+  const member = await model.personnel.findByPk(id, { transaction, lock: true });
+  if (member?.FK_Lab !== req.labScope || !req.managedRoles.includes(member.Role)) {
+    throw Object.assign(new Error("Personnel access changed."), { status: 403 });
+  }
 }
 
 // Create and Save a new personnel
@@ -92,11 +102,16 @@ exports.search = asyncHandler(async (req, res) => {
     queryString["$AssignedStudies.id$"] = req.query.study;
   }
 
+  if (req.userData.role !== "Admin") {
+    if (!req.userData.lab || (queryString.FK_Lab != null && Number(queryString.FK_Lab) !== req.userData.lab)) return res.sendStatus(403);
+    queryString.FK_Lab = req.userData.lab;
+  }
   queryString.Retired = false;
 
   // console.log(queryString)
   const personnel = await model.personnel.findAll({
     where: queryString,
+    attributes: { exclude: ["Password"] },
     include: [
       model.lab,
       // model.appointment,
@@ -121,6 +136,8 @@ exports.search = asyncHandler(async (req, res) => {
 exports.update = asyncHandler(async (req, res) => {
   var ID = req.body.id;
   var updatedPersonnelInfo = { ...req.body };
+  delete updatedPersonnelInfo.Password;
+  delete updatedPersonnelInfo.temporaryPassword;
 
   if (updatedPersonnelInfo.id) {
     delete updatedPersonnelInfo["id"];
@@ -138,6 +155,7 @@ exports.update = asyncHandler(async (req, res) => {
   if (!previousPersonnel) return res.status(404).json({ error: "Personnel record not found." });
 
   await model.sequelize.transaction(async (transaction) => {
+    await lockManagedMember(req, ID, transaction);
     await model.personnel.update(updatedPersonnelInfo, { where: { id: ID }, transaction });
     // Backward-compatible support for older clients that still submit Role with profile updates.
     // The role change is recorded first, then the Personnel projection is recalculated from history.
@@ -151,12 +169,13 @@ exports.update = asyncHandler(async (req, res) => {
         EffectiveDate: req.body.HistoryEffectiveDate,
         CreatedBy: req.userData?.id || null,
       }, { transaction });
-      await syncCurrentPersonnelRole(model, previousPersonnel.id, transaction);
+      await syncCurrentPersonnelRole(model, previousPersonnel.id, transaction, req.managedRoles);
     }
   });
 
   const personnel = await model.personnel.findOne({
     where: { id: ID },
+    attributes: { exclude: ["Password"] },
     include: [
       model.lab,
       {
@@ -205,7 +224,7 @@ exports.getHistory = asyncHandler(async (req, res) => {
 exports.createHistory = asyncHandler(async (req, res) => {
   const context = await getTimelineMember(req, res);
   if (!context) return;
-  if (!canManageHistory(context.requester)) return res.status(403).json({ error: "Only senior managers can manage personnel history." });
+  if (!canManageHistory(context, req)) return res.status(403).json({ error: "You cannot manage history for this account." });
 
   const { EventType = "achievement_note", EffectiveDate, Role, FK_Study, Category, Title, Detail } = req.body;
   if (!EVENT_TYPES.has(EventType)) return res.status(400).json({ error: "Unsupported history event type." });
@@ -220,13 +239,14 @@ exports.createHistory = asyncHandler(async (req, res) => {
   }
   try {
     const entry = await model.sequelize.transaction(async (transaction) => {
+      await lockManagedMember(req, context.member.id, transaction);
       const created = await recordPersonnelHistory(model, {
         FK_Personnel: context.member.id, FK_Lab: context.member.FK_Lab, EventType,
         EffectiveDate, Role, FK_Study: study?.id || null, StudyName: study?.StudyName || null,
         Category: Category || null, Title: Title?.trim() || null, Detail: Detail?.trim() || null,
         CreatedBy: context.requester.id,
       }, { transaction });
-      if (isRoleEvent(created)) await syncCurrentPersonnelRole(model, context.member.id, transaction);
+      if (isRoleEvent(created)) await syncCurrentPersonnelRole(model, context.member.id, transaction, req.managedRoles);
       return created;
     });
     res.status(201).json(entry);
@@ -238,20 +258,22 @@ exports.createHistory = asyncHandler(async (req, res) => {
 exports.updateHistory = asyncHandler(async (req, res) => {
   const context = await getTimelineMember(req, res);
   if (!context) return;
-  if (!canManageHistory(context.requester)) return res.status(403).json({ error: "Only senior managers can manage personnel history." });
+  if (!canManageHistory(context, req)) return res.status(403).json({ error: "You cannot manage history for this account." });
   const entry = await model.personnelHistory.findOne({ where: { id: req.params.entryId, FK_Personnel: context.member.id, FK_Lab: context.member.FK_Lab } });
   if (!entry) return res.status(404).json({ error: "History entry not found." });
+  if (req.managedRoles && isRoleEvent(entry) && entry.Role && !req.managedRoles.includes(entry.Role)) return res.sendStatus(403);
   const { EffectiveDate, Role, Category, Title, Detail } = req.body;
   if (Category && !ACHIEVEMENT_CATEGORIES.has(Category)) return res.status(400).json({ error: "Unsupported achievement category." });
   if (isRoleEvent(entry) && Role !== undefined && !PERSONNEL_ROLES.has(Role)) return res.status(400).json({ error: "A valid role is required for a role update." });
   try {
     await model.sequelize.transaction(async (transaction) => {
+      await lockManagedMember(req, context.member.id, transaction);
       await entry.update({
         EffectiveDate: EffectiveDate ? new Date(EffectiveDate) : entry.EffectiveDate,
         Role: Role ?? entry.Role, Category: Category ?? entry.Category,
         Title: Title?.trim?.() ?? entry.Title, Detail: Detail?.trim?.() ?? entry.Detail,
       }, { transaction });
-      if (isRoleEvent(entry)) await syncCurrentPersonnelRole(model, context.member.id, transaction);
+      if (isRoleEvent(entry)) await syncCurrentPersonnelRole(model, context.member.id, transaction, req.managedRoles);
     });
     res.status(200).json(entry);
   } catch (error) { res.status(400).json({ error: "A valid effective date is required." }); }
@@ -260,9 +282,10 @@ exports.updateHistory = asyncHandler(async (req, res) => {
 exports.deleteHistory = asyncHandler(async (req, res) => {
   const context = await getTimelineMember(req, res);
   if (!context) return;
-  if (!canManageHistory(context.requester)) return res.status(403).json({ error: "Only senior managers can manage personnel history." });
+  if (!canManageHistory(context, req)) return res.status(403).json({ error: "You cannot manage history for this account." });
   const entry = await model.personnelHistory.findOne({ where: { id: req.params.entryId, FK_Personnel: context.member.id, FK_Lab: context.member.FK_Lab } });
   if (!entry) return res.status(404).json({ error: "History entry not found." });
+  if (req.managedRoles && isRoleEvent(entry) && entry.Role && !req.managedRoles.includes(entry.Role)) return res.sendStatus(403);
   if (isRoleEvent(entry)) {
     const roleEventCount = await model.personnelHistory.count({
       where: {
@@ -274,8 +297,9 @@ exports.deleteHistory = asyncHandler(async (req, res) => {
     if (roleEventCount <= 1) return res.status(400).json({ error: "A member must retain at least one role-history entry." });
   }
   await model.sequelize.transaction(async (transaction) => {
+    await lockManagedMember(req, context.member.id, transaction);
     await entry.destroy({ transaction });
-    if (isRoleEvent(entry)) await syncCurrentPersonnelRole(model, context.member.id, transaction);
+    if (isRoleEvent(entry)) await syncCurrentPersonnelRole(model, context.member.id, transaction, req.managedRoles);
   });
   res.status(204).send();
 });
@@ -288,7 +312,10 @@ exports.delete = asyncHandler(async (req, res) => {
   if (!Number.isInteger(personnelId) || personnelId <= 0) {
     return res.status(400).json({ error: "Valid personnel ID is required." });
   }
-  const personnel = await retirePersonnel(model, personnelId, { actorId: req.userData?.id || null });
+  const personnel = await retirePersonnel(model, personnelId, {
+    actorId: req.userData?.id || null,
+    eligibility: req.labScope ? { FK_Lab: req.labScope, Role: { [Op.in]: req.managedRoles } } : undefined,
+  });
   if (!personnel) return res.status(404).json({ error: "Personnel record not found." });
 
 

@@ -1,3 +1,5 @@
+const manage = require("../middleware/labManagement");
+const admin = require("../middleware/admin");
 const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
@@ -30,7 +32,7 @@ const LabController = require("../controllers/lab");
  *       200:
  *         description: Lab created
  */
-router.post("/add", checkAuth, LabController.create);
+router.post("/add", checkAuth, admin, LabController.create);
 
 /**
  * @swagger
@@ -73,7 +75,7 @@ router.get("/", checkAuth, LabController.search);
  *       200:
  *         description: Lab updated
  */
-router.post("/", checkAuth, LabController.update);
+router.post("/", checkAuth, manage("lab"), LabController.update);
 
 /**
  * @swagger
@@ -93,6 +95,6 @@ router.post("/", checkAuth, LabController.update);
  *       200:
  *         description: Lab deleted
  */
-router.delete("/", checkAuth, LabController.delete);
+router.delete("/", checkAuth, admin, LabController.delete);
 
 module.exports = router;

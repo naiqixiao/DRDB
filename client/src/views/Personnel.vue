@@ -394,7 +394,7 @@
                 <v-select v-model="editedHistory.Category" :items="achievementCategories" label="Category" clearable variant="outlined" density="compact"></v-select>
               </v-col>
               <v-col v-if="editedHistory.EventType === 'role_changed'" cols="12" md="6">
-                <v-select v-model="editedHistory.Role" :items="roleOptions.allRoles" label="New role *" :rules="getRules('required')" variant="outlined" density="compact"></v-select>
+                <v-select v-model="editedHistory.Role" :items="availableRoles" label="New role *" :rules="getRules('required')" variant="outlined" density="compact"></v-select>
               </v-col>
               <v-col cols="12">
                 <v-text-field v-model="editedHistory.Title" :label="editedHistory.EventType === 'achievement_note' ? 'Achievement title *' : 'Title (optional)'" :rules="editedHistory.EventType === 'achievement_note' ? getRules('required') : []" variant="outlined" density="compact"></v-text-field>
@@ -480,7 +480,6 @@ export default {
       roleOptions: {
         allRoles: ["Admin", "PI", "Lab manager", "PostDoc", "GradStudent", "RA", "Staff", "Undergrad"],
         fullRoles: ["PostDoc", "PI", "GradStudent", "Undergrad", "RA", "Lab manager", "Staff"],
-        limitedRoles: ["PostDoc", "GradStudent", "Undergrad", "RA", "Staff"]
       }
     };
   },
@@ -528,36 +527,22 @@ export default {
     },
 
     availableRoles() {
-      const role = this.store.role;
-      if (['Admin', 'PI', 'Lab manager'].includes(role)) {
-        return this.roleOptions.fullRoles;
-      }
-      if (['PostDoc', 'GradStudent'].includes(role)) {
-        return ["RA", "Staff", "Undergrad"];
-      }
-      return this.roleOptions.limitedRoles;
+      if (this.store.role === 'Admin') return this.roleOptions.allRoles;
+      if (['PI', 'Lab manager'].includes(this.store.role)) return this.roleOptions.fullRoles;
+      if (['GradStudent', 'PostDoc'].includes(this.store.role)) return ['RA', 'Undergrad'];
+      return [];
     },
 
     canAddPersonnel() {
-      const role = this.store.role;
-      return ['Admin', 'PI', 'PostDoc', 'GradStudent', 'Lab manager'].includes(role);
+      return this.availableRoles.length > 0;
     },
 
     canEditPersonnel() {
-      if (!this.currentPersonnel.id) return false;
-      const role = this.store.role;
-      if (this.currentPersonnel.id == this.store.userID) return true;
-      if (['Admin', 'PI', 'Lab manager'].includes(role)) return true;
-      if (['PostDoc', 'GradStudent'].includes(role) && ['RA', 'Staff', 'Undergrad'].includes(this.currentPersonnel.Role)) return true;
-      return false;
+      return this.canManageStatus(this.currentPersonnel);
     },
 
     canDeletePersonnel() {
-      if (!this.currentPersonnel.id) return false;
-      const role = this.store.role;
-      if (['Admin', 'PI', 'Lab manager'].includes(role)) return true;
-      if (['PostDoc', 'GradStudent'].includes(role) && ['RA', 'Staff', 'Undergrad'].includes(this.currentPersonnel.Role)) return true;
-      return false;
+      return this.canEditPersonnel;
     },
 
     canViewStats() {
@@ -569,7 +554,7 @@ export default {
     },
 
     canManageHistory() {
-      return ['Admin', 'PI', 'Lab manager'].includes(this.store.role);
+      return this.canEditPersonnel;
     },
 
     visibleHistoryEntries() {
@@ -598,11 +583,8 @@ export default {
     },
 
     canManageStatus(item) {
-      const role = this.store.role;
-      if (item.id == this.store.userID) return true;
-      if (['Admin', 'PI', 'Lab manager'].includes(role)) return true;
-      if (['PostDoc', 'GradStudent'].includes(role) && ['RA', 'Staff', 'Undergrad'].includes(item.Role)) return true;
-      return false;
+      return !!item?.id && (this.store.role === 'Admin' ||
+        (this.availableRoles.includes(item.Role) && item.FK_Lab == this.store.lab));
     },
 
     getRules(ruleName) {

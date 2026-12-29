@@ -1,4 +1,5 @@
 require("dotenv").config({ path: require("path").join(__dirname, ".env") });
+require("./api/services/sessionToken").secret("JWT_KEY");
 require("./api/services/aiSettings").initialize();
 // Must run before ./app (and therefore config/general.js) so saved database
 // overrides land in process.env before Sequelize is created.
@@ -27,6 +28,10 @@ server.on('connection', connection => {
 // Do not accept traffic or start scheduled jobs until required migrations pass.
 schemaReady
   .then(() => {
+    const purge = () => require("./api/services/systemMigrationService").purgeExpiredArchives()
+      .catch(() => console.error("Migration archive expiry failed"));
+    purge();
+    setInterval(purge, 3600000).unref();
     server.listen(port, function () {
       console.log("Listening to port " + port);
     });

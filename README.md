@@ -140,6 +140,23 @@ A new reply after resolution creates a **Follow-up after resolved** item.
 
 ## What remains under your lab’s control?
 
+Graduate students and postdocs can create, duplicate and edit studies in their own lab, including
+changing study status. They can add or remove experimenters from either the study
+or personnel screen when both records belong to their lab. Only PIs, lab managers and Admins can delete studies.
+
+Graduate students and postdocs can also invite, edit, activate, deactivate and
+retire RAs and undergraduates in their own lab. They can manage those members’
+history and change roles between RA and Undergrad. Other roles and transfers
+require a lab leader or system Admin.
+
+PIs and lab managers can manage their own lab’s personnel, role history,
+studies, experimenter assignments, rooms, email templates, automation and
+Google account. DRDB checks the signed-in person's current lab and role on
+the server. Use **Personnel → Add Member** to invite a team member. Ask a system
+Admin to handle accounts that hold or previously held the Admin role, lab
+transfers, new labs and system-wide settings. Only designated migration
+administrators can import or export the entire system.
+
 | Decision | What to review before using real records |
 | --- | --- |
 | Hosting and access | Choose where the database runs with your institution. Assign roles and study access, and review them when staff change. |
@@ -629,9 +646,11 @@ notepad .env
 
 Save with **File → Save**. The filename must stay `.env`, not `.env.txt`.
 
-Replace the text after `=` on these three lines with **three different random
-values**, each at least 32 characters, using only letters and numbers. A password
-manager can generate and store them.
+Generate independent random database passwords of at least 32 alphanumeric
+characters. Inject `JWT_KEY` from your secrets manager into the environment of
+the process running Compose. Generate 32 cryptographically random bytes and
+encode them as 64 hexadecimal characters. DRDB refuses to start without a
+valid key. See the [security rollout guide](SECURITY_ROLLOUT.md).
 
 | Setting | What it does |
 |---|---|
@@ -717,7 +736,7 @@ problem.** They can erase your database. See
 | `docker` is not recognized or `command not found` | Finish installing Docker Desktop, then close and reopen Terminal or PowerShell. |
 | `Cannot connect to the Docker daemon` | Open Docker Desktop and wait for its engine to start. |
 | `no configuration file provided` | You are in the wrong folder. Repeat step 3 and check that `ls` lists `docker-compose.yml`. |
-| An error asks you to set `DB_PASS`, `DB_ROOT_PASS`, or `JWT_KEY` | Check that `.env` is saved in the DRDB folder with those values filled in, and is not named `.env.txt`. |
+| An error asks you to set `DB_PASS`, `DB_ROOT_PASS`, or `JWT_KEY` | Check database passwords and the secret injection for the Compose process. |
 | Port 8080 is already in use | In `.env`, set `HTTP_PORT=8081` and both `FRONTEND_URL` and `URL` to `http://localhost:8081`. Run `docker compose up -d` and open `http://localhost:8081`. |
 | Browser cannot connect | Run `docker compose ps`. If services are missing or stopped, run `docker compose up -d`. |
 | A service keeps restarting or the database is unhealthy | Run `docker compose logs --tail=50 database backend frontend` and ask IT for help. Remove participant details and secrets before sharing logs. |
@@ -811,9 +830,9 @@ Credentials and tokens are kept in persistent Docker storage. Keep them, and
 
 ### 5. Connect each lab
 
-1. Sign in to DRDB as an **Admin** and open **Settings**.
-2. Click **Setup Google Account** (lab email) or **Setup Admin Account** (admin
-   email), and sign in with the intended Google account.
+1. Sign in to the intended lab as a PI, lab manager or Admin and open **Settings**.
+2. Select **Setup Google Account** and sign in with the lab account. Only an
+   Admin can connect the separate system account through **Setup Admin**.
 3. When the redirect URI is registered, the code returns to DRDB automatically
    and the window closes. Otherwise, copy the code shown and paste it into the
    dialog.
@@ -1140,11 +1159,12 @@ only come from a prior backup.
 
 ### Full system migration
 
-An active **Admin** can open **Settings → System Migration** to export an
-encrypted `.drdb-migration` archive or import one into a new deployment. The
-archive contains the full database, branding uploads, and Google OAuth
-credentials and tokens, so it holds participant data and secrets: store the
-archive and its passphrase separately in approved secure storage.
+Only active Admins granted migration access by the deployment can use
+**Settings → System Migration**. Configure the server-side migration key,
+super-admin IDs and alert webhook using the [security rollout guide](SECURITY_ROLLOUT.md).
+Archives include participant data and password hashes. Google OAuth files
+and local AI and database configuration stay on their respective servers.
+Use the source migration key from secure storage for import.
 
 Database connection settings stay local to each deployment. Export excludes
 `data/db-settings.json`, and import preserves the destination's running and
@@ -1154,7 +1174,7 @@ pending destination change.
 
 Importing replaces the current system. It requires typing `REPLACE THIS SYSTEM`,
 puts DRDB in maintenance mode, and saves a pre-import backup in the backend's
-persistent `app_data/migration-backups` directory. Afterwards, sign in with an
+persistent `app_data/migration-backups` directory. The destination key encrypts this backup. Hourly cleanup removes it after 24 hours. Afterwards, sign in with an
 account from the imported system. Google may ask labs to reconnect if the public
 address changed. The backend image includes the MariaDB client this feature
 needs; rebuild the backend after upgrading to a release that contains it.
@@ -1189,7 +1209,7 @@ are alternatives, not merged. Process environment variables take precedence.
 Defaults are in `server/config/general.js`.
 
 ```env
-JWT_KEY=your_jwt_secret
+# Inject JWT_KEY from a secrets manager (32 random bytes as 64 hex characters).
 DB_NAME=DRDB
 DB_USER=root
 DB_PASS=your_db_password

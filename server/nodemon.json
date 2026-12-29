@@ -1,8 +1,5 @@
 {
-    "env": {
-        "JWT_KEY": "secret"
-    },
-    "ignore": [
-        "api/realtimeUpdate/*.json"
-    ]
+  "ignore": [
+    "api/realtimeUpdate/*.json"
+  ]
 }

@@ -1,3 +1,4 @@
+const manage = require("../middleware/labManagement");
 const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
@@ -108,7 +109,7 @@ router.get("/studyStats", checkAuth, StudyController.studyStats);
  *       401:
  *         description: Authentication failed
  */
-router.post("/add", checkAuth, StudyController.create);
+router.post("/add", checkAuth, manage("studyCreate"), StudyController.create);
 
 /**
  * @swagger
@@ -139,7 +140,7 @@ router.post("/add", checkAuth, StudyController.create);
  *       401:
  *         description: Authentication failed
  */
-router.post("/", checkAuth, StudyController.update);
+router.post("/", checkAuth, manage("study"), StudyController.update);
 
 /**
  * @swagger
@@ -162,6 +163,6 @@ router.post("/", checkAuth, StudyController.update);
  *       401:
  *         description: Authentication failed
  */
-router.delete("/", checkAuth, StudyController.delete);
+router.delete("/", checkAuth, manage("study"), StudyController.delete);
 
 module.exports = router;

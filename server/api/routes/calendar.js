@@ -1,3 +1,4 @@
+const manage = require("../middleware/labManagement");
 const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
@@ -97,6 +98,6 @@ router.delete("/", checkAuth, oAuth2, CalController.delete);
  *       200:
  *         description: Secondary calendar created
  */
-router.post('/createSecondaryCalendar', checkAuth, oAuth2, CalController.createSecondaryCalendar);
+router.post('/createSecondaryCalendar', checkAuth, manage("google"), oAuth2, CalController.createSecondaryCalendar);
 
 module.exports = router;

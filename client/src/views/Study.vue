@@ -369,7 +369,7 @@
                 :prepend-icon="currentStudy.Completed ? 'mdi-restore' : 'mdi-check-all'"
                 class="text-none font-weight-bold"
                 @click.stop="changeStudyStatus(currentStudy)"
-                :disabled="!canManageStudyStatus(currentStudy)"
+                :disabled="!canEditStudy"
               >
                 {{ currentStudy.Completed ? "Mark In Progress" : "Mark Completed" }}
               </v-btn>
@@ -391,7 +391,7 @@
                 prepend-icon="mdi-delete"
                 class="text-none font-weight-bold"
                 @click.stop="deleteStudy"
-                :disabled="!canEditStudy"
+                :disabled="!canDeleteStudy"
               >
                 Delete
               </v-btn>
@@ -1851,17 +1851,12 @@ export default {
     },
 
     canCreateStudy() {
-      const role = this.store.role;
-      return ["Admin", "PI", "PostDoc", "GradStudent", "Lab manager"].includes(role);
+      return ["Admin", "PI", "Lab manager", "GradStudent", "PostDoc"].includes(this.store.role);
     },
 
     canEditStudy() {
-      if (!this.currentStudy.id || !this.currentStudy.PointofContact) return false;
-      const role = this.store.role;
-      return (
-        this.currentStudy.PointofContact.id == this.store.userID ||
-        ["Admin", "PI", "Lab manager", "PostDoc", "GradStudent"].includes(role)
-      );
+      return !!this.currentStudy?.id && this.canCreateStudy &&
+        (this.store.role === "Admin" || this.currentStudy.FK_Lab == this.store.lab);
     },
 
     canViewProgress() {
@@ -1869,10 +1864,12 @@ export default {
       return ["Admin", "PI", "PostDoc", "GradStudent", "Lab manager"].includes(role);
     },
 
+    canDeleteStudy() {
+      return this.canEditStudy && ["Admin", "PI", "Lab manager"].includes(this.store.role);
+    },
+
     canDuplicateStudy() {
-      if (!this.currentStudy || !this.currentStudy.id) return false;
-      const role = this.store.role;
-      return ["Admin", "PI", "Lab manager", "GradStudent", "PostDoc"].includes(role);
+      return this.canEditStudy;
     },
 
     kpiTotalRecruited() {
@@ -1988,15 +1985,6 @@ export default {
       if (this.$route.params.id) {
         this.$router.replace({ name: "Study management" });
       }
-    },
-
-    canManageStudyStatus(item) {
-      if (!item.PointofContact) return false;
-      const role = this.store.role;
-      return (
-        item.PointofContact.id == this.store.userID ||
-        ["Admin", "PI", "Lab manager"].includes(role)
-      );
     },
 
     async fetchStudyProgress() {

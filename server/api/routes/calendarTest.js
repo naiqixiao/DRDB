@@ -1,3 +1,4 @@
+const admin = require("../middleware/admin");
 const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
@@ -47,7 +48,7 @@ const MOCK = {
  */
 router.post(
   "/create",
-  checkAuth,
+  checkAuth, admin,
   oAuth2,
   asyncHandler(async (req, res) => {
     const dateTime =
@@ -115,7 +116,7 @@ router.post(
  */
 router.patch(
   "/update",
-  checkAuth,
+  checkAuth, admin,
   oAuth2,
   asyncHandler(async (req, res) => {
     if (!req.body.eventId) {
@@ -182,7 +183,7 @@ router.patch(
  */
 router.delete(
   "/delete",
-  checkAuth,
+  checkAuth, admin,
   oAuth2,
   asyncHandler(async (req, res) => {
     if (!req.query.eventId) {

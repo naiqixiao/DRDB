@@ -32,7 +32,7 @@ function isRoleEvent(entry) {
   return ["joined", "role_changed"].includes(entry.EventType);
 }
 
-async function syncCurrentPersonnelRole(model, personnelId, transaction) {
+async function syncCurrentPersonnelRole(model, personnelId, transaction, allowedRoles) {
   const latestRoleEntry = await model.personnelHistory.findOne({
     where: {
       FK_Personnel: personnelId,
@@ -44,6 +44,10 @@ async function syncCurrentPersonnelRole(model, personnelId, transaction) {
   });
 
   if (!latestRoleEntry || !PERSONNEL_ROLES.has(latestRoleEntry.Role)) return null;
+  // Backdating or removing an entry can bring a previous role back into effect.
+  if (allowedRoles && !allowedRoles.includes(latestRoleEntry.Role)) {
+    throw Object.assign(new Error("You cannot restore this personnel role."), { status: 403 });
+  }
   await model.personnel.update({ Role: latestRoleEntry.Role }, { where: { id: personnelId }, transaction });
   return latestRoleEntry;
 }

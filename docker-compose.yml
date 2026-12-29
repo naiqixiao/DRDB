@@ -33,7 +33,10 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3000
-      JWT_KEY: ${JWT_KEY:?Set JWT_KEY in .env}
+      JWT_KEY: ${JWT_KEY:?Inject JWT_KEY from your secrets manager}
+      MIGRATION_KEY: ${MIGRATION_KEY:-}
+      MIGRATION_SUPER_ADMIN_IDS: ${MIGRATION_SUPER_ADMIN_IDS:-}
+      MIGRATION_ALERT_URL: ${MIGRATION_ALERT_URL:-}
       FAMILY_EMAIL_TRACKING_LABS: ${FAMILY_EMAIL_TRACKING_LABS:-}
       DB_HOST: database
       DB_NAME: DRDB

@@ -454,6 +454,9 @@ exports.updateSetting = asyncHandler(async (req, res) => {
     return res.status(200).json(setting);
   }
 
+  if (!normalizedKey.startsWith("labsettings_") && !/^LabEmailBranding_/i.test(SettingKey) &&
+      !await isAdminRequester(req)) return res.status(403).json({ message: "Administrator required." });
+
   if (normalizedKey.startsWith("labsettings_")) {
     const labId = parsePositiveInt(SettingKey.slice("LabSettings_".length));
     const requester = await reengagement.getRequester(req.userData?.id);

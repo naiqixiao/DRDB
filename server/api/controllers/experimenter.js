@@ -16,8 +16,8 @@ exports.updateExperimenters = asyncHandler(async (req, res) => {
 
   try {
     const assignedExperimenters = await model.sequelize.transaction(async (transaction) => {
-      const study = await model.study.findByPk(studyId, { transaction });
-      if (!study) throw new Error("Study not found.");
+      const study = await model.study.findByPk(studyId, { transaction, lock: true });
+      if (!study || (req.labScope && study.FK_Lab !== req.labScope)) throw new Error("Study not found.");
 
       const priorAssignments = await model.experimenter.findAll({ where: { FK_Study: studyId }, transaction });
       const priorIds = new Set(priorAssignments.map((assignment) => assignment.FK_Experimenter));
@@ -82,8 +82,8 @@ exports.updateStudies = asyncHandler(async (req, res) => {
   }
   try {
     const assignedStudies = await model.sequelize.transaction(async (transaction) => {
-      const member = await model.personnel.findByPk(personnelId, { transaction });
-      if (!member) throw new Error("Personnel record not found.");
+      const member = await model.personnel.findByPk(personnelId, { transaction, lock: true });
+      if (!member || (req.labScope && member.FK_Lab !== req.labScope)) throw new Error("Personnel record not found.");
       const priorAssignments = await model.experimenter.findAll({ where: { FK_Experimenter: personnelId }, transaction });
       const priorIds = new Set(priorAssignments.map((assignment) => assignment.FK_Study));
       const requestedIds = [...new Set(studies.map((study) => Number(study.FK_Study)).filter(Number.isInteger))];

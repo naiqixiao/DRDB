@@ -18,6 +18,7 @@ exports.create = asyncHandler(async (req, res) => {
 
 exports.search = asyncHandler(async (req, res) => {
   const labId = req.query.labId;
+  if (req.userData.role !== "Admin" && Number(labId) !== req.userData.lab) return res.sendStatus(403);
 
   try {
     const testingRooms = await model.testingRoom.findAll({
@@ -35,7 +36,7 @@ exports.update = asyncHandler(async (req, res) => {
 
   try {
     const testingRoom = await model.testingRoom.update(testingRoomInfo, {
-      where: { id: testingRoomInfo.id },
+      where: { id: testingRoomInfo.id, ...(req.labScope && { FK_Lab: req.labScope }) },
     });
 
     res.status(200).send(testingRoom);
@@ -52,7 +53,7 @@ exports.delete = asyncHandler(async (req, res) => {
 
   try {
     await model.testingRoom.update({ voided: 1 }, {
-      where: { id: testingRoomInfo.id },
+      where: { id: testingRoomInfo.id, ...(req.labScope && { FK_Lab: req.labScope }) },
     });
 
     res

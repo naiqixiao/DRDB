@@ -4,7 +4,7 @@
 
         <div class="d-flex flex-wrap" style="gap: 16px;">
             <!-- Add New Room Card -->
-            <div class="room-card room-card-add" @click="createTestingRoom" :class="{ disabled: !labId }">
+            <div v-if="canManageRooms" class="room-card room-card-add" @click="createTestingRoom" :class="{ disabled: !labId }">
                 <div class="room-card-add-inner">
                     <v-icon size="32" color="primary" style="opacity: 0.4">mdi-plus-circle-outline</v-icon>
                     <span class="text-caption text-muted mt-2">Add Room</span>
@@ -44,7 +44,7 @@
                 </div>
 
                 <!-- Actions footer -->
-                <div class="room-actions">
+                <div v-if="canManageRooms" class="room-actions">
                     <v-btn variant="text" size="small" color="primary" density="compact"
                         prepend-icon="mdi-pencil-outline" @click="editTestingRoom(room, index)">Edit</v-btn>
                     <v-btn variant="text" size="small" color="error" density="compact"
@@ -131,6 +131,12 @@ export default {
             validTestRoom: false,
             testingRoomIndex: null,
         };
+    },
+    computed: {
+        canManageRooms() {
+            return this.store.role === "Admin" ||
+                (["PI", "Lab manager"].includes(this.store.role) && this.labId == this.store.lab);
+        },
     },
     methods: {
         roomColor(index) {

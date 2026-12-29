@@ -1,3 +1,4 @@
+const admin = require("../middleware/admin");
 const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
@@ -109,7 +110,7 @@ const TEMPLATE_CATALOG = [
  */
 router.get(
   "/templates",
-  checkAuth,
+  checkAuth, admin,
   asyncHandler(async (req, res) => {
     res.json(TEMPLATE_CATALOG);
   })
@@ -138,7 +139,7 @@ router.get(
  */
 router.get(
   "/render/:templateId",
-  checkAuth,
+  checkAuth, admin,
   asyncHandler(async (req, res) => {
     const { templateId } = req.params;
 
@@ -291,7 +292,7 @@ router.get(
  */
 router.post(
   "/send",
-  checkAuth,
+  checkAuth, admin,
   asyncHandler(async (req, res) => {
     const { to, cc, bcc, subject, htmlBody } = req.body;
 

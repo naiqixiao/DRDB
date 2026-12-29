@@ -130,6 +130,7 @@ test.each([
 });
 
 test("generic writes cannot modify operations keys, including a matching stored key", async () => {
+  model.personnel.findByPk.mockResolvedValue({ Role: "Admin", Active: true, Retired: false });
   const update = jest.fn();
   model.systemSetting.findOrCreate.mockResolvedValue([{ SettingKey: "FamilyEmailTrackingLabs", update }, false]);
   const res = { sendStatus: jest.fn() };
@@ -153,6 +154,7 @@ test("admin policy writes are audited only after transaction success", async () 
 });
 
 test("invitation preferences are protected on input and after database lookup", async () => {
+  model.personnel.findByPk.mockResolvedValue({ Role: "Admin", Active: true, Retired: false });
   const update = jest.fn();
   model.systemSetting.findOrCreate.mockResolvedValue([{ SettingKey: "LabInvitationOpenings_2", update }, false]);
   const res = { sendStatus: jest.fn() };

@@ -15,7 +15,7 @@ const TAG_LENGTH = 16;
 const HEADER_LENGTH = MAGIC.length + SALT_LENGTH + IV_LENGTH;
 const FORMAT_VERSION = 1;
 const MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB
-const RUNTIME_DIRS = ["api/google/general", "api/google/labs", "api/uploads", "data"];
+const RUNTIME_DIRS = ["api/uploads", "data"];
 let busy = false;
 let maintenanceMode = false;
 
@@ -60,7 +60,7 @@ function databaseClient(dump) {
     ? (dump ? "mysqldump" : "mysql")
     : (dump ? "mariadb-dump" : "mariadb");
   // Both client families read MYSQL_PWD. Keep credentials out of argv.
-  const env = { ...process.env, MYSQL_PWD: process.env.DB_PASS || "" };
+  const env = { PATH: process.env.PATH, MYSQL_PWD: process.env.DB_PASS || "" };
 
   // Match Sequelize's TCP connection even when the host is localhost.
   const args = ["--protocol=TCP", "-h", process.env.DB_HOST || "localhost",
@@ -74,7 +74,7 @@ async function dumpDatabase(destination) {
   const { command, args, env } = databaseClient(true);
   args.unshift("--single-transaction", "--routines", "--events", "--triggers", "--hex-blob", "--add-drop-table", "--default-character-set=utf8mb4");
   const child = spawn(command, args, { env, stdio: ["ignore", "pipe", "pipe"] });
-  const output = fs.createWriteStream(destination, { mode: 0o600 });
+  const output = fs.createWriteStream(destination, { mode: 0o600, flags: "wx" });
   let stderr = "";
   child.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
   await Promise.all([
@@ -127,6 +127,7 @@ async function runtimeEntries(directory, relative) {
   // Deployment-local files must neither travel in exports nor be removed or
   // overwritten by imports, including archives made before this exclusion.
   return entries.filter(entry => entry !== "migration-backups" &&
+    entry !== "ai-settings.json" && !entry.startsWith("ai-settings.json.") &&
     entry !== "db-settings.json" && !entry.startsWith("db-settings.json."));
 }
 
@@ -153,7 +154,7 @@ function makeManifest(databaseHash, runtimeFiles) {
     createdAt: new Date().toISOString(),
     database: { file: "database.sql", sha256: databaseHash },
     runtimeFiles,
-    notes: "Contains participant data, password hashes, and Google credentials/tokens.",
+    notes: "Contains participant data and password hashes. Google OAuth directories excluded.",
   };
 }
 
@@ -162,7 +163,7 @@ async function encrypt(source, destination, passphrase) {
   const iv = crypto.randomBytes(IV_LENGTH);
   const key = await new Promise((resolve, reject) => crypto.scrypt(passphrase, salt, 32, (error, value) => error ? reject(error) : resolve(value)));
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-  const output = fs.createWriteStream(destination, { mode: 0o600 });
+  const output = fs.createWriteStream(destination, { mode: 0o600, flags: "wx" });
   output.write(Buffer.concat([MAGIC, salt, iv]));
   await pipeline(fs.createReadStream(source), cipher, output, { end: false });
   await new Promise((resolve, reject) => output.end(cipher.getAuthTag(), (error) => error ? reject(error) : resolve()));
@@ -184,7 +185,7 @@ async function decrypt(source, destination, passphrase) {
   const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAuthTag(tag);
   try {
-    await pipeline(fs.createReadStream(source, { start: HEADER_LENGTH, end: stat.size - TAG_LENGTH - 1 }), decipher, fs.createWriteStream(destination, { mode: 0o600 }));
+    await pipeline(fs.createReadStream(source, { start: HEADER_LENGTH, end: stat.size - TAG_LENGTH - 1 }), decipher, fs.createWriteStream(destination, { mode: 0o600, flags: "wx" }));
   } catch (error) {
     throw new Error("Could not decrypt migration archive. Check the passphrase and file integrity.");
   }
@@ -197,15 +198,14 @@ async function createExport(passphrase) {
   const work = await fsp.mkdtemp(path.join(os.tmpdir(), "drdb-export-"));
   try {
     await pauseJobsForMigration();
-    const databasePath = path.join(work, "database.sql");
-    await dumpDatabase(databasePath);
-    await copyRuntime(work);
-    const manifest = makeManifest(await sha256(databasePath), await fileIndex(path.join(work, "runtime")));
-    await fsp.writeFile(path.join(work, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600 });
-    const tarPath = path.join(work, "migration.tar.gz");
-    await run("tar", ["-czf", tarPath, "-C", work, "manifest.json", "database.sql", "runtime"]);
-    const output = path.join(os.tmpdir(), `drdb-migration-${Date.now()}.drdb-migration`);
-    await encrypt(tarPath, output, passphrase);
+    const output = path.join(os.tmpdir(), `drdb-migration-${crypto.randomUUID()}.drdb-migration`);
+    try {
+      await packageSnapshot(work, output, passphrase);
+    } catch (error) {
+      await removeTemporaryFile(output);
+      throw error;
+    }
+    setTimeout(() => removeTemporaryFile(output).catch(() => console.error("Expired export cleanup failed")), 3600000).unref();
     return output;
   } finally {
     await fsp.rm(work, { recursive: true, force: true });
@@ -247,11 +247,35 @@ async function validateExtracted(work) {
   return manifest;
 }
 
-async function createPreImportBackup(destination) {
-  await fsp.mkdir(destination, { recursive: true, mode: 0o700 });
-  await dumpDatabase(path.join(destination, "database.sql"));
-  await copyRuntime(destination);
-  await fsp.writeFile(path.join(destination, "README.txt"), "Pre-import backup created automatically by DRDB. Restore with administrator assistance.\n", { mode: 0o600 });
+async function packageSnapshot(work, output, passphrase) {
+  await fsp.mkdir(work, { recursive: true, mode: 0o700 });
+  const databasePath = path.join(work, "database.sql");
+  await dumpDatabase(databasePath);
+  await copyRuntime(work);
+  const manifest = makeManifest(await sha256(databasePath), await fileIndex(path.join(work, "runtime")));
+  await fsp.writeFile(path.join(work, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600 });
+  const tarPath = path.join(work, "migration.tar.gz");
+  await run("tar", ["-czf", tarPath, "-C", work, "manifest.json", "database.sql", "runtime"]);
+  await encrypt(tarPath, output, passphrase);
+}
+
+async function purgeExpiredArchives() {
+  const dir = runtimeSource("data/migration-backups");
+  // Catch encrypted exports left behind after a worker restart.
+  const temp = os.tmpdir();
+  for (const entry of await fsp.readdir(temp, { withFileTypes: true })) {
+    if (!entry.isFile() || !/^drdb-migration-[0-9a-f-]{36}\.drdb-migration$/.test(entry.name)) continue;
+    const file = path.join(temp, entry.name);
+    const stat = await fsp.lstat(file).catch(() => null);
+    if (stat && (!process.getuid || stat.uid === process.getuid()) &&
+        Date.now() - stat.mtimeMs >= 3600000) await removeTemporaryFile(file);
+  }
+  if (!fs.existsSync(dir)) return;
+  for (const entry of await fsp.readdir(dir, { withFileTypes: true })) {
+    if (!entry.isFile() || !/^rollback-[0-9a-f-]{36}\.drdb-migration$/.test(entry.name)) continue;
+    const file = path.join(dir, entry.name);
+    if (Date.now() - (await fsp.stat(file)).mtimeMs >= 86400000) await removeTemporaryFile(file);
+  }
 }
 
 async function replaceRuntime(work) {
@@ -270,6 +294,9 @@ async function replaceRuntime(work) {
 }
 
 async function importArchive(archive, passphrase) {
+  const { secret } = require("./sessionToken");
+  const rollbackKey = secret("MIGRATION_KEY");
+  if (rollbackKey.equals(secret("JWT_KEY"))) throw new Error("Separate migration key required");
   if (busy) throw new Error("Another migration is already in progress.");
   busy = true;
   maintenanceMode = true;
@@ -286,8 +313,10 @@ async function importArchive(archive, passphrase) {
     }
     await run("tar", ["-xzf", tarPath, "-C", work, "--no-same-owner", "--no-same-permissions"]);
     const manifest = await validateExtracted(work);
-    const backup = path.join(runtimeSource("data"), "migration-backups", new Date().toISOString().replace(/[:.]/g, "-"));
-    await createPreImportBackup(backup);
+    const directory = runtimeSource("data/migration-backups");
+    await fsp.mkdir(directory, { recursive: true, mode: 0o700 });
+    const backup = path.join(directory, `rollback-${crypto.randomUUID()}.drdb-migration`);
+    await packageSnapshot(path.join(work, "rollback"), backup, rollbackKey.toString("hex"));
     await restoreDatabase(path.join(work, "database.sql"));
     await replaceRuntime(work);
     return { message: "Migration imported successfully.", createdAt: manifest.createdAt, preImportBackup: backup };
@@ -301,4 +330,4 @@ async function importArchive(archive, passphrase) {
 
 async function removeTemporaryFile(file) { await fsp.rm(file, { force: true }); }
 
-module.exports = { MAX_ARCHIVE_BYTES, createExport, importArchive, isBusy, isMaintenanceMode, isValidPassphrase, removeTemporaryFile, saveUpload };
+module.exports = { purgeExpiredArchives, MAX_ARCHIVE_BYTES, createExport, importArchive, isBusy, isMaintenanceMode, isValidPassphrase, removeTemporaryFile, saveUpload };

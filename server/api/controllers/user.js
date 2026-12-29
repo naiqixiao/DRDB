@@ -1,6 +1,6 @@
 const model = require("../models/DRDB");
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
+const sessions = require("../services/sessionToken");
 const crypto = require("crypto");
 const asyncHandler = require("express-async-handler");
 const fs = require("fs");
@@ -114,6 +114,9 @@ exports.signup = asyncHandler(async (req, res) => {
       },
     });
 
+    if (req.labScope && personnel && (personnel.FK_Lab !== req.labScope || !req.managedRoles.includes(personnel.Role))) {
+      return res.sendStatus(403);
+    }
     if (personnel && !personnel.Retired) {
       return res.status(400).send({
         message: "The entered information (Email or CalendarID) already exists in the system.\nPlease double check or enter new information.",
@@ -133,7 +136,7 @@ exports.signup = asyncHandler(async (req, res) => {
         newUser.Active = true;
         newUser.Retired = false;
         const [restored] = await PersonnelModel.update(newUser, {
-          where: { id: personnel.id, Retired: true },
+          where: { id: personnel.id, Retired: true, ...(req.labScope && { FK_Lab: req.labScope, Role: personnel.Role }) },
         });
         if (!restored) return res.status(409).json({ message: "Account already restored." });
       }
@@ -202,6 +205,9 @@ exports.signupBatch = asyncHandler(async (req, res) => {
         }
       });
 
+      if (req.labScope && personnel && (personnel.FK_Lab !== req.labScope || !req.managedRoles.includes(personnel.Role))) {
+        return res.sendStatus(403);
+      }
       if (personnel && !personnel.Retired) {
         // Skip duplicates without sending a second response for the batch.
         continue;
@@ -229,7 +235,7 @@ exports.signupBatch = asyncHandler(async (req, res) => {
           newUser.Active = true;
           newUser.Retired = false;
           const [restored] = await PersonnelModel.update(newUser, {
-            where: { id: personnel.id, Retired: true },
+            where: { id: personnel.id, Retired: true, ...(req.labScope && { FK_Lab: req.labScope, Role: personnel.Role }) },
           });
           if (!restored) continue;
 
@@ -261,6 +267,7 @@ exports.signupBatch = asyncHandler(async (req, res) => {
 exports.login = asyncHandler(async (req, res) => {
 
   const { Email, Password } = req.body;
+  if (typeof Email !== "string" || typeof Password !== "string") return res.sendStatus(400);
   const { PersonnelModel } = getUserModels();
   if (!PersonnelModel) {
     return res.status(500).send({ error: "Personnel model is unavailable." });
@@ -269,7 +276,7 @@ exports.login = asyncHandler(async (req, res) => {
   const personnel = await PersonnelModel.findOne({
     where: {
       Email: Email,
-      Retired: false
+      Active: 1, Retired: false
     },
     include: buildLabInclude(),
   });
@@ -301,16 +308,7 @@ exports.login = asyncHandler(async (req, res) => {
     });
   }
 
-  const token = jwt.sign(
-    {
-      email: personnel.Email,
-      id: personnel.id,
-    },
-    process.env.JWT_KEY,
-    {
-      expiresIn: "2h",
-    }
-  );
+  const token = sessions.issue(personnel);
 
   // The nightly auto-retire job reads LastLogin to find long-dormant accounts.
   // Bookkeeping must never lock someone out of their login, so failures only
@@ -374,6 +372,8 @@ exports.changePassword = asyncHandler(async (req, res) => {
   }
 
   const { Email, Password, newPassword, User } = req.body;
+  if (typeof Email !== "string" || Email.toLowerCase() !== req.userData.email.toLowerCase()) return res.sendStatus(403);
+  if (typeof newPassword !== "string" || !newPassword || newPassword === Password) return res.sendStatus(400);
   const { PersonnelModel } = getUserModels();
   if (!PersonnelModel) {
     return res.status(500).send({ error: "Personnel model is unavailable." });
@@ -382,7 +382,7 @@ exports.changePassword = asyncHandler(async (req, res) => {
   const personnel = await PersonnelModel.findOne({
     where: {
       Email: Email,
-      Retired: false
+      Active: 1, Retired: false
     },
     include: buildLabInclude(),
   });
@@ -407,25 +407,13 @@ exports.changePassword = asyncHandler(async (req, res) => {
   const hashNewPassword = bcrypt.hashSync(newPassword, 10);
 
   try {
-    await PersonnelModel.update(
+    const [changed] = await PersonnelModel.update(
       { Password: hashNewPassword, temporaryPassword: false },
-      {
-        where: {
-          Email: Email,
-        },
-      }
+      { where: { id: req.userData.id, Email: personnel.Email, Password: personnel.Password, Active: 1, Retired: false } }
     );
+    if (changed !== 1) return res.sendStatus(401);
 
-    const token = jwt.sign(
-      {
-        email: personnel.Email,
-        id: personnel.id,
-      },
-      process.env.JWT_KEY,
-      {
-        expiresIn: "2h",
-      }
-    );
+    const token = sessions.issue({ id: personnel.id, Email: personnel.Email, Password: hashNewPassword });
 
     res.status(200).send({
       message: "Password update succsessful!",
@@ -471,6 +459,7 @@ exports.resetPassword = asyncHandler(async (req, res) => {
 
   try {
     const { Email } = req.body;
+    if (typeof Email !== "string" || !Email.trim()) return res.sendStatus(400);
     const personnel = await PersonnelModel.findOne({
       where: {
         Email: Email,

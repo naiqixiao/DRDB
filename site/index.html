@@ -1369,7 +1369,7 @@
         <h3>First run</h3>
         <ol class="steps">
           <li>Download the repository from <a href="https://github.com/naiqixiao/DRDB">GitHub</a> and open a terminal in its folder.</li>
-          <li>Copy <code>.env.example</code> to <code>.env</code> and set three long random values for <code>DB_PASS</code>, <code>DB_ROOT_PASS</code> and <code>JWT_KEY</code>.</li>
+          <li>Copy <code>.env.example</code> to <code>.env</code> and set distinct random database passwords. Inject <code>JWT_KEY</code> from a secrets manager as 32 random bytes encoded in 64 hex characters.</li>
           <li>Run <code>docker compose up --build -d</code>, then open <code>http://localhost:8080</code>.</li>
           <li>Sign in with the administrator account the README gives for new Docker installations, and change its password immediately. Update the lab's details before entering participant records.</li>
         </ol>

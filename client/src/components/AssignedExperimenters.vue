@@ -272,13 +272,7 @@ export default {
     },
     canManageExperimenters() {
       if (!this.studyId) return false;
-      const role = this.store.role;
-      return (
-        this.PointofContactId == this.store.userID ||
-        role === 'Admin' ||
-        role === 'PI' ||
-        role === 'Lab manager'
-      );
+      return ['Admin', 'PI', 'Lab manager', 'GradStudent', 'PostDoc'].includes(this.store.role);
     },
     allMembers() {
       // Combine labMembers with currently assigned experimenters

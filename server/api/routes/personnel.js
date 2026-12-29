@@ -1,3 +1,5 @@
+const manage = require("../middleware/labManagement");
+const admin = require("../middleware/admin");
 const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
@@ -49,7 +51,7 @@ router.get('/activity-report', checkAuth, ActivityReportController.weekly);
  *       200:
  *         description: Personnel created
  */
-router.post("/add", checkAuth, PersonnelController.create);
+router.post("/add", checkAuth, admin, PersonnelController.create);
 
 /**
  * @swagger
@@ -86,9 +88,9 @@ router.get("/", checkAuth, PersonnelController.search);
 router.get("/stats", checkAuth, PersonnelController.getStats);
 
 router.get("/:id/history", checkAuth, PersonnelController.getHistory);
-router.post("/:id/history", checkAuth, PersonnelController.createHistory);
-router.patch("/:id/history/:entryId", checkAuth, PersonnelController.updateHistory);
-router.delete("/:id/history/:entryId", checkAuth, PersonnelController.deleteHistory);
+router.post("/:id/history", checkAuth, manage("member"), PersonnelController.createHistory);
+router.patch("/:id/history/:entryId", checkAuth, manage("member"), PersonnelController.updateHistory);
+router.delete("/:id/history/:entryId", checkAuth, manage("member"), PersonnelController.deleteHistory);
 
 /**
  * @swagger
@@ -113,7 +115,7 @@ router.delete("/:id/history/:entryId", checkAuth, PersonnelController.deleteHist
  *       200:
  *         description: Personnel updated
  */
-router.post("/", checkAuth, PersonnelController.update);
+router.post("/", checkAuth, manage("member"), PersonnelController.update);
 
 /**
  * @swagger
@@ -133,6 +135,6 @@ router.post("/", checkAuth, PersonnelController.update);
  *       200:
  *         description: Personnel retired
  */
-router.delete("/", checkAuth, PersonnelController.delete);
+router.delete("/", checkAuth, manage("member"), PersonnelController.delete);
 
 module.exports = router;

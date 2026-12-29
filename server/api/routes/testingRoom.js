@@ -1,3 +1,4 @@
+const manage = require("../middleware/labManagement");
 const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
@@ -30,7 +31,7 @@ const TestingRoomController = require("../controllers/testingRoom");
  *       200:
  *         description: Testing room created
  */
-router.post("/add", checkAuth, TestingRoomController.create);
+router.post("/add", checkAuth, manage("roomCreate"), TestingRoomController.create);
 
 /**
  * @swagger
@@ -77,7 +78,7 @@ router.get("/", checkAuth, TestingRoomController.search);
  *       200:
  *         description: Testing room updated
  */
-router.post("/", checkAuth, TestingRoomController.update);
+router.post("/", checkAuth, manage("room"), TestingRoomController.update);
 
 /**
  * @swagger
@@ -98,6 +99,6 @@ router.post("/", checkAuth, TestingRoomController.update);
  *       200:
  *         description: Testing room deleted
  */
-router.delete("/", checkAuth, TestingRoomController.delete);
+router.delete("/", checkAuth, manage("room"), TestingRoomController.delete);
 
 module.exports = router;

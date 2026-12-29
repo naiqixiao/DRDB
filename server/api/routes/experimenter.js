@@ -1,3 +1,4 @@
+const manage = require("../middleware/labManagement");
 const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
@@ -22,7 +23,7 @@ const ExperimenterController = require("../controllers/experimenter");
  *       200:
  *         description: Experimenters updated
  */
-router.post("/experimenters", checkAuth, ExperimenterController.updateExperimenters);
+router.post("/experimenters", checkAuth, manage("experimenters"), ExperimenterController.updateExperimenters);
 
 /**
  * @swagger
@@ -42,6 +43,6 @@ router.post("/experimenters", checkAuth, ExperimenterController.updateExperiment
  *       200:
  *         description: Studies updated
  */
-router.post("/studies", checkAuth, ExperimenterController.updateStudies);
+router.post("/studies", checkAuth, manage("studies"), ExperimenterController.updateStudies);
 
 module.exports = router;

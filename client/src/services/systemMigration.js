@@ -1,8 +1,8 @@
 import api from "@/services/api";
 
 export default {
-  exportMigration(passphrase) {
-    return api().post("systemMigration/export", { passphrase }, { responseType: "blob", timeout: 0 });
+  exportMigration() {
+    return api().post("systemMigration/export", {}, { responseType: "blob", timeout: 0 });
   },
   importMigration(file, passphrase) {
     return api().post("systemMigration/import", file, {

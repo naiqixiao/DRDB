@@ -183,13 +183,7 @@ export default {
     },
     
     canManageStudies() {
-      const role = this.store.role;
-      return (
-        this.personnelId == this.store.userID ||
-        role === 'Admin' ||
-        role === 'PI' ||
-        role === 'Lab manager'
-      );
+      return ['Admin', 'PI', 'Lab manager', 'GradStudent', 'PostDoc'].includes(this.store.role);
     }
   },
 

@@ -226,7 +226,7 @@ export default {
       return this.newPassword !== this.password || "New password must be different from the current one.";
     },
     canManageLab() {
-      return ["Admin", "PI", "PostDoc", "GradStudent", "Lab manager"].includes(this.store.role);
+      return this.canRunLab;
     },
     // Training, automation and email configuration.
     canRunLab() {

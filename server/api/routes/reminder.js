@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
-router.use(checkAuth);
+router.use(checkAuth, require("../middleware/admin"));
 
 const ReminderController = require("../controllers/reminder");
 

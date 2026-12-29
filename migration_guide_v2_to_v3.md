@@ -73,7 +73,7 @@ The backend has updated dependencies to support the new database structure and f
 2. **Verify Environment Variables ([.env](file:///Users/naiqixiao/Documents/GitHub/DRDB/server/.env))**:
    Verify that your database configuration is appropriately set. While the old [config/general.js](file:///Users/naiqixiao/Documents/GitHub/DRDB/server/config/general.js) works, V3 also natively supports a [.env](file:///Users/naiqixiao/Documents/GitHub/DRDB/server/.env) file out-of-the-box. If utilizing [.env](file:///Users/naiqixiao/Documents/GitHub/DRDB/server/.env), ensure it is present in the `server` directory and has the expected keys:
    ```env
-   JWT_KEY=your_secret
+   # Inject JWT_KEY from a secrets manager (32 random bytes as 64 hex characters).
    DB_NAME=DRDB
    TIMEZONE=America/Toronto
    ```

@@ -1,3 +1,4 @@
+const manage = require("../middleware/labManagement");
 const express = require("express");
 const router = express.Router();
 const { body } = require("express-validator");
@@ -78,7 +79,7 @@ const signupValidation = [
  *       400:
  *         description: User already exists
  */
-router.post("/signup", checkAuth, oAuth2, signupValidation, validate, UserController.signup);
+router.post("/signup", checkAuth, manage("signup"), oAuth2, signupValidation, validate, UserController.signup);
 
 /**
  * @swagger
@@ -98,7 +99,7 @@ router.post("/signup", checkAuth, oAuth2, signupValidation, validate, UserContro
  *       200:
  *         description: Users created
  */
-router.post("/signupBatch", checkAuth, oAuth2, UserController.signupBatch);
+router.post("/signupBatch", checkAuth, manage("batch"), oAuth2, UserController.signupBatch);
 
 /**
  * @swagger

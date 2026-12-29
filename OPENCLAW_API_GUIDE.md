@@ -29,7 +29,7 @@ outside Docker.
    Content-Type: application/json
    ```
 
-JWTs expire after **2 hours**. Call `POST /api/user/checklogin` before a
+JWTs expire after **15 minutes**. Call `POST /api/user/checklogin` before a
 long-running workflow and re-authenticate on `401 Authentication Failed.`
 Never put the password or JWT in prompts, logs, task history, or source
 control; keep them in OpenClaw's secret store.
@@ -326,12 +326,12 @@ approver plus the returned object ID.
 
 ## Important security limitation
 
-The current middleware verifies that a request has a valid JWT, but most
-study and personnel routes do **not** enforce role-based permissions or
-tenant/lab ownership server-side. `GET /api/study/studyStats` does verify the
-requester's lab, but the general study/personnel search and mutation routes
-do not consistently do so. Therefore the agent's prompt or client-side
-filters are not a security boundary.
+The server checks live membership. Graduate students and postdocs can create and edit studies
+and manage experimenter assignments within their own lab. Their personnel
+management permissions cover only same-lab RAs and undergraduates. PIs and lab managers can manage studies
+and non-administrator personnel in their own lab. The server restricts their
+study and personnel searches to that lab. Shared participant records follow
+separate access rules. Client-side filters cannot enforce lab isolation.
 
 Before connecting an autonomous agent to production participant or personnel
 data, add server-side authorization that checks both role and `FK_Lab` on

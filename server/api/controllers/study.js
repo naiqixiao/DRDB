@@ -141,9 +141,13 @@ exports.create = asyncHandler(async (req, res) => {
 
 // Retrieve all studies from the database.
 exports.search = asyncHandler(async (req, res) => {
-  var queryString = req.query;
+  const queryString = { ...req.query };
 
-  includeScheules = queryString.includeScheules;
+  if (req.userData.role !== "Admin") {
+    if (!req.userData.lab || (queryString.FK_Lab != null && Number(queryString.FK_Lab) !== req.userData.lab)) return res.sendStatus(403);
+    queryString.FK_Lab = req.userData.lab;
+  }
+  const includeScheules = queryString.includeScheules;
   delete queryString.includeScheules;
 
   try {
@@ -207,6 +211,10 @@ exports.update = asyncHandler(async (req, res) => {
       ? updatedStudyInfo.FK_TestingRoom : previousStudy.FK_TestingRoom;
     if (!nextRoom) return rejectInvalidStudy(req, res, "update", [TESTING_ROOM_PROBLEM]);
     await model.sequelize.transaction(async (transaction) => {
+      if (req.labScope) {
+        const locked = await model.study.findByPk(ID, { transaction, lock: true });
+        if (locked?.FK_Lab !== req.labScope) throw new Error("Study access changed.");
+      }
       await model.study.update(updatedStudyInfo, { where: { id: ID }, transaction });
       if (roomOnly) return;
       if (updatedStudyInfo.FK_Personnel !== undefined && updatedStudyInfo.FK_Personnel !== previousStudy.FK_Personnel) {
@@ -278,7 +286,7 @@ exports.update = asyncHandler(async (req, res) => {
 exports.delete = asyncHandler(async (req, res) => {
   try {
     const study = await model.study.destroy({
-      where: { id: req.query.id },
+      where: { id: req.query.id, ...(req.labScope && { FK_Lab: req.labScope }) },
     });
 
     // Log

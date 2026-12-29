@@ -8,6 +8,8 @@ jest.mock("../../../jobs/scheduler", () => ({
   resumeJobsAfterMigration: jest.fn().mockResolvedValue(),
 }));
 const { spawn } = require("child_process");
+process.env.JWT_KEY = require("crypto").randomBytes(32).toString("hex");
+process.env.MIGRATION_KEY = require("crypto").randomBytes(32).toString("hex");
 const config = require("../../../config/general");
 const migration = require("../systemMigrationService");
 
@@ -24,7 +26,10 @@ test("migration keeps connection settings local while restoring normal data", as
   config.sequelize.getDialect = () => "mariadb";
   spawn.mockImplementation((command, args, options) => {
     if (command === "tar") {
-      if (args[0] === "-czf") archivedFiles = fs.readdirSync(path.join(args[3], "runtime", "data"));
+      if (args[0] === "-czf") {
+        expect(fs.existsSync(path.join(args[3], "runtime/api/google"))).toBe(false);
+        archivedFiles = fs.readdirSync(path.join(args[3], "runtime", "data"));
+      }
       return realSpawn(command, args, options);
     }
     clients.push([command, args]);
@@ -33,17 +38,26 @@ test("migration keeps connection settings local while restoring normal data", as
   });
   try {
     fs.mkdirSync(data);
+    const google = path.join(root, "api/google/general");
+    fs.mkdirSync(google, { recursive: true });
+    fs.writeFileSync(path.join(google, "credentials.json"), "source");
+    fs.writeFileSync(path.join(data, "ai-settings.json"), "local AI key");
     fs.writeFileSync(settings, "source override");
     fs.writeFileSync(settings + ".tmp", "partial write");
     fs.writeFileSync(marker, "source data");
     archive = await migration.createExport("fixture passphrase");
+    fs.writeFileSync(path.join(google, "credentials.json"), "destination");
     expect(archivedFiles).toEqual(["marker"]);
     fs.writeFileSync(settings, "destination override");
     fs.writeFileSync(marker, "destination data");
     const result = await migration.importArchive(archive, "fixture passphrase");
+    expect(fs.readFileSync(path.join(google, "credentials.json"), "utf8")).toBe("destination");
     expect(fs.readFileSync(settings, "utf8")).toBe("destination override");
     expect(fs.readFileSync(marker, "utf8")).toBe("source data");
-    expect(fs.readdirSync(path.join(result.preImportBackup, "runtime/data"))).toEqual(["marker"]);
+    expect(fs.readFileSync(result.preImportBackup).subarray(0, 8).toString()).toBe("DRDBMIG1");
+    fs.utimesSync(result.preImportBackup, new Date(0), new Date(0));
+    await migration.purgeExpiredArchives();
+    expect(fs.existsSync(result.preImportBackup)).toBe(false);
     expect(clients.map(([command]) => command)).toEqual(["mariadb-dump", "mariadb-dump", "mariadb"]);
     for (const [, args] of clients) {
       expect(args).toEqual(expect.arrayContaining(["--protocol=TCP", "localhost", "-P", "3307"]));

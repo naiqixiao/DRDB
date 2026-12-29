@@ -254,6 +254,7 @@ exports.adminToken = asyncHandler(async (req, res) => {
 exports.googleEmail = asyncHandler(async (req, res) => {
   const labId = req.body.lab || req.query.lab || req.userData?.lab;
 
+  if (req.userData.role !== "Admin" && String(labId) !== String(req.userData.lab)) return res.sendStatus(403);
   if (!labId) {
     return res.status(400).send({ message: "Missing lab id." });
   }

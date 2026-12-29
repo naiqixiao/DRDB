@@ -1,3 +1,5 @@
+const manage = require("../middleware/labManagement");
+const admin = require("../middleware/admin");
 const express = require("express");
 const router = express.Router();
 const checkAuth = require("../middleware/check-auth");
@@ -17,7 +19,7 @@ const ExtController = require("../controllers/externalAPIs");
  *       200:
  *         description: Authorization URL returned
  */
-router.get("/", checkAuth, ExtController.googleCredentialsURL);
+router.get("/", checkAuth, manage("google"), ExtController.googleCredentialsURL);
 
 /**
  * @swagger
@@ -43,7 +45,7 @@ router.get("/", checkAuth, ExtController.googleCredentialsURL);
  *       200:
  *         description: Tokens saved
  */
-router.post("/", checkAuth, ExtController.googleToken);
+router.post("/", checkAuth, manage("google"), ExtController.googleToken);
 
 /**
  * @swagger
@@ -68,7 +70,7 @@ router.post("/", checkAuth, ExtController.googleToken);
  *       200:
  *         description: Admin tokens saved
  */
-router.post("/admin", checkAuth, ExtController.adminToken);
+router.post("/admin", checkAuth, admin, ExtController.adminToken);
 
 /**
  * @swagger

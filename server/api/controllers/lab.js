@@ -37,6 +37,10 @@ exports.search = asyncHandler(async (req, res) => {
     queryString.PI = { [Op.like]: `${req.query.PI}%` };
   }
 
+  if (req.userData.role !== "Admin") {
+    if (!req.userData.lab || (queryString.id != null && Number(queryString.id) !== req.userData.lab)) return res.sendStatus(403);
+    queryString.id = req.userData.lab;
+  }
   const lab = await model.lab.findAll({
     where: queryString,
     include: [model.study, model.personnel],
