@@ -70,9 +70,8 @@ export default {
       },
     });
   },
-  // Public: used on the login page, no auth required.
-  parkingBoard() {
-    return api().get("schedule/parkingBoard");
+  parkingBoard(publicView) {
+    return api().get(publicView ? "schedule/parkingBoard" : "schedule/parkingBoard/staff");
   },
   update(schedule) {
     schedule.User = {

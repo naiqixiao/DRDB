@@ -5,17 +5,39 @@
       <v-btn v-if="!ready" variant="text" @click="load">Retry</v-btn>
     </v-alert>
     <template v-if="ready">
-        <v-row dense>
+        <h3 class="text-subtitle-1 font-weight-bold">Parking board</h3>
+        <v-row dense align="center" class="mb-2">
           <v-col cols="12" md="4">
+            <v-switch v-model="form.parkingEnabled" :disabled="saving" color="primary" density="compact"
+              label="Enable parking board" hint="Turning this off also removes the floating button." persistent-hint />
+          </v-col>
+          <v-col cols="12" md="4">
+            <v-switch v-model="form.parkingOnLogin" :disabled="parkingDisabled" color="primary" density="compact"
+              label="Show on login page" hint="When enabled, anyone can view visits before signing in." persistent-hint />
+          </v-col>
+          <v-col cols="12" md="4">
+            <v-text-field :model-value="form.parkingSpots" @update:model-value="form.parkingSpots = Number($event)"
+              :disabled="saving || (!form.parkingEnabled && validSpots)" type="number" min="1" step="1"
+              label="Number of parking spots" variant="outlined" density="compact"
+              :error-messages="validSpots ? [] : ['Enter a positive whole number.']" />
+          </v-col>
+          <v-col cols="12" md="6">
+            <v-select v-model="form.parkingHiddenLabIds" :disabled="parkingDisabled" :items="labItems" multiple chips clearable
+              label="Hidden labs" variant="outlined" density="compact" hint="Remove these labs from both boards and spot counts." persistent-hint />
+          </v-col>
+          <v-col cols="12" md="6">
             <div>
-              <v-select :disabled="saving" v-model="form.parkingExcludedLabIds" :items="labItems" multiple chips clearable
-                label="Parking-excluded labs" variant="outlined" density="compact" hide-details />
+              <v-select :disabled="parkingDisabled" v-model="form.parkingExcludedLabIds" :items="labItems" multiple chips clearable
+                label="Labs with separate parking" variant="outlined" density="compact" hint="Show visits without counting them toward capacity." persistent-hint />
               <v-tooltip activator="parent" location="top">
                 Visits by these labs appear on the shared parking board but do not count toward parking spots.
               </v-tooltip>
             </div>
           </v-col>
-          <v-col cols="12" md="4">
+        </v-row>
+        <v-divider class="my-4" />
+        <v-row dense>
+          <v-col cols="12" md="6">
             <div>
               <v-select :disabled="saving" v-model="form.familyEmailTrackingLabIds" :items="labItems" multiple chips clearable
                 label="Family email tracking labs" variant="outlined" density="compact" hide-details />
@@ -25,7 +47,7 @@
               </v-tooltip>
             </div>
           </v-col>
-          <v-col cols="12" md="4">
+          <v-col cols="12" md="6">
             <div>
               <v-text-field :disabled="saving" v-model.number="form.personnelAutoRetireInactiveDays" type="number" min="1" max="3650"
                 label="Auto-retire after inactivity (days)" variant="outlined" density="compact" hide-details />
@@ -37,7 +59,7 @@
           </v-col>
         </v-row>
         <p v-if="original.personnelAutoRetireInactiveDays > 3650" class="text-caption">The existing environment threshold is preserved until you change it.</p>
-        <p v-if="!valid" role="alert">Enter a whole number from 1 to 3650 days.</p>
+        <p v-if="!validDays" role="alert">Enter a whole number from 1 to 3650 days.</p>
         <div class="d-flex align-center justify-end ga-3 mt-3">
           <span v-if="saved && !dirty" role="status">Operations settings saved.</span>
           <v-btn color="primary" variant="tonal" size="small" prepend-icon="mdi-content-save"
@@ -48,6 +70,7 @@
 </template>
 <script setup>
 import { computed, onMounted, ref } from "vue";
+import { applyParkingSettings } from "@/services/parking";
 import SettingsCard from "./SettingsCard.vue";
 import systemSetting from "@/services/systemSetting";
 
@@ -57,7 +80,10 @@ const ready = computed(() => !!original.value);
 const changes = computed(() => Object.fromEntries(Object.entries(form.value)
   .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(original.value?.[key]))));
 const dirty = computed(() => Object.keys(changes.value).length > 0);
-const valid = computed(() => {
+const parkingDisabled = computed(() => saving.value || !form.value.parkingEnabled);
+const validSpots = computed(() => Number.isSafeInteger(form.value.parkingSpots) && form.value.parkingSpots > 0);
+const valid = computed(() => validDays.value && validSpots.value);
+const validDays = computed(() => {
   const days = changes.value.personnelAutoRetireInactiveDays;
   return days === undefined || (Number.isInteger(days) && days >= 1 && days <= 3650);
 });
@@ -67,7 +93,9 @@ async function load() {
   error.value = "";
   try {
     const { data: { labs, ...settings } } = await systemSetting.getOperationsSettings();
-    if (!Array.isArray(settings.parkingExcludedLabIds) || !Array.isArray(settings.familyEmailTrackingLabIds) ||
+    if (typeof settings.parkingEnabled !== "boolean" || typeof settings.parkingOnLogin !== "boolean" ||
+        !Number.isSafeInteger(settings.parkingSpots) || !Array.isArray(settings.parkingHiddenLabIds) ||
+        !Array.isArray(settings.parkingExcludedLabIds) || !Array.isArray(settings.familyEmailTrackingLabIds) ||
         !Number.isInteger(settings.personnelAutoRetireInactiveDays)) throw new Error("Incomplete settings");
     labItems.value = labs.map(lab => ({ title: lab.LabName, value: lab.id }));
     if (!ready.value) {
@@ -86,6 +114,7 @@ async function save() {
   error.value = "";
   try {
     await systemSetting.saveOperationsSettings(changes.value);
+    applyParkingSettings(form.value);
     original.value = JSON.parse(JSON.stringify(form.value));
     saved.value = true;
   } catch {

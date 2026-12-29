@@ -157,7 +157,7 @@
           </h2>
 
           <v-row>
-            <v-col cols="12">
+            <v-col v-if="branding.holidayMode || (brandingReady && parking.parkingEnabled && parking.parkingOnLogin)" cols="12">
               <section v-if="branding.holidayMode" class="break-banner mb-6">
                 <h3>enjoy the break!</h3>
                 <svg aria-hidden="true" viewBox="0 0 190 160" fill="none">
@@ -199,7 +199,7 @@
                   />
                 </svg>
               </section>
-              <v-card v-else-if="brandingReady" class="ds-card mb-6" variant="flat">
+              <v-card v-else class="ds-card mb-6" variant="flat">
                 <v-toolbar
                   color="transparent"
                   density="compact"
@@ -212,11 +212,11 @@
                       font-family: var(--ds-font-family-heading);
                       color: rgb(var(--v-theme-primary));
                     "
-                    >Upcoming In-Person Visits (All Labs)</span
+                    >Upcoming In-Person Visits</span
                   >
                 </v-toolbar>
                 <v-card-text>
-                  <ParkingBoard />
+                  <ParkingBoard public-view />
                 </v-card-text>
               </v-card>
             </v-col>
@@ -367,6 +367,7 @@ import ConfirmDlg from "@/components/ConfirmDialog.vue";
 import { useDisplay } from "vuetify";
 import { useMainStore } from "@/stores/mainStore";
 import { marked } from "marked";
+import { parking } from "@/services/parking";
 import brandingService, { DEFAULT_BRANDING } from "@/services/branding";
 
 export default {
@@ -379,7 +380,7 @@ export default {
   setup() {
     const store = useMainStore();
     const { mdAndUp } = useDisplay();
-    return { store, mdAndUp };
+    return { parking, store, mdAndUp };
   },
   data() {
     return {

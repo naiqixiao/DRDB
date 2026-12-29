@@ -466,11 +466,11 @@ function staffContact(person) {
   return { name: person.Name || null, email: person.Email || null, phone: person.Phone || null };
 }
 
-function toParkingVisits(schedules) {
+function toParkingVisits(schedules, hidden = new Set()) {
   return schedules
     .map((schedule) => {
       const studies = (schedule.Appointments || [])
-        .filter((appt) => appt.Study && appt.Study.StudyType !== "Online")
+        .filter((appt) => appt.Study && appt.Study.StudyType !== "Online" && !hidden.has(appt.Study.Lab?.id))
         .map((appt) => ({
           studyName: appt.Study.StudyName,
           studyType: appt.Study.StudyType,
@@ -504,7 +504,15 @@ exports.maskCaregiverName = maskCaregiverName;
 exports.toParkingVisits = toParkingVisits;
 exports.toParkingLabs = toParkingLabs;
 
+exports.parkingSettings = asyncHandler(async (req, res) => {
+  res.json(await operationsSettings.getParkingSettings());
+});
+
 exports.parkingBoard = asyncHandler(async (req, res) => {
+  res.set?.("Cache-Control", "no-store");
+  const { parkingEnabled, parkingOnLogin, parkingSpots } = await operationsSettings.getParkingSettings();
+  if (!parkingEnabled || (!parkingOnLogin && !req.userData)) return res.sendStatus(403);
+  const hidden = new Set(await operationsSettings.getParkingHiddenLabIds());
   const timeZone = await getGeneralTimezone();
   const start = momentTz.tz(timeZone).startOf("day");
   const end = start.clone().add(PARKING_BOARD_DAYS - 1, "days").endOf("day");
@@ -542,7 +550,11 @@ exports.parkingBoard = asyncHandler(async (req, res) => {
 
   const labs = await model.lab.findAll({ attributes: ["id", "LabName"], order: [["id", "ASC"]] });
 
-  res.status(200).send({ timeZone, labs: await toParkingLabs(labs), visits: toParkingVisits(schedules) });
+  res.status(200).send({
+    timeZone, parkingSpots,
+    labs: await toParkingLabs(labs.filter(lab => !hidden.has(lab.id))),
+    visits: toParkingVisits(schedules, hidden),
+  });
 });
 
 // One chronological email history per schedule, across all of its conversations.

@@ -112,6 +112,8 @@ const request = { userData: { id: 7 }, body: { familyEmailTrackingLabIds: [] } }
 
 test.each([
   { Role: "RA", Active: true },
+  { Role: "PI", Active: true },
+  { Role: "Lab manager", Active: true },
   { Role: "Admin", Active: false },
   { Role: "Admin", Active: true, Retired: true },
 ])("operations editor denies read and write for %j", async person => {
@@ -119,7 +121,11 @@ test.each([
   const res = { sendStatus: jest.fn() };
   await controller.getOperationsSettings(request, res, next);
   await controller.saveOperationsSettings(request, res, next);
-  expect(res.sendStatus.mock.calls).toEqual([[403], [403]]);
+  await controller.saveOperationsSettings({
+    ...request,
+    body: { parkingEnabled: false, parkingOnLogin: false, parkingSpots: 4, parkingHiddenLabIds: [] },
+  }, res, next);
+  expect(res.sendStatus.mock.calls).toEqual([[403], [403], [403]]);
   expect(model.sequelize.transaction).not.toHaveBeenCalled();
 });
 

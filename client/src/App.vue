@@ -142,8 +142,8 @@
       <router-view v-if="isLoginRoute || !trainingBlocked" :training="false" />
     </v-main>
 
-    <!-- Parking board shortcut, available on every page except login -->
-    <template v-if="!isLoginRoute && !trainingBlocked">
+    <!-- Parking board shortcut -->
+    <template v-if="parking.parkingEnabled && !isLoginRoute && !trainingBlocked">
       <v-btn
         class="parking-fab"
         icon
@@ -162,7 +162,7 @@
           <v-toolbar color="transparent" density="compact" class="px-2 parking-dialog-header">
             <v-icon class="mr-2" color="primary">mdi-car-clock</v-icon>
             <span class="text-subtitle-1 font-weight-bold" style="font-family: var(--ds-font-family-heading); color: rgb(var(--v-theme-primary))">
-              Upcoming In-Person Visits (All Labs)
+              Upcoming In-Person Visits
             </span>
             <v-spacer></v-spacer>
             <v-btn icon="mdi-close" variant="text" aria-label="Close" @click="parkingDialog = false"></v-btn>
@@ -182,6 +182,7 @@ import GuideLink from "@/components/GuideLink.vue";
 import TrainingHub from "@/components/TrainingHub.vue";
 import login from "@/services/login";
 import { useMainStore } from "@/stores/mainStore";
+import { parking, refreshParkingSettings } from "@/services/parking";
 import brandingService from "@/services/branding";
 import { defineAsyncComponent } from "vue";
 import { offerBadges, refreshOfferBadges } from "@/utils/offerBadges";
@@ -191,7 +192,7 @@ export default {
   components: { GuideLink, TrainingHub, ParkingBoard: defineAsyncComponent(() => import("@/components/ParkingBoard.vue")) },
   setup() {
     const store = useMainStore();
-    return { store, offerBadges };
+    return { parking, store, offerBadges };
   },
   data() {
     return {
@@ -341,7 +342,7 @@ export default {
     // TrainingHub is keyed by user, so only a new user makes it report again. A new
     // token for the same user (password change) must not hide the page.
     "store.userID"() { this.trainingReady = false; this.store.trainingStatus = null; },
-    isLoginRoute(value) { if (value) this.trainingReady = false; },
+    isLoginRoute(value) { refreshParkingSettings(); if (value) this.trainingReady = false; },
     // Responses to offered times: refresh on navigation and every 5 minutes.
     "$route.path"() {
       refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute && !this.trainingBlocked);
@@ -349,7 +350,9 @@ export default {
   },
 
   mounted() {
+    refreshParkingSettings();
     this.offerBadgeTimer = setInterval(() => {
+      refreshParkingSettings();
       refreshOfferBadges(Boolean(this.store.token) && !this.isLoginRoute && !this.trainingBlocked);
     }, 5 * 60 * 1000);
   },

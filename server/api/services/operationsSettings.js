@@ -1,6 +1,11 @@
 const model = require("../models/DRDB");
 
+const parkingDefaults = { parkingEnabled: true, parkingOnLogin: true, parkingSpots: 3 };
 const KEYS = {
+  parkingEnabled: "ParkingEnabled",
+  parkingOnLogin: "ParkingOnLogin",
+  parkingSpots: "ParkingSpots",
+  parkingHiddenLabIds: "ParkingHiddenLabs",
   parkingExcludedLabIds: "ParkingExcludedLabs",
   familyEmailTrackingLabIds: "FamilyEmailTrackingLabs",
   personnelAutoRetireInactiveDays: "PersonnelAutoRetireInactiveDays",
@@ -71,11 +76,26 @@ async function getAutoRetireInactiveDays() {
   return 180;
 }
 
+function validParkingValue(key, value) {
+  return key === "parkingSpots" ? Number.isSafeInteger(value) && value > 0 : typeof value === "boolean";
+}
+
+async function getParkingSettings() {
+  return Object.fromEntries(await Promise.all(Object.entries(parkingDefaults).map(async ([key, fallback]) => {
+    const raw = await read(KEYS[key]);
+    const value = raw === null ? fallback : JSON.parse(raw);
+    if (!validParkingValue(key, value)) throw new Error("Invalid " + key);
+    return [key, value];
+  })));
+}
+
+const getParkingHiddenLabIds = () => readIds(KEYS.parkingHiddenLabIds, () => []);
+
 async function getEffective() {
   const labs = await model.lab.findAll({ attributes: ["id", "LabName"], order: [["LabName", "ASC"]] });
-  const [parkingExcludedLabIds, familyEmailTrackingLabIds, personnelAutoRetireInactiveDays] =
-    await Promise.all([parking(labs), tracking(), getAutoRetireInactiveDays()]);
-  return { labs, parkingExcludedLabIds, familyEmailTrackingLabIds, personnelAutoRetireInactiveDays };
+  const [settings, parkingHiddenLabIds, parkingExcludedLabIds, familyEmailTrackingLabIds, personnelAutoRetireInactiveDays] =
+    await Promise.all([getParkingSettings(), getParkingHiddenLabIds(), parking(labs), tracking(), getAutoRetireInactiveDays()]);
+  return { labs, ...settings, parkingHiddenLabIds, parkingExcludedLabIds, familyEmailTrackingLabIds, personnelAutoRetireInactiveDays };
 }
 
 async function save(changes) {
@@ -84,7 +104,9 @@ async function save(changes) {
   const entries = Object.entries(changes);
   for (const [key, value] of entries) {
     if (!Object.hasOwn(KEYS, key)) invalid();
-    if (key === "personnelAutoRetireInactiveDays") {
+    if (Object.hasOwn(parkingDefaults, key)) {
+      if (!validParkingValue(key, value)) invalid();
+    } else if (key === "personnelAutoRetireInactiveDays") {
       if (typeof value !== "number" || parseDays(value) === null) invalid();
     } else if (!validIds(value)) invalid();
   }
@@ -101,6 +123,7 @@ async function save(changes) {
 }
 
 module.exports = {
+  getParkingSettings, getParkingHiddenLabIds,
   parseLabIdList, parseDays, isReserved, getEffective, save, getAutoRetireInactiveDays,
   getParkingExcludedLabIds: labs => safeList(() => parking(labs), "Parking settings unavailable. Counting every lab."),
   getFamilyEmailTrackingLabIds: () => safeList(tracking, "Email settings unavailable. Tracking paused."),

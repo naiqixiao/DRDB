@@ -70,7 +70,7 @@
               >
                 {{ slot.parkingCount }} / {{ $countLabel(spots, 'spot') }}
                 <v-tooltip activator="parent" location="top">
-                  Families arriving at this time across all labs (excluding labs with their own parking)
+                  Families arriving at this time across visible labs (excluding labs with their own parking)
                 </v-tooltip>
               </v-chip>
             </div>
@@ -130,13 +130,13 @@ const LAB_PALETTE = ["#2563EB", "#059669", "#D97706", "#7C3AED", "#DB2777", "#08
 export default {
   name: "ParkingBoard",
   props: {
-    // Number of participant parking spots available to the department.
-    spots: { type: Number, default: 3 },
+    publicView: Boolean,
     // Height (px) of the scrollable time-slot area.
     height: { type: Number, default: 480 },
   },
   data() {
     return {
+      spots: 3,
       visits: [],
       labs: [],
       selectedLabs: [],
@@ -244,7 +244,8 @@ export default {
         this.error = false;
       }
       try {
-        const { data } = await schedule.parkingBoard();
+        const { data } = await schedule.parkingBoard(this.publicView);
+        this.spots = data.parkingSpots;
         const knownLabs = new Set(this.labs.map((lab) => lab.id));
         this.timeZone = data.timeZone || this.timeZone;
         this.labs = data.labs || [];
@@ -265,7 +266,11 @@ export default {
       } catch (e) {
         console.error("Failed to load parking board:", e);
         // A failed background refresh keeps showing the last good data.
-        if (!silent) this.error = true;
+        if (e.response?.status === 403) {
+          this.visits = [];
+          this.labs = [];
+          this.error = true;
+        } else if (!silent) this.error = true;
       }
       if (!silent) {
         this.loading = false;
