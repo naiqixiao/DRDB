@@ -55,7 +55,7 @@ const jobsRoutes = require("./api/routes/jobs");
 const testingRoomRoutes = require("./api/routes/testingRoom");
 const systemSettingRoutes = require("./api/routes/systemSetting");
 const systemMigrationRoutes = require("./api/routes/systemMigration");
-const { isMaintenanceMode } = require("./api/services/systemMigrationService");
+const { isMaintenanceMode, maintenanceMessage } = require("./api/services/systemMigrationService");
 
 const emailTestRoutes = require("./api/routes/emailTest");
 const calendarTestRoutes = require("./api/routes/calendarTest");
@@ -63,7 +63,8 @@ const aiRoutes = require("./api/routes/ai");
 
 app.use((req, res, next) => {
   if (isMaintenanceMode() && !req.path.startsWith("/api/systemMigration")) {
-    return res.status(503).json({ message: "System migration is in progress. Please try again shortly." });
+    // The login page reads "error"; other pages read "message".
+    return res.status(503).json({ message: maintenanceMessage(), error: maintenanceMessage() });
   }
   next();
 });

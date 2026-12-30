@@ -251,7 +251,9 @@ export default {
         this.closeMigrationImport();
         this.$refs.confirmD.open("Migration complete", "The system was replaced successfully. Please sign in again using an account from the imported system.", { color: "success", noconfirm: true });
       } catch (error) {
-        this.$refs.confirmD.open("Import failed", error?.response?.data?.message || "The archive could not be imported. This system was not changed unless the restore had already begun.", { color: "error", noconfirm: true });
+        // The dialog renders HTML, and import errors can quote the archive or database.
+        const message = error?.response?.data?.message?.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+        this.$refs.confirmD.open("Import failed", message || "The connection was lost, so the result is unknown. Check the server log before trying again.", { color: "error", noconfirm: true });
       }
       this.migrationLoading = false;
     },

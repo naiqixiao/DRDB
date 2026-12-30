@@ -58,10 +58,18 @@ exports.importMigration = asyncHandler(async (req, res) => {
   if (req.headers["x-migration-confirmation"] !== "REPLACE THIS SYSTEM") {
     return res.status(400).json({ message: "The destructive confirmation did not match." });
   }
-  const uploadedFile = await migration.saveUpload(req);
+  let uploadedFile;
   try {
+    uploadedFile = await migration.saveUpload(req);
     res.json(await migration.importArchive(uploadedFile, passphrase));
+  } catch (error) {
+    console.error("Migration import failed:", error);
+    if (res.destroyed) return;
+    res.status(500).json({
+      message: error.replacementStarted ? error.message
+        : `${error.message} ${migration.needsRecovery() ? migration.maintenanceMessage() : "This system was not changed."}`,
+    });
   } finally {
-    await migration.removeTemporaryFile(uploadedFile);
+    if (uploadedFile) await migration.removeTemporaryFile(uploadedFile);
   }
 });

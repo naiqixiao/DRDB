@@ -55,9 +55,21 @@ test("migration keeps connection settings local while restoring normal data", as
     expect(fs.readFileSync(settings, "utf8")).toBe("destination override");
     expect(fs.readFileSync(marker, "utf8")).toBe("source data");
     expect(fs.readFileSync(result.preImportBackup).subarray(0, 8).toString()).toBe("DRDBMIG1");
+    const backups = path.dirname(result.preImportBackup);
+    const age = (name, days) => {
+      const file = path.join(backups, `rollback-${name.repeat(36)}.drdb-migration`);
+      fs.writeFileSync(file, "x");
+      fs.utimesSync(file, new Date(), new Date(Date.now() - days * 86400000));
+      return file;
+    };
+    const [recent, expired] = [age("a", 13), age("b", 15)];
+    await migration.purgeExpiredArchives();
+    expect([result.preImportBackup, recent, expired].map(file => fs.existsSync(file))).toEqual([true, true, false]);
+    // The newest backup stays, however old it is.
+    fs.rmSync(recent);
     fs.utimesSync(result.preImportBackup, new Date(0), new Date(0));
     await migration.purgeExpiredArchives();
-    expect(fs.existsSync(result.preImportBackup)).toBe(false);
+    expect(fs.existsSync(result.preImportBackup)).toBe(true);
     expect(clients.map(([command]) => command)).toEqual(["mariadb-dump", "mariadb-dump", "mariadb"]);
     for (const [, args] of clients) {
       expect(args).toEqual(expect.arrayContaining(["--protocol=TCP", "localhost", "-P", "3307"]));

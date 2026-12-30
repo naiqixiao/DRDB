@@ -34,7 +34,8 @@ institution's retention policy.
 5. Rebuild and recreate the services with injected secrets. For Compose use
    `docker compose up -d --build --force-recreate database backend frontend`.
    Confirm an old JWT receives 401, an active account can log in, and the old
-   DB password fails. Check every replica. Sessions expire after 15 minutes.
+   DB password fails. Check every replica. Sessions expire after
+   15 minutes without user activity. The app renews them while someone is working.
    A password change invalidates that account's earlier tokens. Never roll
    back to a compromised secret.
 
@@ -61,7 +62,8 @@ institution's retention policy.
   ```
 
   Use `COMMIT` after verification or `ROLLBACK` if incorrect. Use Forgot Password
-  to issue individual temporary credentials. Require users to choose new unique
+  to issue individual temporary credentials. Do not rely on it alone for
+  containment: the current password works until the temporary one is used. Require users to choose new unique
   passwords and change reused passwords elsewhere. Verify old credentials fail.
   Reapply containment if restoring an older database.
 
@@ -77,7 +79,10 @@ Google credential directories remain local even on legacy imports. Verify lab
 account mappings before resuming Google jobs.
 
 Exports are removed after transfer with a one-hour in-process fallback.
-New encrypted rollback snapshots expire after 24 hours and are checked on
-startup and hourly. Inventory earlier plaintext backups separately. Apply a
+New encrypted rollback snapshots expire after 14 days and are checked on
+startup and hourly. The newest is always kept, so delete it by hand when it is no
+longer needed. Keep `MIGRATION_KEY` for as long as any snapshot may be needed: a
+snapshot cannot be opened without the key that made it. To restore one offline,
+follow "Undo an import" in the README. Inventory earlier plaintext backups separately. Apply a
 short automatic expiry to downloaded copies and secure the keys separately.
 Honor incident preservation orders before deleting any existing evidence.

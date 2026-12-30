@@ -1174,10 +1174,37 @@ pending destination change.
 
 Importing replaces the current system. It requires typing `REPLACE THIS SYSTEM`,
 puts DRDB in maintenance mode, and saves a pre-import backup in the backend's
-persistent `app_data/migration-backups` directory. The destination key encrypts this backup. Hourly cleanup removes it after 24 hours. Afterwards, sign in with an
+persistent `app_data/migration-backups` directory. The destination migration key encrypts this backup. Backups are
+deleted after 14 days, except the newest, which is always kept. Afterwards, sign in with an
 account from the imported system. Google may ask labs to reconnect if the public
 address changed. The backend image includes the MariaDB client this feature
 needs; rebuild the backend after upgrading to a release that contains it.
+
+#### Undo an import, or recover from a failed one
+
+If an import fails partway, DRDB pauses: nobody can sign in and no scheduled
+jobs or reminder emails run. Restarting does not end the pause. It ends when a
+restore finishes.
+
+The steps below work even when nobody can sign in. Run them on the server, as the user that
+runs DRDB. They need the `MIGRATION_KEY` that was set when the backup was made.
+
+1. Stop DRDB so nothing writes to the database. For Docker, run
+   `docker compose stop backend`. With PM2, stop the app.
+2. List the backups, newest first.
+   * Docker: `docker compose run --rm backend node scripts/restore-backup.js`
+   * Without Docker, from `server/`: `node scripts/restore-backup.js`
+3. Run the same command with the backup's name at the end. It checks that the
+   backup is intact and asks you to type `RESTORE THIS BACKUP` before changing
+   anything. It also saves the current state as a new backup. If that fails
+   because the database is damaged, add `--skip-backup`.
+4. Start DRDB again and sign in with an account from before the import.
+
+If you recover another way, such as from your own database backup, delete
+`data/migration-backups/recovery-required` before starting DRDB.
+
+Database tables that exist only in the imported system are left in place.
+Google sign-ins and local connection settings are not affected.
 
 ---
 

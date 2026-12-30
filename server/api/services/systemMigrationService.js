@@ -6,7 +6,9 @@ const path = require("path");
 const { pipeline } = require("stream/promises");
 const { spawn } = require("child_process");
 const config = require("../../config/general");
-const { pauseJobsForMigration, resumeJobsAfterMigration } = require("../../jobs/scheduler");
+// Load jobs only when needed: they open the models, which patch and seed the database.
+// The offline restore must not do that to a half-imported system.
+const jobs = () => require("../../jobs/scheduler");
 
 const MAGIC = Buffer.from("DRDBMIG1");
 const SALT_LENGTH = 16;
@@ -15,12 +17,39 @@ const TAG_LENGTH = 16;
 const HEADER_LENGTH = MAGIC.length + SALT_LENGTH + IV_LENGTH;
 const FORMAT_VERSION = 1;
 const MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB
+const BACKUP_DAYS = 14;
+const BACKUP_NAME = /^rollback-[0-9a-f-]{36}\.drdb-migration$/;
 const RUNTIME_DIRS = ["api/uploads", "data"];
 let busy = false;
 let maintenanceMode = false;
 
 function isBusy() { return busy; }
-function isMaintenanceMode() { return maintenanceMode; }
+function isMaintenanceMode() { return maintenanceMode || needsRecovery(); }
+
+// This file exists from the moment an import or restore starts replacing the system
+// until it finishes. It keeps DRDB paused, including after a crash or restart.
+function recoveryFile() { return runtimeSource("data/migration-backups/recovery-required"); }
+function needsRecovery() { return fs.existsSync(recoveryFile()); }
+function recoveryBackup() { return fs.readFileSync(recoveryFile(), "utf8"); }
+
+function maintenanceMessage() {
+  return needsRecovery() && !busy
+    ? "DRDB is paused because an import did not finish. Ask your administrator to follow \"Undo an import\" in the README."
+    : "System migration is in progress. Please try again shortly.";
+}
+
+// Returns the backup that recovers this system. A retry must not swap the original
+// backup for a snapshot of the half-imported system.
+async function requireRecovery(backup) {
+  if (!needsRecovery()) await fsp.writeFile(recoveryFile(), path.basename(backup), { mode: 0o600 });
+  return recoveryBackup();
+}
+
+async function replaceSystem(work) {
+  await restoreDatabase(path.join(work, "database.sql"));
+  await replaceRuntime(work);
+  await fsp.rm(recoveryFile());
+}
 function isValidPassphrase(value) { return typeof value === "string" && value.length >= 12 && value.length <= 1024; }
 
 function runtimeSource(relativePath) { return path.resolve(process.cwd(), relativePath); }
@@ -193,11 +222,12 @@ async function decrypt(source, destination, passphrase) {
 
 async function createExport(passphrase) {
   if (busy) throw new Error("Another migration is already in progress.");
+  if (needsRecovery()) throw new Error(maintenanceMessage());
   busy = true;
   maintenanceMode = true;
   const work = await fsp.mkdtemp(path.join(os.tmpdir(), "drdb-export-"));
   try {
-    await pauseJobsForMigration();
+    await jobs().pauseJobsForMigration();
     const output = path.join(os.tmpdir(), `drdb-migration-${crypto.randomUUID()}.drdb-migration`);
     try {
       await packageSnapshot(work, output, passphrase);
@@ -211,7 +241,7 @@ async function createExport(passphrase) {
     await fsp.rm(work, { recursive: true, force: true });
     maintenanceMode = false;
     busy = false;
-    await resumeJobsAfterMigration().catch((error) => console.error("Could not resume jobs after export", error));
+    await jobs().resumeJobsAfterMigration().catch((error) => console.error("Could not resume jobs after export", error));
   }
 }
 
@@ -260,7 +290,6 @@ async function packageSnapshot(work, output, passphrase) {
 }
 
 async function purgeExpiredArchives() {
-  const dir = runtimeSource("data/migration-backups");
   // Catch encrypted exports left behind after a worker restart.
   const temp = os.tmpdir();
   for (const entry of await fsp.readdir(temp, { withFileTypes: true })) {
@@ -270,12 +299,40 @@ async function purgeExpiredArchives() {
     if (stat && (!process.getuid || stat.uid === process.getuid()) &&
         Date.now() - stat.mtimeMs >= 3600000) await removeTemporaryFile(file);
   }
-  if (!fs.existsSync(dir)) return;
-  for (const entry of await fsp.readdir(dir, { withFileTypes: true })) {
-    if (!entry.isFile() || !/^rollback-[0-9a-f-]{36}\.drdb-migration$/.test(entry.name)) continue;
-    const file = path.join(dir, entry.name);
-    if (Date.now() - (await fsp.stat(file)).mtimeMs >= 86400000) await removeTemporaryFile(file);
+  // Keep every backup until an unfinished import has been recovered.
+  if (needsRecovery()) return;
+  // The newest backup may be the only way back, so it never expires.
+  for (const { file, createdAt } of (await listBackups()).slice(1)) {
+    if (Date.now() - createdAt >= BACKUP_DAYS * 86400000) await removeTemporaryFile(file);
   }
+}
+
+// Newest first.
+async function listBackups() {
+  const dir = runtimeSource("data/migration-backups");
+  if (!fs.existsSync(dir)) return [];
+  const backups = [];
+  for (const entry of await fsp.readdir(dir, { withFileTypes: true })) {
+    if (!entry.isFile() || !BACKUP_NAME.test(entry.name)) continue;
+    const file = path.join(dir, entry.name);
+    const stat = await fsp.stat(file);
+    backups.push({ name: entry.name, file, bytes: stat.size, createdAt: stat.mtimeMs });
+  }
+  return backups.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+async function createBackup(work, key) {
+  const directory = runtimeSource("data/migration-backups");
+  await fsp.mkdir(directory, { recursive: true, mode: 0o700 });
+  const backup = path.join(directory, `rollback-${crypto.randomUUID()}.drdb-migration`);
+  try {
+    await packageSnapshot(path.join(work, "rollback"), backup, key.toString("hex"));
+  } catch (error) {
+    // A partial file must not count as the newest backup.
+    await removeTemporaryFile(backup);
+    throw error;
+  }
+  return backup;
 }
 
 async function replaceRuntime(work) {
@@ -293,6 +350,36 @@ async function replaceRuntime(work) {
   }
 }
 
+// Decrypts and verifies an archive without changing the running system.
+async function unpackArchive(archive, passphrase, work) {
+  const tarPath = path.join(work, "migration.tar.gz");
+  await decrypt(archive, tarPath, passphrase);
+  const listing = (await runOutput("tar", ["-tzf", tarPath])).split("\n").filter(Boolean);
+  if (!listing.includes("manifest.json") || !listing.includes("database.sql") ||
+    listing.some((entry) => entry.startsWith("/") || entry.split("/").includes("..") ||
+      !(entry === "manifest.json" || entry === "database.sql" || entry === "runtime" || entry.startsWith("runtime/")))) {
+    throw new Error("Migration archive has unsafe or unsupported contents.");
+  }
+  await run("tar", ["-xzf", tarPath, "-C", work, "--no-same-owner", "--no-same-permissions"]);
+  return validateExtracted(work);
+}
+
+// Offline recovery for scripts/restore-backup.js. Nothing changes until confirm() approves.
+async function restoreBackup(file, { confirm, skipBackup = false }) {
+  const key = require("./sessionToken").secret("MIGRATION_KEY");
+  const work = await fsp.mkdtemp(path.join(os.tmpdir(), "drdb-restore-"));
+  try {
+    const manifest = await unpackArchive(file, key.toString("hex"), work);
+    if (!await confirm(manifest)) return null;
+    const backup = skipBackup ? null : await createBackup(work, key);
+    await requireRecovery(file);
+    await replaceSystem(work);
+    return { createdAt: manifest.createdAt, backup };
+  } finally {
+    await fsp.rm(work, { recursive: true, force: true });
+  }
+}
+
 async function importArchive(archive, passphrase) {
   const { secret } = require("./sessionToken");
   const rollbackKey = secret("MIGRATION_KEY");
@@ -302,32 +389,28 @@ async function importArchive(archive, passphrase) {
   maintenanceMode = true;
   const work = await fsp.mkdtemp(path.join(os.tmpdir(), "drdb-import-"));
   try {
-    await pauseJobsForMigration();
-    const tarPath = path.join(work, "migration.tar.gz");
-    await decrypt(archive, tarPath, passphrase);
-    const listing = (await runOutput("tar", ["-tzf", tarPath])).split("\n").filter(Boolean);
-    if (!listing.includes("manifest.json") || !listing.includes("database.sql") ||
-      listing.some((entry) => entry.startsWith("/") || entry.split("/").includes("..") ||
-        !(entry === "manifest.json" || entry === "database.sql" || entry === "runtime" || entry.startsWith("runtime/")))) {
-      throw new Error("Migration archive has unsafe or unsupported contents.");
+    await jobs().pauseJobsForMigration();
+    const manifest = await unpackArchive(archive, passphrase, work);
+    const backup = await createBackup(work, rollbackKey);
+    const name = await requireRecovery(backup);
+    try {
+      await replaceSystem(work);
+    } catch (cause) {
+      throw Object.assign(new Error("The import failed after it started replacing this system, so data may be incomplete. " +
+        `DRDB is paused and will not send reminders. Stop DRDB, then run this on the server: node scripts/restore-backup.js ${name}. ` +
+        "See Full system migration in the README."), { cause, replacementStarted: true });
     }
-    await run("tar", ["-xzf", tarPath, "-C", work, "--no-same-owner", "--no-same-permissions"]);
-    const manifest = await validateExtracted(work);
-    const directory = runtimeSource("data/migration-backups");
-    await fsp.mkdir(directory, { recursive: true, mode: 0o700 });
-    const backup = path.join(directory, `rollback-${crypto.randomUUID()}.drdb-migration`);
-    await packageSnapshot(path.join(work, "rollback"), backup, rollbackKey.toString("hex"));
-    await restoreDatabase(path.join(work, "database.sql"));
-    await replaceRuntime(work);
     return { message: "Migration imported successfully.", createdAt: manifest.createdAt, preImportBackup: backup };
   } finally {
     await fsp.rm(work, { recursive: true, force: true });
     maintenanceMode = false;
     busy = false;
-    await resumeJobsAfterMigration().catch((error) => console.error("Could not resume jobs after import", error));
+    if (!needsRecovery()) {
+      await jobs().resumeJobsAfterMigration().catch((error) => console.error("Could not resume jobs after import", error));
+    }
   }
 }
 
 async function removeTemporaryFile(file) { await fsp.rm(file, { force: true }); }
 
-module.exports = { purgeExpiredArchives, MAX_ARCHIVE_BYTES, createExport, importArchive, isBusy, isMaintenanceMode, isValidPassphrase, removeTemporaryFile, saveUpload };
+module.exports = { needsRecovery, recoveryBackup, maintenanceMessage, purgeExpiredArchives, listBackups, restoreBackup, MAX_ARCHIVE_BYTES, createExport, importArchive, isBusy, isMaintenanceMode, isValidPassphrase, removeTemporaryFile, saveUpload };

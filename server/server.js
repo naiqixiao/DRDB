@@ -7,11 +7,13 @@ require("./api/services/aiSettings").initialize();
 const dbSettings = require("./api/services/dbSettings");
 if (!dbSettings.isDemo()) dbSettings.initialize();
 const http = require("http");
-const app = require("./app");
+const migration = require("./api/services/systemMigrationService");
+// After an unfinished import, do not load the app: opening the models patches and
+// seeds the database. Only explain the pause until a backup is restored.
+const paused = migration.needsRecovery();
+const app = paused ? explainPause : require("./app");
 
 const port = process.env.PORT || process.env.port || 3000;
-
-const { schemaReady } = require("./api/models/DRDB");
 
 const server = http.createServer(app);
 
@@ -25,10 +27,20 @@ server.on('connection', connection => {
   connection.on('close', () => connections = connections.filter(curr => curr !== connection));
 });
 
-// Do not accept traffic or start scheduled jobs until required migrations pass.
-schemaReady
+function explainPause(req, res) {
+  const message = migration.maintenanceMessage();
+  res.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+  res.end(JSON.stringify({ message, error: message }));
+}
+
+if (paused) {
+  console.error("[Startup] An import did not finish, so DRDB is paused and no jobs will run. " +
+    "Run node scripts/restore-backup.js to see how to recover.");
+  server.listen(port);
+} else require("./api/models/DRDB").schemaReady
+  // Do not accept traffic or start scheduled jobs until required migrations pass.
   .then(() => {
-    const purge = () => require("./api/services/systemMigrationService").purgeExpiredArchives()
+    const purge = () => migration.purgeExpiredArchives()
       .catch(() => console.error("Migration archive expiry failed"));
     purge();
     setInterval(purge, 3600000).unref();
