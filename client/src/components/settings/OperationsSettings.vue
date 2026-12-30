@@ -8,11 +8,11 @@
         <h3 class="text-subtitle-1 font-weight-bold">Parking board</h3>
         <v-row dense align="center" class="mb-2">
           <v-col cols="12" md="4">
-            <v-switch v-model="form.parkingEnabled" :disabled="saving" color="primary" density="compact"
+            <v-switch v-model="form.parkingEnabled" @update:model-value="saveSwitch('parkingEnabled')" :disabled="saving" color="primary" density="compact"
               label="Enable parking board" hint="Turning this off also removes the floating button." persistent-hint />
           </v-col>
           <v-col cols="12" md="4">
-            <v-switch v-model="form.parkingOnLogin" :disabled="parkingDisabled" color="primary" density="compact"
+            <v-switch v-model="form.parkingOnLogin" @update:model-value="saveSwitch('parkingOnLogin')" :disabled="parkingDisabled" color="primary" density="compact"
               label="Show on login page" hint="When enabled, anyone can view visits before signing in." persistent-hint />
           </v-col>
           <v-col cols="12" md="4">
@@ -106,6 +106,22 @@ async function load() {
     error.value = "Could not load operations settings. Reload before saving.";
     original.value = null;
   } finally { loading.value = false; }
+}
+// Parking switches take effect at once. Other edits still wait for Save Operations.
+async function saveSwitch(key) {
+  const value = form.value[key];
+  saving.value = true;
+  saved.value = false;
+  error.value = "";
+  try {
+    await systemSetting.saveOperationsSettings({ [key]: value });
+    original.value[key] = value;
+    applyParkingSettings(original.value);
+    saved.value = true;
+  } catch {
+    form.value[key] = original.value[key];
+    error.value = "Could not save the parking setting. Try again.";
+  } finally { saving.value = false; }
 }
 async function save() {
   if (!ready.value || saving.value || !dirty.value || !valid.value) return;
