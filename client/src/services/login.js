@@ -18,6 +18,9 @@ export default {
   check_login() {
     return api().post("user/checklogin");
   },
+  renew() {
+    return api().post("user/renew");
+  },
   logout() {
     const User = {
       Name: useMainStore().name,

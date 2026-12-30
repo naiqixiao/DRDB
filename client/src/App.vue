@@ -185,6 +185,7 @@ import { useMainStore } from "@/stores/mainStore";
 import { parking, refreshParkingSettings } from "@/services/parking";
 import brandingService from "@/services/branding";
 import { defineAsyncComponent } from "vue";
+import { startSession } from "@/services/session";
 import { offerBadges, refreshOfferBadges } from "@/utils/offerBadges";
 
 export default {
@@ -350,6 +351,7 @@ export default {
   },
 
   mounted() {
+    this.stopSession = startSession();
     refreshParkingSettings();
     this.offerBadgeTimer = setInterval(() => {
       refreshParkingSettings();
@@ -358,6 +360,7 @@ export default {
   },
 
   beforeUnmount() {
+    this.stopSession?.();
     clearInterval(this.offerBadgeTimer);
   },
 

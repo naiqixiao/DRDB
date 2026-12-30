@@ -29,8 +29,8 @@ outside Docker.
    Content-Type: application/json
    ```
 
-JWTs expire after **15 minutes**. Call `POST /api/user/checklogin` before a
-long-running workflow and re-authenticate on `401 Authentication Failed.`
+JWTs expire after **15 minutes**. Call `POST /api/user/renew` with a valid
+token during a long-running workflow to receive a new one, and re-authenticate on `401 Authentication Failed.`
 Never put the password or JWT in prompts, logs, task history, or source
 control; keep them in OpenClaw's secret store.
 

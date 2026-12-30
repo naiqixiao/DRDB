@@ -105,7 +105,8 @@ router.post("/signupBatch", checkAuth, manage("batch"), oAuth2, UserController.s
  * @swagger
  * /api/user/resetPassword:
  *   post:
- *     summary: Reset a user's password (sends new password via email)
+ *     summary: Email a temporary password
+ *     description: The current password keeps working until the temporary one is used. At most one email per account every 5 minutes.
  *     tags: [User]
  *     security: []
  *     requestBody:
@@ -122,9 +123,11 @@ router.post("/signupBatch", checkAuth, manage("batch"), oAuth2, UserController.s
  *                 example: "user@example.com"
  *     responses:
  *       200:
- *         description: Password reset email sent
+ *         description: Temporary password emailed, now or within the last 5 minutes
  *       401:
  *         description: User not found
+ *       503:
+ *         description: The email could not be sent
  */
 router.post("/resetPassword", UserController.resetPassword);
 
@@ -143,6 +146,23 @@ router.post("/resetPassword", UserController.resetPassword);
  *         description: Token expired or invalid
  */
 router.post("/checklogin", verifyToken, UserController.loginChecked);
+
+/**
+ * @swagger
+ * /api/user/renew:
+ *   post:
+ *     summary: Replace a valid session token with a new 15-minute token
+ *     description: Call only in response to user activity, so idle sessions still expire.
+ *     tags: [User]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: "{ token }"
+ *       401:
+ *         description: Token expired or invalid
+ */
+router.post("/renew", verifyToken, UserController.renewSession);
 
 /**
  * @swagger
@@ -191,7 +211,8 @@ router.post("/logout", verifyToken, UserController.logout);
  *       401:
  *         description: Current password incorrect
  */
-router.post("/changePassword", checkAuth, UserController.changePassword);
+// verifyToken, not checkAuth: an open training session must not block a required password change.
+router.post("/changePassword", verifyToken, UserController.changePassword);
 
 /**
  * @swagger

@@ -89,6 +89,7 @@
 <script setup>
 import { computed, ref, watch, onBeforeUnmount } from "vue";
 import api from "@/services/api";
+import { trackActivity } from "@/services/session";
 import { useMainStore } from "@/stores/mainStore";
 import moment from "moment-timezone";
 const props = defineProps({ session: Object, connected: Boolean, execute: Function, busy: Boolean });
@@ -280,6 +281,7 @@ async function mount() {
     version = generation.value;
   const valid = () => !closed && version === generation.value && props.session.id === id;
   try {
+    trackActivity(frame.value.contentWindow);
     navigate = await frame.value.contentWindow.mountPractice({
       report: message => {
         if (valid()) frameError.value = message;

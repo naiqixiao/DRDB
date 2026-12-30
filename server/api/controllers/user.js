@@ -294,7 +294,19 @@ exports.login = asyncHandler(async (req, res) => {
     });
   }
 
-  const isPasswordValid = bcrypt.compareSync(Password, personnel.Password);
+  let isPasswordValid = bcrypt.compareSync(Password, personnel.Password);
+
+  // An emailed temporary password replaces the current one only now, when it is used.
+  if (!isPasswordValid && sessions.isResetPassword(personnel, Password)) {
+    const reset = { Password: bcrypt.hashSync(Password, 10), temporaryPassword: 1 };
+    const [changed] = await PersonnelModel.update(reset, {
+      where: { id: personnel.id, Password: personnel.Password, Active: 1, Retired: false },
+    });
+    if (changed === 1) {
+      Object.assign(personnel, reset);
+      isPasswordValid = true;
+    }
+  }
 
   if (!isPasswordValid) {
 
@@ -364,6 +376,11 @@ exports.login = asyncHandler(async (req, res) => {
 exports.loginChecked = asyncHandler(async (req, res) => {
   res.send("the user already logged in.");
 });
+
+exports.renewSession = (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ token: sessions.renew(req.sessionClaims) });
+};
 
 exports.changePassword = asyncHandler(async (req, res) => {
   const logFolder = "api/logs";
@@ -447,58 +464,52 @@ exports.changePassword = asyncHandler(async (req, res) => {
   }
 });
 
+// Limits how often a stranger can fill someone's inbox with reset emails.
+const RESET_EMAIL_INTERVAL = 5 * 60 * 1000;
+const resetEmailsSent = new Map();
+
 exports.resetPassword = asyncHandler(async (req, res) => {
-  const password = crypto.randomBytes(12).toString('base64url');
-
-  const hashPassword = bcrypt.hashSync(password, 10);
-
   const { PersonnelModel, LabModel } = getUserModels();
   if (!PersonnelModel) {
     return res.status(500).send({ error: "Personnel model is unavailable." });
   }
 
-  try {
-    const { Email } = req.body;
-    if (typeof Email !== "string" || !Email.trim()) return res.sendStatus(400);
-    const personnel = await PersonnelModel.findOne({
-      where: {
-        Email: Email,
-        Retired: false
-      },
-      include: LabModel ? [{ model: LabModel, attributes: ["LabName"] }] : [],
-    });
+  const { Email } = req.body;
+  if (typeof Email !== "string" || !Email.trim()) return res.sendStatus(400);
+  const personnel = await PersonnelModel.findOne({
+    where: {
+      Email: Email,
+      Active: 1, Retired: false
+    },
+    include: LabModel ? [{ model: LabModel, attributes: ["LabName"] }] : [],
+  });
 
-    if (!personnel) {
-      return res.status(401).send({
-        error: "The login information was either incorrect or removed from the system.",
+  if (!personnel) {
+    return res.status(401).send({
+      error: "The login information was either incorrect or removed from the system.",
+    });
+  }
+
+  if (!(Date.now() - resetEmailsSent.get(personnel.id) < RESET_EMAIL_INTERVAL)) {
+    resetEmailsSent.set(personnel.id, Date.now());
+    try {
+      await sendAdminEmail(buildPasswordResetEmail(personnel.Name, personnel.Email, sessions.resetPassword(personnel)));
+    } catch (error) {
+      resetEmailsSent.delete(personnel.id);
+      console.error("Reset password error:", error);
+      return res.status(503).json({
+        error: "The email could not be sent, so your password has not changed. Ask your administrator for help.",
       });
     }
 
-    await PersonnelModel.update(
-      { Password: hashPassword, temporaryPassword: true },
-      {
-        where: {
-          Email: Email,
-        },
-      }
-    );
-
     // log
     personnel.LabName = (personnel.Lab || personnel.lab)?.LabName;
-
-    await log.createLog("Change Reset", personnel, "reset password");
-
-    res.status(200).send({
-      message: "Password reset!",
-    });
-
-    const resetEmail = buildPasswordResetEmail(personnel.Name, personnel.Email, password);
-    await sendAdminEmail(resetEmail);
-
-  } catch (error) {
-    console.error("Reset password error:", error);
-    res.status(500).json({ error: error.message });
+    await log.createLog("Change Reset", personnel, "requested a temporary password");
   }
+
+  res.status(200).send({
+    message: "Temporary password sent.",
+  });
 });
 
 exports.logout = asyncHandler(async (req, res) => {

@@ -528,8 +528,8 @@ export default {
         try {
           await login.resetPassword({ Email: this.email });
           this.$refs.confirmD.open(
-            "Password Reset",
-            `Temporary password sent to ${this.email}.`,
+            "Check your email",
+            `Temporary password sent to ${this.email}. Use it within an hour. Your current password works until then.`,
             { color: "success", noconfirm: true }
           );
           this.email = null;
@@ -556,6 +556,8 @@ export default {
         });
 
         this.store.setToken(response.data.token);
+        // The session renews on activity only once this flag is cleared.
+        this.store.setTemporaryPassword(false);
         this.store.setUser(response.data.user);
         this.store.setName(response.data.name);
         this.store.setUserID(response.data.userID);

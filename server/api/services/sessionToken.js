@@ -18,9 +18,17 @@ function version(person) {
     .update(JSON.stringify(["session-v1", person.id, person.Password])).digest("hex");
 }
 
+function sign(id, email, ver) {
+  return jwt.sign({ id, email, ver }, secret("JWT_KEY"), { algorithm: "HS256", issuer, expiresIn: lifetime });
+}
+
 function issue(person) {
-  return jwt.sign({ id: person.id, email: person.Email, ver: version(person) },
-    secret("JWT_KEY"), { algorithm: "HS256", issuer, expiresIn: lifetime });
+  return sign(person.id, person.Email, version(person));
+}
+
+// Keep the verified password version, so a password change during renewal still ends the session.
+function renew(claims) {
+  return sign(claims.id, claims.email, claims.ver);
 }
 
 function verify(token) {
@@ -34,4 +42,21 @@ function verify(token) {
   return claims;
 }
 
-module.exports = { secret, issue, verify, version };
+// An emailed temporary password. Nothing is stored and the current password keeps working
+// until this one is used. Any password or email change ends it, as does the end of the next clock hour.
+const resetHour = 3600000;
+function resetPassword(person, hour = Math.floor(Date.now() / resetHour)) {
+  return crypto.createHmac("sha256", secret("JWT_KEY"))
+    .update(JSON.stringify(["reset-v1", person.id, person.Email, person.Password, hour])).digest("base64url").slice(0, 22);
+}
+
+function isResetPassword(person, value) {
+  const hour = Math.floor(Date.now() / resetHour);
+  const given = Buffer.from(value);
+  return [hour, hour - 1].some(sent => {
+    const expected = Buffer.from(resetPassword(person, sent));
+    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+  });
+}
+
+module.exports = { secret, issue, renew, verify, version, resetPassword, isResetPassword };

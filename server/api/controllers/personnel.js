@@ -1,6 +1,7 @@
 const model = require("../models/DRDB");
 const { Op } = require("sequelize");
 const asyncHandler = require("express-async-handler");
+const sessions = require("../services/sessionToken");
 const fs = require("fs");
 const { retirePersonnel, AUTO_RETIRE_EXEMPT_ROLES } = require("../services/personnelRetirement");
 const operationsSettings = require("../services/operationsSettings");
@@ -196,7 +197,13 @@ exports.update = asyncHandler(async (req, res) => {
   await log.createLog("Personnel Updated", User, "update personnel information (" +
     personnel.Name + ")");
 
-  res.status(200).send(personnel);
+  // Sessions are bound to the account email, so changing your own needs a new token.
+  if (previousPersonnel.id === req.userData?.id && personnel.Email !== previousPersonnel.Email) {
+    const token = sessions.issue({ id: personnel.id, Email: personnel.Email, Password: previousPersonnel.Password });
+    res.status(200).send({ ...personnel.toJSON(), token });
+  } else {
+    res.status(200).send(personnel);
+  }
   console.log("Personnel Information Updated!");
 });
 

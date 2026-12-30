@@ -56,8 +56,8 @@ function buildPasswordChangedEmail(name, email) {
 function buildPasswordResetEmail(name, email, password) {
   return {
     to: name + " <" + email + ">",
-    subject: "Your password is reset",
-    htmlBody: systemEmail("Your password has been reset", "Account security", `${greeting(name)}<p style="margin:0 0 16px;">Your login password has been reset. Use the temporary password below to sign in and change your password.</p>${details([["Temporary password", password]])}<p style="margin:0 0 16px;">${signIn()}</p>${resources}`),
+    subject: "Your temporary password",
+    htmlBody: systemEmail("Your temporary password", "Account security", `${greeting(name)}<p style="margin:0 0 16px;">Someone asked for a temporary password for your account. Use it to sign in within the next hour, then choose a new password.</p>${details([["Temporary password", password]])}<p style="margin:0 0 16px;">${signIn()}</p><p style="margin:0 0 16px;">If this wasn't you, ignore this email. Your current password still works.</p>${resources}`),
   };
 }
 

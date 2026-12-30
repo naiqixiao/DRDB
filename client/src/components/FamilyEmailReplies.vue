@@ -1239,7 +1239,8 @@ function page(delta) {
 }
 
 watch(
-  () => [store.lab, store.trainingMode, store.token],
+  // Separate sources: a renewed token for the same session must not reset the queue.
+  [() => store.lab, () => store.trainingMode, () => Boolean(store.token)],
   ([lab, training, token], _, onCleanup) => {
     request++;
     searchRequest++;

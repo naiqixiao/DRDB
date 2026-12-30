@@ -34,14 +34,20 @@ export default {
   deleteHistory(id, entryId) {
     return api().delete(`personnel/${id}/history/${entryId}`);
   },
-  update(personnelInfo) {
+  async update(personnelInfo) {
     personnelInfo.User = {
       
       Name: useMainStore().name,
       Email: useMainStore().user,
       LabName: useMainStore().labName
     }
-    return api().post("personnel/", personnelInfo);
+    const response = await api().post("personnel/", personnelInfo);
+    // Changing your own email replaces the session token.
+    if (response.data?.token) {
+      useMainStore().setToken(response.data.token);
+      useMainStore().setUser(response.data.Email);
+    }
+    return response;
   },
   delete(personnelInfo) {
     
