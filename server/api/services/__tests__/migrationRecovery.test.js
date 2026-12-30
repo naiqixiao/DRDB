@@ -26,6 +26,26 @@ test("a broken import keeps DRDB paused until an import or restore finishes", as
     archive = await migration.createExport("fixture passphrase");
     jobs.resumeJobsAfterMigration.mockClear();
 
+    // A crash before publication must not displace the last usable backup.
+    const directory = path.join(root, "data/migration-backups");
+    fs.mkdirSync(directory, { recursive: true });
+    const saved = path.join(directory, "rollback-" + require("crypto").randomUUID() + ".drdb-migration");
+    fs.copyFileSync(archive, saved);
+    fs.utimesSync(saved, new Date(0), new Date(0));
+    const partial = path.join(directory, "rollback-" + require("crypto").randomUUID() + ".drdb-migration.partial");
+    fs.writeFileSync(partial, "interrupted");
+    await migration.purgeExpiredArchives();
+    expect((await migration.listBackups()).map(b => b.file)).toEqual([saved]);
+
+    const publish = jest.spyOn(fs.promises, "rename");
+    publish.mockRejectedValueOnce(new Error("publication failed"));
+    await expect(migration.importArchive(archive, "fixture passphrase")).rejects.toThrow("publication failed");
+    expect(publish).toHaveBeenCalledWith(expect.stringMatching(/\.partial$/), expect.stringMatching(/\.drdb-migration$/));
+    expect(fs.readdirSync(directory).sort()).toEqual([path.basename(saved), path.basename(partial)].sort());
+    expect(migration.needsRecovery()).toBe(false);
+    publish.mockRestore();
+    jobs.resumeJobsAfterMigration.mockClear();
+
     broken = true;
     const error = await migration.importArchive(archive, "fixture passphrase").catch(error => error);
     const original = migration.recoveryBackup();

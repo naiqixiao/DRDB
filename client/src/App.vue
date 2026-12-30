@@ -351,7 +351,7 @@ export default {
   },
 
   mounted() {
-    this.stopSession = startSession();
+    this.stopSession = startSession(this.store, login, this.logout);
     refreshParkingSettings();
     this.offerBadgeTimer = setInterval(() => {
       refreshParkingSettings();

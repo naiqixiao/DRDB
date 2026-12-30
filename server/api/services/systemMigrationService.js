@@ -325,11 +325,16 @@ async function createBackup(work, key) {
   const directory = runtimeSource("data/migration-backups");
   await fsp.mkdir(directory, { recursive: true, mode: 0o700 });
   const backup = path.join(directory, `rollback-${crypto.randomUUID()}.drdb-migration`);
+  // Only publish a complete archive. A crash can leave a .partial file, which
+  // BACKUP_NAME excludes from both restore listings and retention decisions.
+  const partial = backup + ".partial";
   try {
-    await packageSnapshot(path.join(work, "rollback"), backup, key.toString("hex"));
+    await packageSnapshot(path.join(work, "rollback"), partial, key.toString("hex"));
+    const file = await fsp.open(partial, "r+");
+    try { await file.sync(); } finally { await file.close(); }
+    await fsp.rename(partial, backup);
   } catch (error) {
-    // A partial file must not count as the newest backup.
-    await removeTemporaryFile(backup);
+    await removeTemporaryFile(partial);
     throw error;
   }
   return backup;
