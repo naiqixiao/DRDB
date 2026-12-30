@@ -135,7 +135,7 @@
               Humanities Research Council (SSHRC), and McMaster University
             </p>
             <p class="text-caption text-muted" style="font-size: 0.75rem !important">
-              Version 3.4.2
+              Version 3.4.3
             </p>
           </div>
         </div>

@@ -1,3 +1,27 @@
+### Release v3.4.3
+
+#### Before upgrading
+* DRDB now starts only with a `JWT_KEY` of 64 hexadecimal characters. Generate one with `openssl rand -hex 32` and set it before restarting. Everyone will need to sign in again. The [security rollout guide](https://github.com/naiqixiao/DRDB/blob/v3.4.3/SECURITY_ROLLOUT.md) covers each step.
+* System imports and exports are off until you set a separate `MIGRATION_KEY` and name the approved Admins in `MIGRATION_SUPER_ADMIN_IDS`. Exports also need `MIGRATION_ALERT_URL`.
+* This release has no database changes.
+
+#### Signing in
+* DRDB signs people out after 15 minutes without activity. Sessions renew automatically while someone is working.
+* Asking for a password reset no longer changes the account. The current password works until the emailed temporary password is used, and DRDB sends at most one reset email per account every 5 minutes.
+
+#### Lab permissions
+* The server checks each person's current role and lab when they manage studies, personnel, testing rooms and settings. PIs and lab managers manage their own lab. Graduate students and postdocs can edit studies and manage RAs and undergraduates in their lab.
+* RAs, undergraduates and staff can no longer edit personnel records, including their own. Graduate students and postdocs can't edit their own either. Ask a PI, lab manager or Admin to update them.
+* Only Admins can use another lab's Google account for calendar events, appointments and schedules.
+
+#### Parking board
+* Admins can turn the parking board on or off, choose whether it appears on the login page, hide labs and set the number of spots. The on/off switches take effect immediately.
+* The public board no longer shows staff email addresses.
+
+#### System migration
+* Exports no longer include Google sign-in files. Pre-import backups are encrypted, last 14 days, and the newest is always kept.
+* If an import fails partway, DRDB pauses sign-in and scheduled jobs until a backup is restored. Admins can restore one on the server without signing in. See "Undo an import" in the README.
+
 ### Release v3.4.2
 
 #### Study invitations
