@@ -450,7 +450,7 @@ exports.upcoming = asyncHandler(async (req, res) => {
 
 // Public (unauthenticated) board shown on the login page so the department can
 // allocate its participant parking spots. Only the minimum is exposed: caregiver
-// first name + last initial, study/lab, and staff contacts. Online visits are
+// first name + last initial, study/lab, and staff names and phone numbers. Online visits are
 // dropped because they don't need parking.
 const PARKING_BOARD_DAYS = 7;
 
@@ -516,7 +516,8 @@ exports.parkingBoard = asyncHandler(async (req, res) => {
   const timeZone = await getGeneralTimezone();
   const start = momentTz.tz(timeZone).startOf("day");
   const end = start.clone().add(PARKING_BOARD_DAYS - 1, "days").endOf("day");
-  const contactAttrs = ["id", "Name", "Email", "Phone"];
+  // Staff emails are login names, so the public board leaves them out.
+  const contactAttrs = ["id", "Name", "Phone", ...(req.userData ? ["Email"] : [])];
 
   const schedules = await model.schedule.findAll({
     where: {

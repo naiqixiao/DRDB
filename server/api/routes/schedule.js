@@ -150,7 +150,7 @@ router.get("/upcoming", checkAuth, ScheduleController.upcoming);
  * /api/schedule/parkingBoard:
  *   get:
  *     summary: Public list of confirmed in-person visits for the next 7 days (login page parking board)
- *     description: Available when login display is enabled. Caregiver names are masked to first name + last initial; only study, lab and staff contacts are returned. Labs named in PARKING_EXCLUDED_LABS are flagged countsForParking=false.
+ *     description: Available when login display is enabled. Caregiver names are masked to first name + last initial; only study, lab, and staff names and phone numbers are returned. Signed-in staff also get staff emails, from /parkingBoard/staff. Labs named in PARKING_EXCLUDED_LABS are flagged countsForParking=false.
  *     tags: [Schedule]
  *     responses:
  *       200:

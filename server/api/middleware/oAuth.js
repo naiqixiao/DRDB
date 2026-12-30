@@ -7,6 +7,12 @@ const { OAuth2 } = google.auth;
 
 function oauthMiddleware(failureStatus) {
   return asyncHandler(async (req, res, next) => {
+    // Each lab has its own Google account. Only an Admin may use another lab's.
+    // Check every place a lab can be named, because handlers do not all read the same one.
+    const labs = [req.body?.lab, req.query.lab, req.params.lab].filter(value => value !== undefined);
+    if (req.userData?.role !== "Admin" && labs.some(value => Number(value) !== req.userData?.lab)) {
+      return res.status(403).json({ message: "You can only use your own lab's Google account." });
+    }
 
     try {
       const lab = req.body.lab || req.query.lab || req.params.lab;

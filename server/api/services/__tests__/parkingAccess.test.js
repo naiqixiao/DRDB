@@ -49,3 +49,20 @@ test.each([{ parkingSpots: 0 }, { parkingSpots: 1.5 }, { parkingEnabled: 'false'
     await expect(require('../operationsSettings').save(changes)).rejects.toMatchObject({ status: 400 });
   }
 );
+
+test('only signed-in staff can load staff emails', async () => {
+  model.systemSetting.findOne.mockResolvedValue(null);
+  model.lab.findAll.mockResolvedValue([]);
+  model.schedule.findAll.mockResolvedValue([]);
+  const res = { status: jest.fn().mockReturnThis(), send: jest.fn() };
+  for (const [userData, allowed] of [[undefined, false], [{ id: 7 }, true]]) {
+    model.schedule.findAll.mockClear();
+    await scheduleController.parkingBoard({ userData }, res, jest.fn());
+    const [appointment] = model.schedule.findAll.mock.calls[0][0].include;
+    const [study, experimenter] = appointment.include;
+    for (const person of [study.include[1], experimenter]) {
+      expect(person.attributes.includes('Email')).toBe(allowed);
+      expect(person.attributes).toContain('Phone');
+    }
+  }
+});

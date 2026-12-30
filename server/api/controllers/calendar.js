@@ -101,7 +101,7 @@ exports.delete = asyncHandler(async (req, res) => {
         { eventURL: null, calendarEventId: null },
         { where: { id: req.query.FK_Schedule } }
       );
-      return;
+      return res.status(200).send("Calendar event successfully deleted.");
     }
 
     let Appointment;
