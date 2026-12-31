@@ -1,7 +1,9 @@
 const model = require("../models/DRDB");
 
 const parkingDefaults = { parkingEnabled: true, parkingOnLogin: true, parkingSpots: 3 };
+const idleOptions = [5, 10, 15, 30, 45, 60, 120];
 const KEYS = {
+  sessionIdleMinutes: "SessionIdleMinutes",
   parkingEnabled: "ParkingEnabled",
   parkingOnLogin: "ParkingOnLogin",
   parkingSpots: "ParkingSpots",
@@ -91,11 +93,17 @@ async function getParkingSettings() {
 
 const getParkingHiddenLabIds = () => readIds(KEYS.parkingHiddenLabIds, () => []);
 
+async function getSessionIdleMinutes() {
+  const minutes = Number((await read(KEYS.sessionIdleMinutes)) ?? 15);
+  if (!idleOptions.includes(minutes)) throw new Error("Invalid session timeout.");
+  return minutes;
+}
+
 async function getEffective() {
   const labs = await model.lab.findAll({ attributes: ["id", "LabName"], order: [["LabName", "ASC"]] });
   const [settings, parkingHiddenLabIds, parkingExcludedLabIds, familyEmailTrackingLabIds, personnelAutoRetireInactiveDays] =
     await Promise.all([getParkingSettings(), getParkingHiddenLabIds(), parking(labs), tracking(), getAutoRetireInactiveDays()]);
-  return { labs, ...settings, parkingHiddenLabIds, parkingExcludedLabIds, familyEmailTrackingLabIds, personnelAutoRetireInactiveDays };
+  return { labs, sessionIdleMinutes: await getSessionIdleMinutes(), ...settings, parkingHiddenLabIds, parkingExcludedLabIds, familyEmailTrackingLabIds, personnelAutoRetireInactiveDays };
 }
 
 async function save(changes) {
@@ -104,7 +112,9 @@ async function save(changes) {
   const entries = Object.entries(changes);
   for (const [key, value] of entries) {
     if (!Object.hasOwn(KEYS, key)) invalid();
-    if (Object.hasOwn(parkingDefaults, key)) {
+    if (key === "sessionIdleMinutes") {
+      if (!idleOptions.includes(value)) invalid();
+    } else if (Object.hasOwn(parkingDefaults, key)) {
       if (!validParkingValue(key, value)) invalid();
     } else if (key === "personnelAutoRetireInactiveDays") {
       if (typeof value !== "number" || parseDays(value) === null) invalid();
@@ -123,6 +133,7 @@ async function save(changes) {
 }
 
 module.exports = {
+  getSessionIdleMinutes,
   getParkingSettings, getParkingHiddenLabIds,
   parseLabIdList, parseDays, isReserved, getEffective, save, getAutoRetireInactiveDays,
   getParkingExcludedLabIds: labs => safeList(() => parking(labs), "Parking settings unavailable. Counting every lab."),

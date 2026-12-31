@@ -142,6 +142,28 @@
       <router-view v-if="isLoginRoute || !trainingBlocked" :training="false" />
     </v-main>
 
+    <v-dialog :model-value="!!store.token && sessionWarning.seconds > 0" persistent
+      max-width="440" aria-labelledby="session-warning-title">
+      <v-card rounded="lg" class="pa-2">
+        <v-card-title id="session-warning-title">Your session is about to end</v-card-title>
+        <v-card-text>
+          You’ll be signed out in
+          <strong role="timer" style="font-variant-numeric: tabular-nums">{{ Math.floor(sessionWarning.seconds / 60) }}:{{ String(sessionWarning.seconds % 60).padStart(2, '0') }}</strong>
+          due to inactivity. Unsaved changes may be lost.
+          <p v-if="sessionWarning.error" role="alert" class="text-error mt-2">
+            Couldn’t renew your session. Check your connection and try again.
+          </p>
+        </v-card-text>
+        <v-card-actions>
+          <v-btn @click="logout">Sign out</v-btn>
+          <v-spacer />
+          <v-btn color="primary" variant="flat" :loading="sessionWarning.busy" @click="sessionWarning.stay()">
+            Stay signed in
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- Parking board shortcut -->
     <template v-if="parking.parkingEnabled && !isLoginRoute && !trainingBlocked">
       <v-btn
@@ -197,6 +219,7 @@ export default {
   },
   data() {
     return {
+      sessionWarning: { seconds: 0, busy: false, error: false },
       trainingReady: false,
       trainingActive: false,
       trainingPaused: false,
@@ -351,7 +374,7 @@ export default {
   },
 
   mounted() {
-    this.stopSession = startSession(this.store, login, this.logout);
+    this.stopSession = startSession(this.store, login, this.logout, this.sessionWarning);
     refreshParkingSettings();
     this.offerBadgeTimer = setInterval(() => {
       refreshParkingSettings();

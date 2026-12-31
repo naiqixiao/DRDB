@@ -5,6 +5,14 @@
       <v-btn v-if="!ready" variant="text" @click="load">Retry</v-btn>
     </v-alert>
     <template v-if="ready">
+        <h3 class="text-subtitle-1 font-weight-bold mb-3">Session security</h3>
+        <v-select v-model="form.sessionIdleMinutes" :items="idleOptions" :disabled="saving"
+          label="Auto-logout after inactivity" variant="outlined" density="compact"
+          style="max-width: 360px" hide-details />
+        <p class="text-body-2 text-medium-emphasis mt-2">
+          Applies to all labs at sign-in or the next activity renewal. Users get a two-minute warning and can choose Stay signed in.
+        </p>
+        <v-divider class="my-4" />
         <h3 class="text-subtitle-1 font-weight-bold">Parking board</h3>
         <v-row dense align="center" class="mb-2">
           <v-col cols="12" md="4">
@@ -74,6 +82,7 @@ import { applyParkingSettings } from "@/services/parking";
 import SettingsCard from "./SettingsCard.vue";
 import systemSetting from "@/services/systemSetting";
 
+const idleOptions = [5, 10, 15, 30, 45, 60, 120].map(value => ({ value, title: value + " minutes" }));
 const loading = ref(false), saving = ref(false), saved = ref(false), error = ref("");
 const original = ref(null), form = ref({}), labItems = ref([]);
 const ready = computed(() => !!original.value);
@@ -93,7 +102,8 @@ async function load() {
   error.value = "";
   try {
     const { data: { labs, ...settings } } = await systemSetting.getOperationsSettings();
-    if (typeof settings.parkingEnabled !== "boolean" || typeof settings.parkingOnLogin !== "boolean" ||
+    if (!idleOptions.some(item => item.value === settings.sessionIdleMinutes) ||
+        typeof settings.parkingEnabled !== "boolean" || typeof settings.parkingOnLogin !== "boolean" ||
         !Number.isSafeInteger(settings.parkingSpots) || !Array.isArray(settings.parkingHiddenLabIds) ||
         !Array.isArray(settings.parkingExcludedLabIds) || !Array.isArray(settings.familyEmailTrackingLabIds) ||
         !Number.isInteger(settings.personnelAutoRetireInactiveDays)) throw new Error("Incomplete settings");
@@ -134,7 +144,7 @@ async function save() {
     original.value = JSON.parse(JSON.stringify(form.value));
     saved.value = true;
   } catch {
-    error.value = "Could not save operations settings. Check the lab selections and try again.";
+    error.value = "Could not save operations settings. Please try again.";
   } finally { saving.value = false; }
 }
 onMounted(load);

@@ -410,7 +410,7 @@ exports.saveOperationsSettings = asyncHandler(async (req, res) => {
   try {
     await operationsSettings.save(req.body);
   } catch (error) {
-    if (error.status === 400) return res.status(400).json({ message: "Check the lab selections and retirement period." });
+    if (error.status === 400) return res.status(400).json({ message: "Check the operations settings and try again." });
     throw error;
   }
   await audit(req.userData.id, "updated operations", Object.keys(req.body));

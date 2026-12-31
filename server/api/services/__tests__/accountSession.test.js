@@ -10,6 +10,7 @@ jest.mock("../../models/DRDB", () => ({
     findOne: jest.fn(async ({ where }) => mockCopy(where.id)),
     update: jest.fn(async (values, { where }) => { Object.assign(mockRows[where.id], values); return [1]; }),
   },
+  systemSetting: { findOne: jest.fn() },
   personnelHistory: { findOne: jest.fn(async () => null) },
   sequelize: { transaction: work => work({}) },
 }));
@@ -94,4 +95,32 @@ describe("session renewal", () => {
     Object.assign(mockRows[1], { Active: 1, Password: "changed" });
     await check(body.token).expect(401);
   });
+});
+
+test("a short policy applies on activity renewal and rejects expired sessions", async () => {
+  const start = Date.now();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(start);
+  db.systemSetting.findOne.mockResolvedValueOnce({ SettingValue: "5" });
+  const first = sessions.issue(mockRows[1]);
+  const { body } = await request(app).post("/user/renew").set("Authorization", "Bearer " + first).expect(200);
+  const claims = sessions.verify(body.token);
+  expect(claims.exp - claims.iat).toBe(300);
+  clock.mockReturnValue(start + 300000);
+  await check(body.token).expect(401);
+});
+
+test("passive renewals rotate short tokens but cannot prolong a 30-minute idle deadline", async () => {
+  const start = Date.now();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(start);
+  const first = sessions.issue(mockRows[1], 30);
+  const claims = sessions.verify(first);
+  expect(claims.exp - claims.iat).toBe(900);
+  const rotate = token => request(app).post("/user/renew").set("Authorization", "Bearer " + token).send({ passive: true });
+  clock.mockReturnValue(start + 720000);
+  const second = (await rotate(first).expect(200)).body.token;
+  clock.mockReturnValue(start + 1440000);
+  const third = (await rotate(second).expect(200)).body.token;
+  expect(sessions.verify(third).exp).toBe(claims.idleUntil);
+  clock.mockReturnValue(start + 1800000);
+  await rotate(third).expect(401);
 });

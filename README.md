@@ -882,8 +882,15 @@ families, or (left blank) all families. Existing families start unflagged.
 
 ### Operations and database settings
 
-Active Admins can edit parking exclusions, family email tracking and the
-inactivity threshold under **Settings → System → General → Operations**.
+Admins can set **Auto-logout after inactivity** under **Settings → System → General → Operations**.
+Choose 5, 10, 15 (default), 30, 45, 60 or 120 minutes and select **Save Operations**.
+The setting applies to all labs at sign-in or the next activity renewal. No restart is needed.
+Two minutes before logout, select **Stay signed in** to keep working or **Sign out** to leave.
+Signing out closes the session across tabs. Access tokens last at most 15 minutes.
+If the browser is closed or suspended long enough for a token to expire, sign in again.
+
+Admins can also edit parking exclusions, family email tracking and the
+separate account retirement threshold under Operations.
 Only changed settings are saved, together in one transaction. Each takes
 effect immediately and supersedes its environment default. Parking defaults
 to `PARKING_EXCLUDED_LABS` (comma-separated names). Retirement defaults to

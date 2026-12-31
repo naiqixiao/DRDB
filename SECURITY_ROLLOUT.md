@@ -34,8 +34,9 @@ institution's retention policy.
 5. Rebuild and recreate the services with injected secrets. For Compose use
    `docker compose up -d --build --force-recreate database backend frontend`.
    Confirm an old JWT receives 401, an active account can log in, and the old
-   DB password fails. Check every replica. Sessions expire after
-   15 minutes without user activity. The app renews them while someone is working.
+   DB password fails. Check every replica. The default idle limit is 15 minutes.
+   Admins can set the approved duration under Settings → System → General → Operations.
+   Access tokens last at most 15 minutes. Background rotation preserves the idle deadline.
    A password change invalidates that account's earlier tokens. Never roll
    back to a compromised secret.
 

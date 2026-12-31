@@ -199,7 +199,7 @@ exports.update = asyncHandler(async (req, res) => {
 
   // Sessions are bound to the account email, so changing your own needs a new token.
   if (previousPersonnel.id === req.userData?.id && personnel.Email !== previousPersonnel.Email) {
-    const token = sessions.issue({ id: personnel.id, Email: personnel.Email, Password: previousPersonnel.Password });
+    const token = sessions.issue({ id: personnel.id, Email: personnel.Email, Password: previousPersonnel.Password }, await operationsSettings.getSessionIdleMinutes());
     res.status(200).send({ ...personnel.toJSON(), token });
   } else {
     res.status(200).send(personnel);

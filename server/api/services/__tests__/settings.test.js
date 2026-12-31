@@ -226,3 +226,19 @@ test("Ollama port changes reset both permissions without removing the unrelated 
   expect(env).toMatchObject({ LOCAL_LLM_API_KEY: "private", AI_EMAIL_ALLOW_REAL_DATA: "false",
     AI_FAMILY_SUMMARY_ALLOW_REAL_DATA: "false", ...patch });
 });
+
+test("session timeout defaults to 15 and accepts only approved minute options", async () => {
+  model.systemSetting.findOne.mockResolvedValue(null);
+  expect(await ops.getSessionIdleMinutes()).toBe(15);
+  expect(ops.isReserved("SessionIdleMinutes")).toBe(true);
+  for (const value of [0, 2, 11, "15", 121, null]) {
+    await expect(ops.save({ sessionIdleMinutes: value })).rejects.toMatchObject({ status: 400 });
+  }
+  for (const value of [5, 10, 15, 30, 45, 60, 120]) {
+    await ops.save({ sessionIdleMinutes: value });
+    const [row] = model.systemSetting.upsert.mock.lastCall;
+    expect(row.SettingKey).toBe("SessionIdleMinutes");
+    model.systemSetting.findOne.mockResolvedValue(row);
+    expect(await ops.getSessionIdleMinutes()).toBe(value);
+  }
+});

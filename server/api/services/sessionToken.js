@@ -18,17 +18,23 @@ function version(person) {
     .update(JSON.stringify(["session-v1", person.id, person.Password])).digest("hex");
 }
 
-function sign(id, email, ver) {
-  return jwt.sign({ id, email, ver }, secret("JWT_KEY"), { algorithm: "HS256", issuer, expiresIn: lifetime });
+function sign(id, email, ver, minutes, previousDeadline) {
+  const iat = Math.floor(Date.now() / 1000);
+  const idleUntil = previousDeadline ?? iat + minutes * 60;
+  const exp = Math.min(iat + lifetime, idleUntil);
+  return jwt.sign({ id, email, ver, iat, exp, idleUntil }, secret("JWT_KEY"), { algorithm: "HS256", issuer });
 }
 
-function issue(person) {
-  return sign(person.id, person.Email, version(person));
+function issue(person, minutes = 15) {
+  return sign(person.id, person.Email, version(person), minutes);
 }
 
 // Keep the verified password version, so a password change during renewal still ends the session.
-function renew(claims) {
-  return sign(claims.id, claims.email, claims.ver);
+function renew(claims, minutes = 15, passive = false, age = 0) {
+  // Rotating a short-lived token in an idle browser must never extend the session.
+  const deadline = passive ? (claims.idleUntil ?? claims.exp)
+    : Math.floor((Date.now() - age) / 1000) + minutes * 60;
+  return sign(claims.id, claims.email, claims.ver, minutes, deadline);
 }
 
 function verify(token) {

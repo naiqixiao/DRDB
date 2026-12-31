@@ -18,8 +18,8 @@ export default {
   check_login() {
     return api().post("user/checklogin");
   },
-  renew() {
-    return api().post("user/renew");
+  renew(passive = false, activityAgeMs = 0) {
+    return api().post("user/renew", { passive, activityAgeMs });
   },
   logout() {
     const User = {

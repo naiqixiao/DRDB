@@ -1,6 +1,7 @@
 const model = require("../models/DRDB");
 const bcrypt = require("bcryptjs");
 const sessions = require("../services/sessionToken");
+const { getSessionIdleMinutes } = require("../services/operationsSettings");
 const crypto = require("crypto");
 const asyncHandler = require("express-async-handler");
 const fs = require("fs");
@@ -320,7 +321,7 @@ exports.login = asyncHandler(async (req, res) => {
     });
   }
 
-  const token = sessions.issue(personnel);
+  const token = sessions.issue(personnel, await getSessionIdleMinutes());
 
   // The nightly auto-retire job reads LastLogin to find long-dormant accounts.
   // Bookkeeping must never lock someone out of their login, so failures only
@@ -377,10 +378,14 @@ exports.loginChecked = asyncHandler(async (req, res) => {
   res.send("the user already logged in.");
 });
 
-exports.renewSession = (req, res) => {
+exports.renewSession = asyncHandler(async (req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json({ token: sessions.renew(req.sessionClaims) });
-};
+  const minutes = await getSessionIdleMinutes();
+  const age = req.body?.activityAgeMs ?? 0;
+  if (!Number.isSafeInteger(age) || age < 0) return res.sendStatus(400);
+  if (age >= minutes * 60000) return res.sendStatus(401);
+  res.json({ token: sessions.renew(req.sessionClaims, minutes, req.body?.passive === true, age) });
+});
 
 exports.changePassword = asyncHandler(async (req, res) => {
   const logFolder = "api/logs";
@@ -430,7 +435,7 @@ exports.changePassword = asyncHandler(async (req, res) => {
     );
     if (changed !== 1) return res.sendStatus(401);
 
-    const token = sessions.issue({ id: personnel.id, Email: personnel.Email, Password: hashNewPassword });
+    const token = sessions.issue({ id: personnel.id, Email: personnel.Email, Password: hashNewPassword }, await getSessionIdleMinutes());
 
     res.status(200).send({
       message: "Password update succsessful!",
