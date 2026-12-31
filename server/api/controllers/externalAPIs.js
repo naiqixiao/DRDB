@@ -309,7 +309,7 @@ exports.googleEmail = asyncHandler(async (req, res) => {
     }
 
   } catch (error) {
-    console.error("error in googleEmail lab profile:", error);
+    console.error(`Could not check the Google account of lab ${labId}. It may need reconnecting in Settings:`, error);
     // Even on error, try to fetch from database to show current status
     const currentLab = await model.lab.findByPk(labId);
     if (currentLab && currentLab.Email) {

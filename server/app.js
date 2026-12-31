@@ -1,3 +1,4 @@
+require("./api/utils/googleErrors");
 const express = require("express");
 const app = express();
 
