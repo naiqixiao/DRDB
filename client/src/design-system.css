@@ -453,3 +453,11 @@ h1, h2, h3, h4, h5, h6, .text-h1, .text-h2, .text-h3, .text-h4, .text-h5, .text-
   top: 0 !important;
   transform: translateY(-50%) scale(0.75) !important;
 }
+
+/* Keep compact values centred independently of the floating label.
+   Let multi-selects grow when chips wrap. */
+.v-input.v-input--density-compact:not(.v-textarea) .v-field--variant-outlined .v-field__input {
+  padding-block: var(--ds-space-xs);
+  min-height: var(--v-input-control-height, 40px);
+  align-content: center;
+}

@@ -18,6 +18,9 @@ Use this page to check which workflows your team can try. Ask your administrator
 * RAs, undergraduates and staff can no longer edit personnel records, including their own. Graduate students and postdocs can't edit their own either. Ask a PI, lab manager or Admin to update them.
 * Only Admins can use another lab's Google account for calendar events, appointments and schedules.
 
+#### Form fields
+* Compact outlined fields now centre text, dropdown selections and chips vertically, including when chips wrap onto multiple lines.
+
 #### Parking board
 * Admins can turn the parking board on or off, choose whether it appears on the login page, hide labs and set the number of spots. The on/off switches take effect immediately.
 * The public board no longer shows staff email addresses.
