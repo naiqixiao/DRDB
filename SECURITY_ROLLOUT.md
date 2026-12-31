@@ -51,7 +51,12 @@ institution's retention policy.
   and [Google token revocation](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke).
 * If hashes may have leaked, invalidate affected passwords before reopening
   access. Verify recovery email ownership, secure the mail service and test
-  recovery on a controlled account first. The DBA can invalidate all nonretired
+  recovery on a controlled account first. For a system-wide reset, an active
+  Admin can use [Force password reset for everyone](README.md#require-a-password-reset-across-all-labs)
+  under Settings → System → General → Password security. Notify all labs
+  that recovery emails are sent only on request.
+
+  If the application is unavailable, the DBA can invalidate all nonretired
   credentials with the following statement during downtime. It includes admins
   and prevents password login until recovery. Scope by verified IDs for a
   limited incident. Confirm the affected count before committing.

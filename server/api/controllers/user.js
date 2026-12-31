@@ -1,5 +1,8 @@
 const model = require("../models/DRDB");
 const bcrypt = require("bcryptjs");
+const { Op } = require("sequelize");
+const audit = require("../services/settingsAudit");
+const RESET_REQUIRED = "!reset-required:";
 const sessions = require("../services/sessionToken");
 const { getSessionIdleMinutes } = require("../services/operationsSettings");
 const crypto = require("crypto");
@@ -295,7 +298,8 @@ exports.login = asyncHandler(async (req, res) => {
     });
   }
 
-  let isPasswordValid = bcrypt.compareSync(Password, personnel.Password);
+  const forced = personnel.Password.startsWith(RESET_REQUIRED);
+  let isPasswordValid = !forced && bcrypt.compareSync(Password, personnel.Password);
 
   // An emailed temporary password replaces the current one only now, when it is used.
   if (!isPasswordValid && sessions.isResetPassword(personnel, Password)) {
@@ -309,6 +313,9 @@ exports.login = asyncHandler(async (req, res) => {
     }
   }
 
+  if (!isPasswordValid && forced) {
+    return res.status(401).json({ error: "Your administrator requires a new password. Enter your email and select Forgot your password? to get a temporary password." });
+  }
   if (!isPasswordValid) {
 
     // log the login information.
@@ -473,6 +480,48 @@ exports.changePassword = asyncHandler(async (req, res) => {
 const RESET_EMAIL_INTERVAL = 5 * 60 * 1000;
 const resetEmailsSent = new Map();
 
+// One transaction revokes all pre-reset JWTs and emailed credentials because
+// both are bound to the stored password. No shared login password is created.
+exports.forcePasswordReset = asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword, confirmation } = req.body || {};
+  if (confirmation !== "RESET ALL" || typeof currentPassword !== "string" || !currentPassword ||
+      typeof newPassword !== "string" || [...newPassword.trim()].length < 8 ||
+      Buffer.byteLength(newPassword) > 72) {
+    return res.status(400).json({ error: "Confirm the reset and choose a new password of at least 8 characters and at most 72 bytes." });
+  }
+  const id = req.userData.id;
+  const actor = await model.personnel.findByPk(id);
+  if (!actor?.Active || actor.Retired || actor.temporaryPassword || actor.Role !== "Admin" ||
+      sessions.version(actor) !== req.sessionClaims.ver || !await bcrypt.compare(currentPassword, actor.Password)) {
+    return res.status(403).json({ error: "Check your current Admin password and try again." });
+  }
+  if (await bcrypt.compare(newPassword, actor.Password)) {
+    return res.status(400).json({ error: "Choose a different password." });
+  }
+  const hash = await bcrypt.hash(newPassword, 10);
+  const marker = RESET_REQUIRED + crypto.randomBytes(32).toString("hex");
+  let affected;
+  try {
+    affected = await model.sequelize.transaction(async transaction => {
+      // Catch concurrent changes to the administrator before invalidating anyone.
+      const [updated] = await model.personnel.update({ Password: hash, temporaryPassword: false }, {
+        where: { id, Email: actor.Email, Password: actor.Password, Role: "Admin", Active: 1, Retired: false, temporaryPassword: false },
+        transaction,
+      });
+      if (updated !== 1) throw new Error("Admin changed");
+      const [others] = await model.personnel.update({ Password: marker, temporaryPassword: true }, {
+        where: { id: { [Op.ne]: id }, Retired: false }, transaction,
+      });
+      return others + 1;
+    });
+  } catch {
+    return res.status(409).json({ error: "Could not complete the reset. Check your session and try again." });
+  }
+  resetEmailsSent.clear();
+  await audit(id, "required a password reset across all labs", [affected + " accounts"]);
+  res.set("Cache-Control", "no-store").json({ affected });
+});
+
 exports.resetPassword = asyncHandler(async (req, res) => {
   const { PersonnelModel, LabModel } = getUserModels();
   if (!PersonnelModel) {
@@ -495,10 +544,13 @@ exports.resetPassword = asyncHandler(async (req, res) => {
     });
   }
 
-  if (!(Date.now() - resetEmailsSent.get(personnel.id) < RESET_EMAIL_INTERVAL)) {
-    resetEmailsSent.set(personnel.id, Date.now());
+  const forced = personnel.Password.startsWith(RESET_REQUIRED);
+  const last = resetEmailsSent.get(personnel.id);
+  const version = sessions.version(personnel);
+  if (last?.version !== version || Date.now() - last.time >= RESET_EMAIL_INTERVAL) {
+    resetEmailsSent.set(personnel.id, { time: Date.now(), version });
     try {
-      await sendAdminEmail(buildPasswordResetEmail(personnel.Name, personnel.Email, sessions.resetPassword(personnel)));
+      await sendAdminEmail(buildPasswordResetEmail(personnel.Name, personnel.Email, sessions.resetPassword(personnel), forced));
     } catch (error) {
       resetEmailsSent.delete(personnel.id);
       console.error("Reset password error:", error);
@@ -514,6 +566,7 @@ exports.resetPassword = asyncHandler(async (req, res) => {
 
   res.status(200).send({
     message: "Temporary password sent.",
+    forced,
   });
 });
 

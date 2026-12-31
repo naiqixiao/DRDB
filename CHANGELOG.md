@@ -16,6 +16,12 @@ Use this page to check which workflows your team can try. Ask your administrator
 * Google request failures now report the reason without exposing client secrets, tokens or email contents in logs and error responses.
 * Asking for a password reset no longer changes the account. The current password works until the emailed temporary password is used, and DRDB sends at most one reset email per account every 5 minutes.
 
+#### Admin password reset across all labs
+
+* Admins can now select **Force password reset for everyone** under **Settings → System → General → Password security**, beside Google credentials. Installing this release does not trigger a reset.
+* Before using it, test recovery email delivery and notify all labs. The initiating Admin must enter their current password, set a new password of at least 8 characters (maximum 72 bytes) and type `RESET ALL`.
+* Confirmation invalidates passwords, outstanding recovery codes and sessions across all nonretired accounts. Inactive accounts stay inactive. The initiating Admin signs back in with the new password. Everyone else uses **Forgot your password?** to request an individual recovery email. No bulk email is sent.
+
 #### Lab permissions
 * The server checks each person's current role and lab when they manage studies, personnel, testing rooms and settings. PIs and lab managers manage their own lab. Graduate students and postdocs can edit studies and manage RAs and undergraduates in their lab.
 * RAs, undergraduates and staff can no longer edit personnel records, including their own. Graduate students and postdocs can't edit their own either. Ask a PI, lab manager or Admin to update them.

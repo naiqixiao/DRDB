@@ -39,6 +39,9 @@ export default {
     }
     return api().post("user/changePassword", credentials);
   },
+  forcePasswordReset(credentials) {
+    return api().post("user/forcePasswordReset", credentials);
+  },
   resetPassword(credentials) {
     credentials.User = {
       Name: useMainStore().name,

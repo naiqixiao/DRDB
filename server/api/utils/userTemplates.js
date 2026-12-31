@@ -53,11 +53,14 @@ function buildPasswordChangedEmail(name, email) {
   };
 }
 
-function buildPasswordResetEmail(name, email, password) {
+function buildPasswordResetEmail(name, email, password, forced = false) {
+  const notice = forced
+    ? "Your administrator required a password reset. Your previous password no longer works. Contact your administrator if you did not request this email."
+    : "If this wasn't you, ignore this email. Your current password still works.";
   return {
     to: name + " <" + email + ">",
     subject: "Your temporary password",
-    htmlBody: systemEmail("Your temporary password", "Account security", `${greeting(name)}<p style="margin:0 0 16px;">Someone asked for a temporary password for your account. Use it to sign in within the next hour, then choose a new password.</p>${details([["Temporary password", password]])}<p style="margin:0 0 16px;">${signIn()}</p><p style="margin:0 0 16px;">If this wasn't you, ignore this email. Your current password still works.</p>${resources}`),
+    htmlBody: systemEmail("Your temporary password", "Account security", `${greeting(name)}<p style="margin:0 0 16px;">Someone asked for a temporary password for your account. Use it to sign in within the next hour, then choose a new password.</p>${details([["Temporary password", password]])}<p style="margin:0 0 16px;">${signIn()}</p><p style="margin:0 0 16px;">${notice}</p>${resources}`),
   };
 }
 

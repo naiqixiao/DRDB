@@ -34,6 +34,9 @@
             <p class="text-body-1 text-muted">{{ branding.loginSubheading }}</p>
           </div>
 
+          <v-alert v-if="resetCount" type="success" variant="tonal" class="mb-4" closable>
+            Passwords reset for {{ resetCount }} accounts. Sign in with your new Admin password.
+          </v-alert>
           <v-alert
             v-if="error"
             type="error"
@@ -384,6 +387,7 @@ export default {
   },
   data() {
     return {
+      resetCount: 0,
       email: null,
       password: null,
       newPassword: null,
@@ -399,6 +403,8 @@ export default {
     };
   },
   async mounted() {
+    this.resetCount = Number(sessionStorage.getItem("drdb.resetCount"));
+    sessionStorage.removeItem("drdb.resetCount");
     const labFromQuery = Number(this.$route?.query?.lab);
     const labId =
       Number.isInteger(labFromQuery) && labFromQuery > 0 ? labFromQuery : null;
@@ -526,10 +532,10 @@ export default {
     async resetPassword() {
       if (this.email) {
         try {
-          await login.resetPassword({ Email: this.email });
+          const { data } = await login.resetPassword({ Email: this.email });
           this.$refs.confirmD.open(
             "Check your email",
-            `Temporary password sent to ${this.email}. Use it within an hour. Your current password works until then.`,
+            `Temporary password sent to ${this.email}. Use it within an hour. ${data.forced ? "Your previous password no longer works." : "Your current password works until then."}`,
             { color: "success", noconfirm: true }
           );
           this.email = null;

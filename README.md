@@ -880,6 +880,24 @@ suggestions follow the same rule. In family search, the **Participation
 availability** filter finds **In person** families, **Online studies only**
 families, or (left blank) all families. Existing families start unflagged.
 
+### Require a password reset across all labs
+
+An active Admin can open **Settings → System → General → Password security**
+and select **Force password reset for everyone**. First test **Forgot your password?**
+on a controlled account and notify every lab. DRDB sends recovery emails on
+request only.
+
+Enter your current password, choose and confirm your new Admin password, and
+type `RESET ALL`. Select **Reset all passwords**. The operation invalidates
+previous passwords, outstanding recovery credentials and sessions for every
+nonretired account, including other Admins. Inactive accounts stay inactive.
+The activity log records the Admin ID and affected count.
+
+Sign back in with the new Admin password. Everyone else should enter their
+email on the login page, select **Forgot your password?**, sign in with the
+newly emailed temporary password and choose a unique replacement. A reset
+does not change Google credentials, the database password or the JWT signing key.
+
 ### Operations and database settings
 
 Admins can set **Auto-logout after inactivity** under **Settings → System → General → Operations**.

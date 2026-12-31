@@ -38,6 +38,9 @@
         <v-col cols="12" md="6">
           <GoogleCredentials />
         </v-col>
+        <v-col v-if="store.role === 'Admin'" cols="12" md="6">
+          <PasswordResetSettings />
+        </v-col>
       </v-row>
       <OperationsSettings ref="operations" />
     </v-window-item>
@@ -156,6 +159,7 @@ import brandingService, { DEFAULT_BRANDING } from "@/services/branding";
 import timezones from "@/constants/timezones";
 import SettingsCard from "@/components/settings/SettingsCard.vue";
 import AiSettings from "@/components/AiSettings.vue";
+import PasswordResetSettings from "./PasswordResetSettings.vue";
 import OperationsSettings from "./OperationsSettings.vue";
 import GoogleCredentials from "./GoogleCredentials.vue";
 import DatabaseSettings from "@/components/DatabaseSettings.vue";
@@ -171,7 +175,7 @@ const emptyLab = () => ({
 
 export default {
   name: "SettingsSystemTab",
-  components: { SettingsCard, AiSettings, OperationsSettings, DatabaseSettings, GoogleCredentials, ConfirmDlg },
+  components: { PasswordResetSettings, SettingsCard, AiSettings, OperationsSettings, DatabaseSettings, GoogleCredentials, ConfirmDlg },
   props: {
     adminEmail: { type: String, default: "" },
   },

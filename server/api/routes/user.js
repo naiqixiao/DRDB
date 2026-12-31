@@ -130,6 +130,7 @@ router.post("/signupBatch", checkAuth, manage("batch"), oAuth2, UserController.s
  *         description: The email could not be sent
  */
 router.post("/resetPassword", UserController.resetPassword);
+router.post("/forcePasswordReset", checkAuth, require("../middleware/admin"), UserController.forcePasswordReset);
 
 /**
  * @swagger
